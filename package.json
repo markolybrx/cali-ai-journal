@@ -1,8 +1,8 @@
 {
   "name": "cali-android-apk",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "private": true,
-  "description": "Cali v0.9.0 Standalone Encrypted Android APK (Zero Bridge)",
+  "description": "Cali v0.9.1 Standalone Encrypted Android APK (FAB Dock + Zero-Emoji SVG)",
   "scripts": {
     "cap:sync": "npx cap sync android"
   },

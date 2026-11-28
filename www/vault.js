@@ -72,12 +72,25 @@
         languagePref: "en",
         onboardingComplete: false,
         location: { lat: 14.676, lon: 121.0437, label: "Quezon City" },
-        models: { chat: "gemini-3.1-flash", liveVoice: "gemini-3.8-live" }
+        models: { chat: "gemini-3.1-flash", liveVoice: "gemini-3.8-live" },
+        prefs: { autoLockSec: 0, haptics: true, wakeLock: false, quietHours: false }
       },
       memory_core: { nodes: [], edges: [], standing_rules: [] },
       workspace: { tasks: [], pending_decisions: [], journal_entries: [] },
       extended_brains: { coo_brain: {}, agent_brains: {}, projects: [] }
     };
+  }
+
+  function normalizeBrain(parsed) {
+    const base = createEmptyBrain();
+    const merged = Object.assign(base, parsed || {});
+    merged.keys = Object.assign(base.keys, merged.keys || {});
+    merged.profile = Object.assign(base.profile, merged.profile || {});
+    merged.profile.models = Object.assign(base.profile.models, merged.profile.models || {});
+    merged.profile.prefs = Object.assign(base.profile.prefs, merged.profile.prefs || {});
+    merged.memory_core = Object.assign(base.memory_core, merged.memory_core || {});
+    merged.workspace = Object.assign(base.workspace, merged.workspace || {});
+    return merged;
   }
 
   let ramKey = null;
@@ -131,7 +144,7 @@
       const parsed = JSON.parse(dec.decode(plainBuf));
       ramKey = key;
       ramSaltB64 = env.kdf.salt_b64;
-      ramBrain = Object.assign(createEmptyBrain(), parsed);
+      ramBrain = normalizeBrain(parsed);
       lastEnvelope = env;
       if (externalEnvelope) await idbPut(env);
       return ramBrain;

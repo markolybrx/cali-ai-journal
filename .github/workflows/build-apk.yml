@@ -9,10 +9,6 @@ on:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
-    env:
-      ANDROID_HOME: /usr/local/lib/android/sdk
-      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -28,43 +24,36 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
-      - name: Verify standalone web assets
-        run: |
-          ls -la www
-          test -f www/index.html
-          test -f www/vault.js
-          test -f www/brain.js
-
       - name: Install npm dependencies
         run: npm install
 
-      - name: Generate official Capacitor Android project
+      - name: Generate Android project & patch permissions
         run: |
-          rm -rf android
           npx cap add android
           node scripts/patch-android.mjs
 
       - name: Prepare Android SDK licenses & local.properties
         run: |
-          mkdir -p "$ANDROID_HOME/licenses"
-          printf "24333f8a63b6825ea9c5514f83c2829b004d1fee\n" > "$ANDROID_HOME/licenses/android-sdk-license"
-          printf "84831b9409646a918e30573bab4c9c91346d8abd\n" > "$ANDROID_HOME/licenses/android-sdk-preview-license"
-          printf "sdk.dir=%s\n" "$ANDROID_HOME" > android/local.properties
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          mkdir -p "$SDK_DIR/licenses"
+          printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee\n" > "$SDK_DIR/licenses/android-sdk-license"
+          printf "\n84831b9409646a918e30573bab4c9c91346d8abd\n" > "$SDK_DIR/licenses/android-sdk-preview-license"
+          echo "sdk.dir=$SDK_DIR" > android/local.properties
 
       - name: Sync Capacitor Android project
         run: npx cap sync android
 
       - name: Build Debug APK
+        working-directory: android
         run: |
-          cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          ./gradlew assembleDebug --no-daemon
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: cali-v0.9.0-standalone-apk
+          name: cali-v0.9.1-standalone-apk
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
-# Last synced: 2026-11-28T12:01:15.452Z
+# Last synced: 2026-11-28T14:37:04.813Z
