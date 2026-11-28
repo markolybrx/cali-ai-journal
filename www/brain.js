@@ -12,6 +12,28 @@
     return prefix + "_" + Math.random().toString(36).slice(2, 10);
   }
 
+  function getLocalTimeContext() {
+    const now = new Date();
+    const hr = now.getHours();
+    const timeOfDay = hr < 5 ? "late night" : hr < 12 ? "morning" : hr < 17 ? "afternoon" : hr < 21 ? "evening" : "night";
+    let tz = "Local";
+    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Local"; } catch {}
+    const localTime = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: true });
+    const localDate = now.toLocaleDateString([], { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+    const offsetMin = -now.getTimezoneOffset();
+    const sign = offsetMin >= 0 ? "+" : "-";
+    const offH = String(Math.floor(Math.abs(offsetMin) / 60)).padStart(2, "0");
+    const offM = String(Math.abs(offsetMin) % 60).padStart(2, "0");
+    return {
+      local_date: localDate,
+      local_time: localTime,
+      hour_24: hr,
+      time_of_day: timeOfDay,
+      timezone: tz,
+      utc_offset: `${sign}${offH}:${offM}`
+    };
+  }
+
   function getActiveKey(brain, preferWorker) {
     const pool = (brain.keys && Array.isArray(brain.keys.pool)) ? brain.keys.pool.filter(Boolean) : [];
     if (preferWorker && pool.length > 0) {
@@ -20,6 +42,79 @@
       return k;
     }
     return (brain.keys && brain.keys.K0 ? brain.keys.K0 : "").trim();
+  }
+
+  async function reverseGeocodeCoords(lat, lon) {
+    try {
+      const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&zoom=16&addressdetails=1`;
+      const { CapacitorHttp } = getPlugins();
+      let data = null;
+      if (CapacitorHttp && CapacitorHttp.get) {
+        const res = await CapacitorHttp.get({ url, headers: { "User-Agent": "CaliCompanion/0.9.3 (Android)", "Accept-Language": "en" } });
+        data = typeof res.data === "string" ? JSON.parse(res.data) : res.data;
+      } else {
+        const res = await fetch(url, { headers: { "Accept-Language": "en" } });
+        if (res.ok) data = await res.json();
+      }
+      if (!data) return null;
+      const a = data.address || {};
+      const area = a.neighbourhood || a.suburb || a.quarter || a.village || a.road || "";
+      const city = a.city || a.town || a.municipality || a.county || a.state || "";
+      const shortLabel = [area, city].filter(Boolean).join(", ") || String(data.display_name || "").split(",").slice(0, 2).join(",").trim();
+      return {
+        label: shortLabel || `${lat.toFixed(4)}, ${lon.toFixed(4)}`,
+        exact_address: String(data.display_name || shortLabel || "").trim()
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  async function getNativeLocation(brain, requestPerm) {
+    const { Geolocation } = getPlugins();
+    let lat = null, lon = null, accuracy = null;
+    try {
+      if (Geolocation && Geolocation.getCurrentPosition) {
+        if (requestPerm !== false && Geolocation.requestPermissions) {
+          await Geolocation.requestPermissions().catch(() => {});
+        }
+        const pos = await Geolocation.getCurrentPosition({ enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+        if (pos && pos.coords) {
+          lat = Number(pos.coords.latitude);
+          lon = Number(pos.coords.longitude);
+          accuracy = Number.isFinite(Number(pos.coords.accuracy)) ? Math.round(Number(pos.coords.accuracy)) : null;
+        }
+      } else if (navigator.geolocation) {
+        const pos = await new Promise((resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+        });
+        lat = Number(pos.coords.latitude);
+        lon = Number(pos.coords.longitude);
+        accuracy = Number.isFinite(Number(pos.coords.accuracy)) ? Math.round(Number(pos.coords.accuracy)) : null;
+      }
+    } catch (err) {
+      return { ok: false, error: err && err.message ? err.message : "Location permission denied or GPS disabled", location: brain && brain.profile ? brain.profile.location : null };
+    }
+
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+      return { ok: false, error: "Could not lock GPS coordinates", location: brain && brain.profile ? brain.profile.location : null };
+    }
+
+    const geo = await reverseGeocodeCoords(lat, lon);
+    const locObj = {
+      lat: Number(lat.toFixed(6)),
+      lon: Number(lon.toFixed(6)),
+      accuracy_m: accuracy,
+      label: (geo && geo.label) || `${lat.toFixed(4)}, ${lon.toFixed(4)}`,
+      exact_address: (geo && geo.exact_address) || "",
+      source: "gps",
+      updated_at: new Date().toISOString()
+    };
+    if (brain && brain.profile) {
+      brain.profile.location = locObj;
+      await window.CaliVault.seal();
+    }
+    return { ok: true, location: locObj };
   }
 
   async function getNativeTelemetry() {
@@ -158,7 +253,7 @@
     let weather = { status: "Partly Cloudy", temp: 29, rainProb: 20, location: label, storm: false };
     let calamity = { active: false, headline: "", guidelines: [], hotlines };
     try {
-      const wxUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,wind_speed_10m&hourly=precipitation_probability&forecast_days=1&timezone=Asia%2FManila`;
+      const wxUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,wind_speed_10m&hourly=precipitation_probability&forecast_days=1&timezone=auto`;
       const r = await fetch(wxUrl);
       if (r.ok) {
         const d = await r.json();
@@ -312,17 +407,17 @@
 
   async function generateDynamicGreeting(brain) {
     const name = brain.profile.userName ? `, ${brain.profile.userName}` : "";
-    const hr = new Date().getHours();
-    const tod = hr < 12 ? "morning" : hr < 18 ? "afternoon" : "evening";
-    const fallback = `Good ${tod}${name}. How is your day moving so far?`;
+    const tc = getLocalTimeContext();
+    const greetWord = tc.hour_24 < 12 ? "Good morning" : tc.hour_24 < 17 ? "Good afternoon" : "Good evening";
+    const fallback = `${greetWord}${name}. How is your ${tc.time_of_day} going so far?`;
     const apiKey = getActiveKey(brain, true);
     if (!apiKey || navigator.onLine === false) return fallback;
-    const cacheKey = `${tod}|${name}|${brain.memory_core.nodes.length}`;
-    if (greetingCache.key === cacheKey && Date.now() - greetingCache.at < 35 * 60 * 1000) return greetingCache.text;
+    const cacheKey = `${tc.time_of_day}|${tc.local_date}|${name}|${brain.memory_core.nodes.length}`;
+    if (greetingCache.key === cacheKey && Date.now() - greetingCache.at < 30 * 60 * 1000) return greetingCache.text;
     try {
       const model = (brain.profile.models && brain.profile.models.chat) || "gemini-3.1-flash";
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const prompt = `You are Cali, a warm JARVIS-style companion. Write ONE short conversational greeting (max 2 sentences, under 28 words) for ${brain.profile.userName || "the user"} in the ${tod}. Do NOT mention weather stats or task counts. Plain text only.`;
+      const prompt = `You are Cali, a warm JARVIS-style companion. Current local time is ${tc.local_time} (${tc.time_of_day}) on ${tc.local_date} (${tc.timezone}). Write ONE short conversational greeting (max 2 sentences, under 28 words) for ${brain.profile.userName || "the user"} strictly matching ${tc.time_of_day}. Do NOT say evening in the morning. Do NOT recite weather stats or task counts. Plain text only.`;
       const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
@@ -347,7 +442,8 @@
       { name: "list_notes_and_reminders", description: "Read active notes and open reminders.", parameters: { type: "OBJECT", properties: {} } },
       { name: "search_memories", description: "Search the user Memory Core.", parameters: { type: "OBJECT", properties: { query: { type: "STRING" } }, required: ["query"] } },
       { name: "save_memory", description: "Save a new memory node into Memory Core.", parameters: { type: "OBJECT", properties: { key: { type: "STRING" }, value: { type: "STRING" }, details: { type: "STRING" }, category: { type: "STRING" }, subcategory: { type: "STRING" } }, required: ["key", "value"] } },
-      { name: "get_device_telemetry", description: "Check phone battery percentage, charging state, and network.", parameters: { type: "OBJECT", properties: {} } },
+      { name: "get_device_telemetry", description: "Check phone battery percentage, charging state, network, and exact local time.", parameters: { type: "OBJECT", properties: {} } },
+      { name: "get_current_location", description: "Fetch exact live Android GPS coordinates and street/city address.", parameters: { type: "OBJECT", properties: {} } },
       { name: "search_web", description: "Search the live internet for current info.", parameters: { type: "OBJECT", properties: { query: { type: "STRING" } }, required: ["query"] } },
       { name: "open_url", description: "Open a website URL natively in Android browser (e.g. https://fast.com).", parameters: { type: "OBJECT", properties: { url: { type: "STRING" } }, required: ["url"] } },
       { name: "run_speedtest", description: "Run an internet download speed and latency test and optionally open fast.com.", parameters: { type: "OBJECT", properties: { open_fast: { type: "BOOLEAN" } } } }
@@ -387,7 +483,11 @@
       return { result: { ok: true, saved_key: saved ? saved.key : null }, mutated: true, label: "Memory updated" };
     }
     if (name === "get_device_telemetry") {
-      return { result: { ok: true, telemetry: await getNativeTelemetry() }, mutated: false };
+      return { result: { ok: true, telemetry: await getNativeTelemetry(), local_clock: getLocalTimeContext() }, mutated: false };
+    }
+    if (name === "get_current_location") {
+      const locRes = await getNativeLocation(brain, true);
+      return { result: locRes, mutated: locRes.ok, label: locRes.ok ? "GPS updated" : "" };
     }
     if (name === "search_web") {
       return { result: await performWebSearch(args.query || ""), mutated: false };
@@ -403,6 +503,8 @@
 
   window.CaliBrain = {
     LIVE_VOICE_TOOLS,
+    getLocalTimeContext,
+    getNativeLocation,
     compressImageDataUrl,
     getNativeTelemetry,
     notifyNative,
@@ -424,6 +526,7 @@
       if (!apiKey) throw new Error("Add your Google AI Studio key (K0) in Control Center first.");
 
       const model = (brain.profile.models && brain.profile.models.chat) || "gemini-3.1-flash";
+      const localClock = getLocalTimeContext();
       const [telemetry, wxBundle] = await Promise.all([
         getNativeTelemetry(),
         fetchWeatherAndCalamity(brain.profile.location || {})
@@ -435,20 +538,23 @@
       const sysPrompt = [
         "You are Cali, a warm, composed, JARVIS-inspired personal Android companion.",
         "Return ONLY valid JSON: {\"status\":\"ok|needs_confirmation\",\"message\":\"...\",\"suggested_replies\":[],\"actions\":[{\"capability\":\"...\",\"params\":{}}],\"memory_ops\":[{\"op\":\"upsert\",\"key\":\"...\",\"value\":\"...\",\"details\":\"...\",\"category\":\"identity|preferences|goals|routines|people|rules\",\"subcategory\":\"...\",\"triggers\":[]}]}.",
+        `TIME AWARENESS: The user's exact local time is ${localClock.local_time} (${localClock.time_of_day}) on ${localClock.local_date} (${localClock.timezone}, UTC${localClock.utc_offset}). ALWAYS use local_clock for greetings and time references — NEVER use UTC.`,
         "GROUNDING: Only claim notes, reminders, or memories present in grounded_state or memory_context. Never narrate raw battery/network stats unless asked or urgent.",
-        "CAPABILITIES: add_note({text}), add_reminder({text,due_at}), complete_item({text}), delete_item({text,reason}), clear_completed({reason}), log_journal_entry({title,raw_text,mood,advice_given}), search_web({query}), read_clipboard({}), open_url({url}), run_speedtest({open_fast}).",
+        "CAPABILITIES: add_note({text}), add_reminder({text,due_at}), complete_item({text}), delete_item({text,reason}), clear_completed({reason}), log_journal_entry({title,raw_text,mood,advice_given}), search_web({query}), read_clipboard({}), open_url({url}), run_speedtest({open_fast}), get_current_location({}).",
+        "LOCATION: If the user asks where they are or requests nearby places/directions, emit get_current_location({}) so Android refreshes live GPS coordinates and street address.",
         "EXTERNAL LAUNCH: Whenever the user asks to open a website or run a speedtest, ALWAYS emit open_url({url}) or run_speedtest({open_fast:true}) in actions[] so Android actually opens the browser or runs the test.",
         "AUTO-CAPTURE: Whenever the user shares personal info, preferences, goals, people, or routines, emit memory_ops[] with op:\"upsert\".",
         "REPLY CHIPS: Only populate suggested_replies (2-3 short direct answers) when your message asks a direct question; otherwise return []." 
       ].join(" ");
 
       const buildPayload = (extra) => ({
-        timestamp: new Date().toISOString(),
+        local_clock: getLocalTimeContext(),
         user_name: brain.profile.userName || null,
         environment: o.environment || "private",
         user_message: userMessage,
         recent_turns: recentTurns.slice(-6),
         grounded_state: {
+          current_location: brain.profile.location,
           weather: wxBundle.weather,
           device_telemetry: telemetry,
           open_reminders: brain.workspace.tasks.filter((t) => !t.done && t.kind !== "note").map((t) => ({ id: t.id, text: t.text, due_at: t.due_at })),
@@ -508,6 +614,9 @@
             readToolResults.push({ capability: "search_web", result: await performWebSearch(p.query || userMessage) });
           } else if (act.capability === "read_clipboard") {
             readToolResults.push({ capability: "read_clipboard", result: { text: await readClipboardNative() } });
+          } else if (act.capability === "get_current_location") {
+            const locOut = await getNativeLocation(brain, true);
+            readToolResults.push({ capability: "get_current_location", result: locOut });
           } else if (act.capability === "open_url" && p.url) {
             await openUrlNative(p.url);
             executed.push("Opened browser");

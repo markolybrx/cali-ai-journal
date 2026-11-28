@@ -45,13 +45,13 @@ jobs:
         run: ./gradlew assembleDebug --no-daemon
 
       - name: Rename APK with exact version
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/debug/cali-v0.9.2.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/debug/cali-v0.9.3.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: cali-v0.9.2-standalone-apk
-          path: android/app/build/outputs/apk/debug/cali-v0.9.2.apk
+          name: cali-v0.9.3-standalone-apk
+          path: android/app/build/outputs/apk/debug/cali-v0.9.3.apk
           if-no-files-found: error
 
-# Last synced: 2026-11-28T22:02:18.220Z (v0.9.2 / code 902)
+# Last synced: 2026-11-28T23:09:02.000Z (v0.9.3 / code 903)

@@ -51,10 +51,10 @@
           <span class="text-[10px] opacity-55">RAM-Only CryptoKey</span>
         </div>
       </form>
-      <div class="text-[10px] opacity-45 text-center pb-2">v0.9.2-apk • Zero Bridge • Hardcoded SVG UI</div>
+      <div class="text-[10px] opacity-45 text-center pb-2">v0.9.3-apk • Zero Bridge • Hardcoded SVG UI</div>
     </div>
 
-    <!-- ULTRA-CLEAN TOP HEADER (Identity + Privacy Room Pill Only) -->
+    <!-- ULTRA-CLEAN TOP HEADER -->
     <header class="shrink-0 z-20 px-5 pt-4 pb-2.5 flex items-center justify-between border-b border-current/10 backdrop-blur-md">
       <div class="flex items-center gap-2.5">
         <span class="text-[26px] font-semibold tracking-tight leading-none">Cali</span>
@@ -74,7 +74,7 @@
         <p id="hero-voice" class="text-[15px] leading-relaxed opacity-90 pt-0.5"></p>
       </section>
 
-      <!-- CALAMITY ADVISORY CARD (Earthquake / Storm) -->
+      <!-- CALAMITY ADVISORY CARD -->
       <section id="calamity-card" class="hidden rounded-3xl border border-amber-400/35 bg-amber-500/[0.08] p-4 space-y-2.5">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span><h2 id="calamity-headline" class="text-xs font-semibold text-amber-300">Safety Advisory</h2></div>
@@ -117,7 +117,7 @@
       </section>
     </div>
 
-    <!-- SEPARATED BOTTOM FAB CLUSTER (Left: Main FAB Dock | Right: Dedicated Voice/Chat FAB) -->
+    <!-- SEPARATED BOTTOM FAB CLUSTER (Left: Main FAB Dock | Right: Voice/Chat FAB) -->
     <div id="fab-cluster" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 flex items-center gap-3 select-none">
       <nav id="fab-dock" aria-label="Main Navigation" class="px-2.5 py-2 rounded-full border shadow-2xl backdrop-blur-2xl flex items-center gap-1.5">
         <button id="dock-memory-btn" type="button" aria-label="Memory Core" title="Memory Core" class="w-11 h-11 rounded-full flex items-center justify-center transition cursor-pointer">
@@ -140,7 +140,7 @@
       </button>
     </div>
 
-    <!-- CHAT SHEET (Native Android Back returns) -->
+    <!-- CHAT SHEET -->
     <div id="chat-sheet" class="absolute inset-0 z-30 hidden flex-col overflow-hidden backdrop-blur-2xl">
       <div class="shrink-0 px-5 py-3.5 border-b border-current/10 flex items-center justify-between">
         <div><h3 class="text-base font-semibold leading-none">Cali Chat</h3><p id="chat-subtitle" class="text-[11px] opacity-55 mt-1">Standalone Direct Gemini</p></div>
@@ -163,10 +163,10 @@
         <div id="gemini-synth" class="w-full h-14 flex items-center justify-center gap-1.5"><span class="synth-bar w-1.5 rounded-full bg-current"></span><span class="synth-bar w-1.5 rounded-full bg-current"></span><span class="synth-bar w-1.5 rounded-full bg-current"></span><span class="synth-bar w-1.5 rounded-full bg-current"></span><span class="synth-bar w-1.5 rounded-full bg-current"></span><span class="synth-bar w-1.5 rounded-full bg-current"></span><span class="synth-bar w-1.5 rounded-full bg-current"></span></div>
         <div class="space-y-1"><h3 id="voice-status-title" class="text-lg font-medium">Muted</h3><p id="voice-transcript" class="text-xs opacity-65">Tap the Voice button on the right to talk or mute.</p></div>
       </div>
-      <div class="text-[11px] opacity-55">Tools active: Notes, Reminders, Memory Core, Battery, Speedtest &amp; Web</div>
+      <div class="text-[11px] opacity-55">Tools active: Notes, Reminders, Memory Core, GPS, Battery, Speedtest &amp; Web</div>
     </div>
 
-    <!-- CLEAN 3D MEMORY CORE DRAWER (Glowing White Central Brain Light, Zero Lines & Zero Canvas Text) -->
+    <!-- CLEAN 3D MEMORY CORE DRAWER -->
     <div id="memory-drawer" class="absolute inset-0 z-50 hidden flex-col overflow-hidden backdrop-blur-2xl p-4">
       <div class="shrink-0 flex items-center justify-between pb-3 border-b border-current/10">
         <div><h3 id="memory-core-title" class="text-lg font-semibold leading-tight">Memory Core</h3><p class="text-[11px] opacity-65">Encrypted inside cali-vault.enc.json</p></div>
@@ -225,7 +225,7 @@
     <!-- CONSOLIDATED 4-TAB CONTROL CENTER WITH DEDICATED BOTTOM FAB MENU BAR -->
     <div id="settings-drawer" class="absolute inset-0 z-50 hidden flex-col backdrop-blur-2xl p-5">
       <div class="shrink-0 flex items-center justify-between pb-3 border-b border-current/10">
-        <div><h3 class="text-lg font-semibold leading-none">Control Center</h3><p class="text-[11px] opacity-60 mt-1">v0.9.2 Standalone Encrypted APK</p></div>
+        <div><h3 class="text-lg font-semibold leading-none">Control Center</h3><p class="text-[11px] opacity-60 mt-1">v0.9.3 Standalone Encrypted APK</p></div>
         <span class="text-[10px] opacity-45 font-mono">Back to return</span>
       </div>
       <div class="shrink-0 grid grid-cols-2 gap-2 py-3">
@@ -235,10 +235,13 @@
       <div class="flex-1 overflow-y-auto space-y-4 pb-24">
         <div id="cc-panel-brain" class="space-y-3">
           <form id="keys-form" class="rounded-3xl border p-4 space-y-3" data-surface-card>
-            <div class="text-[11px] font-semibold uppercase opacity-60">Identity &amp; Gemini Keys</div>
+            <div class="flex items-center justify-between"><span class="text-[11px] font-semibold uppercase opacity-60">Identity &amp; Masked Keys</span><span id="k0-status-badge" class="text-[10px] font-mono text-accent">K0: Not set</span></div>
             <input id="settings-name-input" type="text" placeholder="Your Name" class="w-full px-3.5 py-2.5 rounded-2xl text-xs border focus:outline-none select-text" />
-            <input id="settings-k0-input" type="password" placeholder="Primary Gemini Key (K0 — Chat & Voice)" class="w-full px-3.5 py-2.5 rounded-2xl text-xs border focus:outline-none select-text" />
-            <textarea id="settings-pool-input" rows="2" placeholder="Optional Worker Keys (K1-K4, one per line)" class="w-full px-3.5 py-2 rounded-2xl text-xs border focus:outline-none select-text"></textarea>
+            <input id="settings-k0-input" type="password" autocomplete="off" placeholder="Update Primary Key (K0 — blank keeps current)" class="w-full px-3.5 py-2.5 rounded-2xl text-xs border focus:outline-none select-text" />
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-[10px]"><span id="pool-status-line" class="font-mono opacity-75">Worker Pool: 0 keys sealed</span><button id="clear-pool-btn" type="button" class="hidden text-rose-300 underline cursor-pointer">Clear Pool</button></div>
+              <input id="settings-pool-input" type="password" autocomplete="off" placeholder="Add Worker Key (K1-K4, masked & sealed)" class="w-full px-3.5 py-2.5 rounded-2xl text-xs border focus:outline-none select-text" />
+            </div>
             <div class="grid grid-cols-2 gap-2">
               <input id="settings-chat-model" type="text" placeholder="gemini-3.1-flash" class="w-full px-3 py-2 rounded-2xl text-xs border focus:outline-none select-text" />
               <input id="settings-voice-model" type="text" placeholder="gemini-3.8-live" class="w-full px-3 py-2 rounded-2xl text-xs border focus:outline-none select-text" />
@@ -265,6 +268,11 @@
           <div class="rounded-3xl border p-4 space-y-2.5" data-surface-card>
             <div class="flex justify-between items-center"><span class="text-[11px] font-semibold uppercase opacity-60">Hardware Senses</span><button id="test-senses-btn" type="button" class="px-3 py-1 rounded-full text-[11px] border cursor-pointer">Refresh Senses</button></div>
             <p id="device-senses-line" class="text-[11px] font-mono text-accent">Checking hardware...</p>
+            <p id="local-clock-line" class="text-[11px] font-mono opacity-75"></p>
+          </div>
+          <div class="rounded-3xl border p-4 space-y-2.5" data-surface-card>
+            <div class="flex justify-between items-center"><span class="text-[11px] font-semibold uppercase opacity-60">Exact GPS Location</span><button id="update-gps-btn" type="button" class="px-3 py-1 rounded-full text-[11px] border cursor-pointer">Update GPS</button></div>
+            <p id="gps-location-line" class="text-xs opacity-85 leading-relaxed">Waiting for GPS lock...</p>
           </div>
           <div class="rounded-3xl border p-4 space-y-2.5" data-surface-card>
             <div class="flex justify-between items-center"><span class="text-[11px] font-semibold uppercase opacity-60">Network Speed &amp; LAN</span><button id="run-speedtest-btn" type="button" class="px-3 py-1 rounded-full text-[11px] border cursor-pointer">Run Speedtest</button></div>
@@ -306,6 +314,7 @@
       window.addEventListener("resize", adaptViewport);
 
       function esc(s) { return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c])); }
+      function maskKey(k) { const s = String(k || "").trim(); if (!s) return ""; return s.length <= 8 ? "••••" : (s.slice(0, 4) + "••••" + s.slice(-3)); }
       function showToast(msg) {
         const b = document.getElementById("toast-container");
         const el = document.createElement("div");
@@ -354,19 +363,25 @@
       };
       let wakeLockSentinel = null, bgHideAt = 0;
 
-      document.getElementById("today-date").textContent = new Date().toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
+      function updateTodayDateLabel() {
+        document.getElementById("today-date").textContent = new Date().toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
+      }
+      updateTodayDateLabel();
 
       async function refreshLiveTelemetryOnly() {
         if (!window.CaliVault.isUnlocked()) return;
         try {
+          updateTodayDateLabel();
           state.telemetry = await window.CaliBrain.getNativeTelemetry();
           render();
         } catch {}
       }
 
-      async function refreshAllLiveData() {
+      async function refreshAllLiveData(requestGps) {
         const brain = window.CaliVault.getBrain();
         if (!brain) return;
+        updateTodayDateLabel();
+        await window.CaliBrain.getNativeLocation(brain, Boolean(requestGps)).catch(() => {});
         const [tel, wxRes, greet] = await Promise.all([
           window.CaliBrain.getNativeTelemetry(),
           window.CaliBrain.fetchWeatherAndCalamity(brain.profile.location || {}),
@@ -595,6 +610,8 @@
         const key = brain && brain.keys.K0 ? brain.keys.K0.trim() : "";
         if (!key) throw new Error("Add your Gemini API key (K0) in Control Center first.");
         const model = (brain.profile.models && brain.profile.models.liveVoice) || "gemini-3.8-live";
+        const tc = window.CaliBrain.getLocalTimeContext();
+        const loc = brain.profile.location || {};
         const wsUrl = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(key)}`;
         voiceReady = false;
         liveWs = new WebSocket(wsUrl);
@@ -603,7 +620,7 @@
             setup: {
               model: `models/${model}`,
               generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Aoede" } } } },
-              systemInstruction: { parts: [{ text: `You are Cali, a warm, concise voice companion for ${brain.profile.userName || "the user"}. You have tools for notes, reminders, Memory Core, battery/network, speedtest, browser URL launch, and live web search.` }] },
+              systemInstruction: { parts: [{ text: `You are Cali, a warm, concise voice companion for ${brain.profile.userName || "the user"}. Current exact local time: ${tc.local_time} (${tc.time_of_day}) on ${tc.local_date} (${tc.timezone}). Current known location: ${loc.exact_address || loc.label || "Unknown"}. ALWAYS use the local time above when greeting. You have tools for notes, reminders, Memory Core, live GPS location (get_current_location), battery/network, speedtest, browser URL launch, and live web search.` }] },
               tools: window.CaliBrain.LIVE_VOICE_TOOLS
             }
           }));
@@ -762,6 +779,13 @@
         document.getElementById("decisions-modal-card").className = "w-full max-w-md rounded-3xl border p-5 space-y-4 max-h-[80%] flex flex-col " + t.overlay;
         document.querySelectorAll("[data-surface-card]").forEach((el) => { el.className = "rounded-3xl border p-4 space-y-3 " + t.surface; });
 
+        // Masked Key Previews (NEVER render plaintext keys in DOM)
+        const k0Val = brain.keys && brain.keys.K0 ? brain.keys.K0 : "";
+        const poolArr = brain.keys && Array.isArray(brain.keys.pool) ? brain.keys.pool.filter(Boolean) : [];
+        document.getElementById("k0-status-badge").textContent = k0Val ? `K0: ${maskKey(k0Val)}` : "K0: Not set";
+        document.getElementById("pool-status-line").textContent = poolArr.length ? `Worker Pool: ${poolArr.length} sealed (${poolArr.map(maskKey).join(", ")})` : "Worker Pool: 0 keys sealed";
+        document.getElementById("clear-pool-btn").classList.toggle("hidden", poolArr.length === 0);
+
         const qActive = Boolean(brain.profile.prefs.quietHours);
         const qBtn = document.getElementById("cc-quiet-btn");
         qBtn.className = "py-2 px-3 rounded-2xl border text-xs font-medium inline-flex items-center justify-center gap-2 cursor-pointer " + (qActive ? t.primaryBtn : t.secondaryBtn);
@@ -780,7 +804,7 @@
           const el = document.getElementById(id);
           el.className = (id === "send-btn" ? "w-10 h-10 rounded-full flex items-center justify-center shrink-0 cursor-pointer " : (id === "mem-add-open-btn" ? "px-3 py-2 rounded-2xl text-[11px] font-semibold cursor-pointer " : "w-full py-2.5 rounded-full text-xs font-semibold cursor-pointer ")) + t.primaryBtn;
         });
-        ["mem-view-toggle-btn", "export-vault-btn", "test-senses-btn", "run-speedtest-btn"].forEach((id) => {
+        ["mem-view-toggle-btn", "export-vault-btn", "test-senses-btn", "update-gps-btn", "run-speedtest-btn"].forEach((id) => {
           const el = document.getElementById(id);
           el.className = (id === "mem-view-toggle-btn" ? "px-3 py-2 rounded-2xl text-[11px] border cursor-pointer " : (id === "export-vault-btn" ? "w-full py-2.5 rounded-2xl text-xs font-medium border cursor-pointer " : "px-3 py-1 rounded-full text-[11px] border cursor-pointer ")) + t.secondaryBtn;
         });
@@ -800,9 +824,13 @@
         document.querySelectorAll(".theme-btn").forEach((b) => { b.className = "theme-btn py-2 rounded-2xl text-xs cursor-pointer " + (b.dataset.theme === th ? t.primaryBtn : t.secondaryBtn); });
         document.querySelectorAll(".accent-btn").forEach((b) => { b.className = "accent-btn py-1.5 rounded-2xl text-[11px] cursor-pointer " + (b.dataset.accent === ac ? t.primaryBtn : t.secondaryBtn); });
 
+        const tc = window.CaliBrain.getLocalTimeContext();
+        const loc = brain.profile.location || {};
         document.getElementById("chat-subtitle").textContent = `Direct • ${brain.profile.models.chat || "gemini-3.1-flash"}`;
         document.getElementById("voice-mode-badge").textContent = `Cali Voice | ${brain.profile.models.liveVoice || "gemini-3.8-live"}`;
         document.getElementById("device-senses-line").textContent = state.telemetry ? `Battery: ${state.telemetry.batteryPct ?? "N/A"}%${state.telemetry.isCharging ? " (Charging)" : ""} | Net: ${state.telemetry.connectionType} (${state.telemetry.networkConnected ? "Online" : "Offline"})` : "Tap Refresh Senses";
+        document.getElementById("local-clock-line").textContent = `Clock: ${tc.local_time} (${tc.time_of_day}) • ${tc.timezone}`;
+        document.getElementById("gps-location-line").textContent = loc.source === "gps" ? `${loc.exact_address || loc.label} (${loc.lat}, ${loc.lon}${loc.accuracy_m ? ` • ±${loc.accuracy_m}m` : ""})` : `Default: ${loc.label || "Quezon City"} — tap Update GPS to grant exact location.`;
 
         const attStrip = document.getElementById("chat-attachment-strip");
         if (state.attachedImageDataUrl) {
@@ -852,7 +880,8 @@
         if (tabId) state.ccTab = tabId;
         if (brain) {
           document.getElementById("settings-name-input").value = brain.profile.userName || "";
-          document.getElementById("settings-pool-input").value = (brain.keys.pool || []).join("\n");
+          document.getElementById("settings-k0-input").value = "";
+          document.getElementById("settings-pool-input").value = "";
           document.getElementById("settings-chat-model").value = brain.profile.models.chat || "gemini-3.1-flash";
           document.getElementById("settings-voice-model").value = brain.profile.models.liveVoice || "gemini-3.8-live";
         }
@@ -968,7 +997,7 @@
             state.hasVault = true;
             showToast("Vault created & sealed");
           }
-          document.getElementById("vault-pass-input").value = ""; render(); refreshAllLiveData();
+          document.getElementById("vault-pass-input").value = ""; render(); refreshAllLiveData(true);
         } catch (err) { showToast(err.message); } finally { render(); }
       });
       document.getElementById("vault-import-input").addEventListener("change", (e) => {
@@ -1048,22 +1077,46 @@
       document.getElementById("pending-decisions-bar").addEventListener("click", () => { document.getElementById("decisions-modal").classList.replace("hidden", "flex"); render(); });
       document.getElementById("toggle-env-btn").addEventListener("click", () => { state.environment = state.environment === "private" ? "shared" : "private"; render(); });
       document.getElementById("cc-quiet-btn").addEventListener("click", async () => { const b = window.CaliVault.getBrain(); if (!b) return; b.profile.prefs.quietHours = !b.profile.prefs.quietHours; await window.CaliVault.seal(); render(); });
-      document.getElementById("test-senses-btn").addEventListener("click", async () => { await refreshAllLiveData(); showToast(document.getElementById("device-senses-line").textContent); });
+      document.getElementById("test-senses-btn").addEventListener("click", async () => { await refreshAllLiveData(false); showToast(document.getElementById("device-senses-line").textContent); });
+      document.getElementById("update-gps-btn").addEventListener("click", async () => {
+        const b = window.CaliVault.getBrain(); if (!b) return;
+        document.getElementById("gps-location-line").textContent = "Locking Android GPS...";
+        const res = await window.CaliBrain.getNativeLocation(b, true);
+        if (res.ok) {
+          const wx = await window.CaliBrain.fetchWeatherAndCalamity(b.profile.location);
+          state.weather = wx.weather; state.calamity = wx.calamity;
+          showToast("GPS locked: " + res.location.label);
+        } else {
+          showToast(res.error || "Enable Location permission for Cali");
+        }
+        render();
+      });
       document.getElementById("run-speedtest-btn").addEventListener("click", async () => {
         const el = document.getElementById("speedtest-line"); el.textContent = "Testing download speed & latency...";
         const res = await window.CaliBrain.runSpeedTest(false);
         el.textContent = res.ok ? `Download: ${res.download_mbps} Mbps • Ping: ${res.latency_ms} ms` : "Opened fast.com in Android browser.";
       });
+      document.getElementById("clear-pool-btn").addEventListener("click", async () => {
+        const b = window.CaliVault.getBrain(); if (!b) return;
+        b.keys.pool = [];
+        await window.CaliVault.seal();
+        showToast("Worker key pool cleared");
+        render();
+      });
       document.getElementById("keys-form").addEventListener("submit", async (e) => {
         e.preventDefault(); const b = window.CaliVault.getBrain(); if (!b) return;
         const nm = document.getElementById("settings-name-input").value.trim(); if (nm) b.profile.userName = nm;
         const k0 = document.getElementById("settings-k0-input").value.trim(); if (k0) b.keys.K0 = k0;
-        const poolLines = document.getElementById("settings-pool-input").value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
-        b.keys.pool = poolLines;
+        const newPoolRaw = document.getElementById("settings-pool-input").value.trim();
+        if (newPoolRaw) {
+          const incoming = newPoolRaw.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean);
+          b.keys.pool = Array.from(new Set([...(b.keys.pool || []), ...incoming])).slice(0, 4);
+        }
         b.profile.models.chat = document.getElementById("settings-chat-model").value.trim() || "gemini-3.1-flash";
         b.profile.models.liveVoice = document.getElementById("settings-voice-model").value.trim() || "gemini-3.8-live";
         document.getElementById("settings-k0-input").value = "";
-        await window.CaliVault.seal(); showToast("Sealed into cali-vault.enc.json"); render();
+        document.getElementById("settings-pool-input").value = "";
+        await window.CaliVault.seal(); showToast("Sealed & masked in cali-vault.enc.json"); render();
       });
       document.getElementById("rotate-pass-form").addEventListener("submit", async (e) => {
         e.preventDefault(); const np = document.getElementById("rotate-pass-input").value;

@@ -1,8 +1,8 @@
 {
   "name": "cali-android-apk",
-  "version": "0.9.2",
+  "version": "0.9.3",
   "private": true,
-  "description": "Cali v0.9.2 Standalone Encrypted Android APK",
+  "description": "Cali v0.9.3 Standalone Encrypted Android APK",
   "scripts": {
     "cap:sync": "npx cap sync android"
   },
@@ -12,6 +12,7 @@
     "@capacitor/app": "^6.0.2",
     "@capacitor/browser": "^6.0.2",
     "@capacitor/device": "^6.0.2",
+    "@capacitor/geolocation": "^6.0.1",
     "@capacitor/network": "^6.0.2",
     "@capacitor/clipboard": "^6.0.2",
     "@capacitor/haptics": "^6.0.1",

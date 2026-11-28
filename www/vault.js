@@ -75,7 +75,7 @@
         userName: s.userName || "",
         languagePref: "en",
         onboardingComplete: Boolean(s.userName),
-        location: { lat: 14.6760, lon: 121.0437, label: "Quezon City" },
+        location: { lat: 14.6760, lon: 121.0437, label: "Quezon City", exact_address: "", accuracy_m: null, source: "default", updated_at: null },
         models: { chat: "gemini-3.1-flash", liveVoice: "gemini-3.8-live" },
         prefs: { theme: "monolith", accent: "marigold", quietHours: false, autoLockSec: 0, haptics: true, wakeLock: false }
       },
@@ -109,7 +109,11 @@
         location: {
           lat: Number.isFinite(Number(loc.lat)) ? Number(loc.lat) : def.profile.location.lat,
           lon: Number.isFinite(Number(loc.lon)) ? Number(loc.lon) : def.profile.location.lon,
-          label: typeof loc.label === "string" && loc.label.trim() ? loc.label : def.profile.location.label
+          label: typeof loc.label === "string" && loc.label.trim() ? loc.label : def.profile.location.label,
+          exact_address: typeof loc.exact_address === "string" ? loc.exact_address : "",
+          accuracy_m: Number.isFinite(Number(loc.accuracy_m)) ? Number(loc.accuracy_m) : null,
+          source: typeof loc.source === "string" ? loc.source : "default",
+          updated_at: typeof loc.updated_at === "string" ? loc.updated_at : null
         },
         models: {
           chat: typeof mod.chat === "string" && mod.chat.trim() ? mod.chat : def.profile.models.chat,
