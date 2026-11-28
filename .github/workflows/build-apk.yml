@@ -1,9 +1,8 @@
-name: Build Cali Standalone APK
+name: Build Cali Standalone Android APK
 
 on:
   push:
-    branches:
-      - "**"
+    branches: [ main, master ]
   workflow_dispatch:
 
 jobs:
@@ -16,44 +15,43 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: 20
 
       - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
-          distribution: "temurin"
-          java-version: "17"
+          distribution: temurin
+          java-version: 17
 
       - name: Install npm dependencies
         run: npm install
 
-      - name: Generate Android project & patch permissions
-        run: |
-          npx cap add android
-          node scripts/patch-android.mjs
+      - name: Generate Capacitor Android project
+        run: npx cap add android
 
-      - name: Prepare Android SDK licenses & local.properties
-        run: |
-          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-          mkdir -p "$SDK_DIR/licenses"
-          printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee\n" > "$SDK_DIR/licenses/android-sdk-license"
-          printf "\n84831b9409646a918e30573bab4c9c91346d8abd\n" > "$SDK_DIR/licenses/android-sdk-preview-license"
-          echo "sdk.dir=$SDK_DIR" > android/local.properties
+      - name: Patch AndroidManifest and Gradle version
+        run: node scripts/patch-android.mjs
 
-      - name: Sync Capacitor Android project
+      - name: Sync Capacitor web assets
         run: npx cap sync android
+
+      - name: Prepare Android SDK local.properties
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > android/local.properties
+          chmod +x android/gradlew
 
       - name: Build Debug APK
         working-directory: android
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Rename APK with exact version
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/debug/cali-v0.9.2.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: cali-v0.9.1-standalone-apk
-          path: android/app/build/outputs/apk/debug/*.apk
+          name: cali-v0.9.2-standalone-apk
+          path: android/app/build/outputs/apk/debug/cali-v0.9.2.apk
           if-no-files-found: error
 
-# Last synced: 2026-11-28T14:46:50.541Z
+# Last synced: 2026-11-28T22:02:18.220Z (v0.9.2 / code 902)

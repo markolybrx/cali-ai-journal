@@ -2,20 +2,21 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="theme-color" content="#121215" />
-  <link rel="manifest" href="./manifest.json" />
   <title>Cali — Standalone Encrypted Companion</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <script>
-    if (window.tailwind) { tailwind.config = { theme: { extend: { fontFamily: { sans: ['"Poppins"', "system-ui", "sans-serif"] } } } }; }
-  </script>
+  <script>if (window.tailwind) { tailwind.config = { theme: { extend: { fontFamily: { sans: ["Poppins", "system-ui", "sans-serif"] } } } }; }</script>
   <style>
     @keyframes synthActive { 0%, 100% { height: 6px; opacity: 0.45; } 50% { height: 40px; opacity: 1; } }
+    @keyframes ringHold { from { stroke-dashoffset: 176; } to { stroke-dashoffset: 0; } }
     html, body { height: 100%; overflow: hidden; margin: 0; }
     .synth-bar { height: 4px; opacity: 0.4; transition: height 120ms ease; }
     .synth-active .synth-bar { animation: synthActive 0.72s ease-in-out infinite; }
+    .ring-holding { animation: ringHold 400ms linear forwards; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     .text-accent { color: var(--text-accent, #FFB732); }
@@ -23,125 +24,127 @@
   </style>
 </head>
 <body class="bg-[#09090B] text-[#F4F4F5] font-sans antialiased flex justify-center select-none">
-  <div id="toast-container" class="fixed top-14 right-4 z-[60] flex flex-col gap-2 pointer-events-none max-w-xs w-[calc(100%-2rem)]"></div>
+  <div id="toast-container" class="fixed top-14 right-4 z-[70] flex flex-col gap-2 pointer-events-none max-w-xs w-[calc(100%-2rem)]"></div>
 
   <div id="app-shell" class="w-full max-w-2xl flex flex-col overflow-hidden relative transition-colors duration-300" style="height: 100vh;">
     <div id="ambient-glow" class="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[360px] h-[220px] rounded-full blur-3xl opacity-25"></div>
 
-    <!-- ZERO-KNOWLEDGE VAULT OVERLAY -->
-    <div id="vault-overlay" class="absolute inset-0 z-50 flex flex-col justify-between p-6 bg-[#0E0E12]/98 backdrop-blur-2xl">
-      <div class="space-y-2 pt-4">
-        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-[10px] font-semibold uppercase tracking-widest text-amber-300">
-          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+    <!-- ZERO-KNOWLEDGE VAULT LOCK / SETUP SCREEN -->
+    <div id="vault-screen" class="absolute inset-0 z-[60] flex flex-col justify-between p-6 bg-[#0E0E12] text-[#F4F4F5] overflow-y-auto">
+      <div class="space-y-2 pt-6">
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-[10px] font-semibold uppercase tracking-widest text-amber-300">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
           <span>Zero-Knowledge Vault</span>
         </div>
-        <h1 class="text-2xl font-semibold pt-1">Cali Standalone</h1>
-        <p class="text-xs opacity-70 leading-relaxed">API keys, Memory Core, and Private Journal decrypt strictly inside volatile RAM (PBKDF2 600k + AES-256-GCM).</p>
+        <h1 class="text-2xl font-semibold tracking-tight">Cali Standalone</h1>
+        <p id="vault-subtitle" class="text-xs opacity-70 leading-relaxed">API keys, Memory Core, and Private Journal decrypt strictly inside volatile RAM (PBKDF2 600k + AES-256-GCM).</p>
       </div>
-
-      <form id="vault-form" class="space-y-3.5 my-auto">
-        <div id="vault-setup-fields" class="hidden space-y-3">
-          <div class="space-y-1"><label class="text-[11px] opacity-75">Your Name</label><input id="vault-name-input" type="text" placeholder="e.g. Mark" class="w-full px-4 py-2.5 rounded-2xl text-xs bg-white/[0.06] border border-white/[0.12] text-white focus:outline-none select-text" /></div>
-          <div class="space-y-1"><label class="text-[11px] opacity-75">Google AI Studio Key (K0)</label><input id="vault-apikey-input" type="password" autocomplete="off" placeholder="AIza... or AQ..." class="w-full px-4 py-2.5 rounded-2xl text-xs bg-white/[0.06] border border-white/[0.12] text-white focus:outline-none select-text" /></div>
+      <form id="vault-form" class="space-y-3.5 my-auto py-4">
+        <div id="vault-setup-fields" class="space-y-3">
+          <div><label class="text-[11px] opacity-75 block mb-1">Your Name</label><input id="vault-name-input" type="text" placeholder="e.g. Mark" class="w-full px-4 py-2.5 rounded-2xl text-xs bg-white/[0.06] border border-white/[0.12] text-white focus:outline-none select-text" /></div>
+          <div><label class="text-[11px] opacity-75 block mb-1">Google AI Studio Key (K0)</label><input id="vault-apikey-input" type="password" placeholder="AIza... or AQ..." class="w-full px-4 py-2.5 rounded-2xl text-xs bg-white/[0.06] border border-white/[0.12] text-white focus:outline-none select-text" /></div>
         </div>
-        <div class="space-y-1"><label class="text-[11px] opacity-75">Master Vault Passphrase</label><input id="vault-pass-input" type="password" required autocomplete="off" placeholder="Enter passphrase" class="w-full px-4 py-3 rounded-2xl text-xs bg-white/[0.06] border border-white/[0.14] text-white focus:outline-none select-text" /></div>
-        <button id="vault-submit-btn" type="submit" class="w-full py-3 rounded-full text-xs font-semibold bg-[#6C4CD1] hover:bg-[#5B3CC0] text-white cursor-pointer shadow-lg">Unlock Vault</button>
+        <div><label class="text-[11px] opacity-75 block mb-1">Master Vault Passphrase</label><input id="vault-pass-input" type="password" required minlength="4" placeholder="Enter passphrase..." class="w-full px-4 py-3 rounded-2xl text-xs bg-white/[0.06] border border-white/[0.12] text-white focus:outline-none select-text" /></div>
+        <button id="vault-submit-btn" type="submit" class="w-full py-3 rounded-full bg-[#6C4CD1] hover:bg-[#5B3CC0] text-white text-xs font-semibold cursor-pointer">Create &amp; Seal Vault</button>
         <div class="flex items-center justify-between pt-1">
           <label class="inline-flex items-center gap-1.5 text-[11px] text-amber-300 underline cursor-pointer"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span>Import cali-vault.enc.json</span><input id="vault-import-input" type="file" accept=".json" class="hidden" /></label>
           <span class="text-[10px] opacity-55">RAM-Only CryptoKey</span>
         </div>
       </form>
-      <div class="text-[10px] opacity-45 text-center pb-2">v0.9.1-apk • Zero Bridge • Hardcoded SVG UI</div>
+      <div class="text-[10px] opacity-45 text-center pb-2">v0.9.2-apk • Zero Bridge • Hardcoded SVG UI</div>
     </div>
 
-    <!-- ULTRA-CLEAN TOP HEADER (Identity + Privacy Pill Only) -->
-    <header class="shrink-0 z-20 px-5 pt-3.5 pb-2.5 flex items-center justify-between gap-2 bg-[#121215]/85 backdrop-blur-md border-b border-current/10">
-      <div class="flex items-center gap-2.5 min-w-0">
+    <!-- ULTRA-CLEAN TOP HEADER (Identity + Privacy Room Pill Only) -->
+    <header class="shrink-0 z-20 px-5 pt-4 pb-2.5 flex items-center justify-between border-b border-current/10 backdrop-blur-md">
+      <div class="flex items-center gap-2.5">
         <span class="text-[26px] font-semibold tracking-tight leading-none">Cali</span>
-        <span id="status-dot" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+        <span id="online-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
       </div>
       <button id="toggle-env-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-medium border cursor-pointer"></button>
     </header>
 
-    <!-- DASHBOARD -->
-    <div class="relative z-10 flex-1 min-h-0 overflow-y-auto px-5 pt-4 pb-28 space-y-4">
+    <!-- DASHBOARD SCROLL -->
+    <div class="relative z-10 flex-1 min-h-0 overflow-y-auto px-5 pt-4 pb-28 space-y-5">
       <section class="space-y-2">
         <div id="today-date" class="text-xl font-semibold tracking-tight"></div>
-        <div class="flex flex-wrap items-center gap-3 text-xs font-medium text-accent">
-          <span class="inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg><span id="weather-text">Syncing weather...</span></span>
-          <span id="battery-pill" class="hidden inline-flex items-center gap-1 opacity-90"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="18" height="10" rx="2"/><line x1="22" y1="11" x2="22" y2="13"/></svg><span id="battery-text"></span></span>
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-accent">
+          <span class="inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg><span id="weather-text">Checking weather...</span></span>
+          <span class="inline-flex items-center gap-1.5 opacity-85"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="7" width="18" height="10" rx="2"/><line x1="22" y1="11" x2="22" y2="13"/></svg><span id="battery-text">Battery --%</span></span>
         </div>
-        <p id="hero-voice" class="text-[15px] leading-[1.6] opacity-90"></p>
+        <p id="hero-voice" class="text-[15px] leading-relaxed opacity-90 pt-0.5"></p>
       </section>
 
-      <!-- CALAMITY / EARTHQUAKE ADVISORY CARD -->
+      <!-- CALAMITY ADVISORY CARD (Earthquake / Storm) -->
       <section id="calamity-card" class="hidden rounded-3xl border border-amber-400/35 bg-amber-500/[0.08] p-4 space-y-2.5">
         <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2 min-w-0">
-            <svg class="w-4 h-4 text-amber-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-            <h2 id="calamity-headline" class="text-xs font-semibold text-amber-300 truncate">Safety Advisory</h2>
-          </div>
-          <button id="toggle-calamity-btn" type="button" class="text-[11px] font-medium underline text-amber-200 cursor-pointer shrink-0">Hotlines</button>
+          <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span><h2 id="calamity-headline" class="text-xs font-semibold text-amber-300">Safety Advisory</h2></div>
+          <button id="toggle-calamity-btn" type="button" class="text-[11px] underline text-amber-200 cursor-pointer">Guidelines</button>
         </div>
-        <div id="calamity-details" class="hidden space-y-2 pt-2 border-t border-amber-400/20 text-xs">
-          <ul id="calamity-guidelines" class="space-y-1 list-disc pl-4 opacity-90"></ul>
-          <div id="calamity-hotlines" class="rounded-2xl bg-black/25 p-3 text-[11px] opacity-85 space-y-0.5"></div>
+        <div id="calamity-details" class="hidden space-y-2 pt-1 border-t border-amber-400/20 text-xs">
+          <ul id="calamity-guidelines" class="list-disc pl-4 space-y-1 opacity-90"></ul>
+          <div id="calamity-hotlines" class="rounded-2xl bg-black/25 p-2.5 text-[11px] opacity-85 space-y-0.5"></div>
         </div>
       </section>
 
       <!-- PENDING DECISIONS BAR -->
-      <section>
+      <section id="pending-section" class="hidden">
         <button id="pending-decisions-bar" type="button" class="w-full rounded-2xl border px-4 py-3 flex items-center justify-between gap-3 text-left cursor-pointer">
-          <div class="flex items-center gap-2.5 min-w-0">
-            <svg class="w-4 h-4 text-accent shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-            <div class="min-w-0"><div id="pending-title" class="text-xs font-semibold">All caught up</div><div id="pending-sub" class="text-[11px] opacity-60 truncate">No approvals waiting</div></div>
-          </div>
+          <div class="min-w-0"><div id="pending-title" class="text-xs font-semibold truncate">Pending Decisions</div><div id="pending-sub" class="text-[11px] opacity-65 truncate">Tap to review</div></div>
           <span id="pending-count-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold">0</span>
         </button>
       </section>
 
       <!-- UNIFIED WORKSPACE CARD (Flow | Notes | Journal) -->
-      <section id="workspace-card" class="rounded-3xl border p-4 space-y-3.5">
-        <div id="workspace-tabs" class="grid grid-cols-3 gap-1 p-1 rounded-2xl"></div>
-        <div id="workspace-body" class="space-y-2.5"></div>
-        <form id="workspace-quick-form" class="flex items-center gap-2 pt-1">
-          <input id="workspace-quick-input" type="text" autocomplete="off" placeholder="Quick add..." class="flex-1 px-3.5 py-2 rounded-full text-xs border focus:outline-none select-text" />
-          <button id="workspace-quick-btn" type="submit" aria-label="Add" class="w-9 h-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
-        </form>
+      <section class="space-y-2">
+        <div class="flex items-center justify-between">
+          <h2 class="text-[11px] font-semibold uppercase tracking-widest opacity-55">Workspace</h2>
+          <button id="clear-completed-btn" type="button" class="hidden text-[11px] font-medium text-accent cursor-pointer">Clear done</button>
+        </div>
+        <div id="workspace-card" class="rounded-3xl border p-4 space-y-3.5">
+          <div id="workspace-tabs" class="grid grid-cols-3 gap-1 p-1 rounded-2xl"></div>
+          <div id="workspace-body" class="space-y-2"></div>
+          <form id="workspace-quick-form" class="flex items-center gap-2 pt-1">
+            <input id="workspace-quick-input" type="text" placeholder="Quick add..." class="flex-1 px-3.5 py-2 rounded-full text-xs border focus:outline-none select-text" />
+            <button id="workspace-quick-btn" type="submit" aria-label="Add" class="w-9 h-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+          </form>
+        </div>
       </section>
 
-      <!-- MEMORY CORE TELEMETRY CARD -->
-      <section id="memory-card" class="rounded-3xl border p-4 flex items-center justify-between gap-3">
-        <div class="min-w-0">
-          <div class="text-[11px] font-semibold uppercase tracking-widest opacity-55">Memory Core</div>
-          <p id="memory-narrative" class="text-xs opacity-80 mt-1 truncate"></p>
-        </div>
-        <button id="manage-mem-link" type="button" class="px-3.5 py-1.5 rounded-full text-[11px] font-medium border shrink-0 cursor-pointer">Inspect</button>
+      <!-- MEMORY CORE SUMMARY CARD -->
+      <section id="memory-card" class="rounded-3xl border p-4 space-y-1.5">
+        <div class="flex items-center justify-between"><span class="text-[11px] font-semibold uppercase tracking-widest opacity-55">Memory Core</span><button id="manage-mem-link" type="button" class="text-[11px] font-medium text-accent cursor-pointer">Explore</button></div>
+        <p id="memory-narrative" class="text-xs leading-relaxed opacity-80"></p>
       </section>
     </div>
 
-    <!-- BOTTOM-CENTER FLOATING ACTION BAR (FAB DOCK — 4 Hardcoded SVG Actions) -->
-    <nav id="fab-dock" aria-label="Primary Navigation" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 px-2.5 py-2 rounded-full border shadow-2xl backdrop-blur-2xl flex items-center gap-2">
-      <button id="dock-memory-btn" type="button" aria-label="Memory Core" title="Memory Core" class="w-11 h-11 rounded-full flex items-center justify-center transition cursor-pointer">
-        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/><line x1="2" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22" y2="12"/></svg>
+    <!-- SEPARATED BOTTOM FAB CLUSTER (Left: Main FAB Dock | Right: Dedicated Voice/Chat FAB) -->
+    <div id="fab-cluster" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 flex items-center gap-3 select-none">
+      <nav id="fab-dock" aria-label="Main Navigation" class="px-2.5 py-2 rounded-full border shadow-2xl backdrop-blur-2xl flex items-center gap-1.5">
+        <button id="dock-memory-btn" type="button" aria-label="Memory Core" title="Memory Core" class="w-11 h-11 rounded-full flex items-center justify-center transition cursor-pointer">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/><line x1="2" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22" y2="12"/></svg>
+        </button>
+        <label id="dock-vision-btn" title="Quick Vision Capture" aria-label="Quick Vision Capture" class="w-11 h-11 rounded-full flex items-center justify-center transition cursor-pointer">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          <input id="dock-vision-input" type="file" accept="image/*" class="hidden" />
+        </label>
+        <button id="dock-senses-btn" type="button" aria-label="Android Senses & Network" title="Android Senses & Network" class="w-11 h-11 rounded-full flex items-center justify-center transition cursor-pointer">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="19.5" r="0.9" fill="currentColor"/></svg>
+        </button>
+        <button id="dock-settings-btn" type="button" aria-label="Control Center" title="Control Center" class="w-11 h-11 rounded-full flex items-center justify-center transition cursor-pointer">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+        </button>
+      </nav>
+      <button id="voice-chat-fab" type="button" aria-label="Tap for Chat, long-press for Voice HUD" title="Tap for Chat | Long-press for Voice" class="relative w-14 h-14 rounded-full flex items-center justify-center shadow-2xl cursor-pointer touch-none active:scale-95 transition-transform">
+        <svg class="absolute -inset-1.5 w-[68px] h-[68px] -rotate-90 pointer-events-none" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" stroke-opacity="0.16" stroke-width="2"/><circle id="vc-progress-ring" cx="32" cy="32" r="28" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="176" stroke-dashoffset="176"/></svg>
+        <span id="vc-fab-core" class="relative w-14 h-14 rounded-full flex items-center justify-center border shadow-xl"></span>
       </button>
-      <button id="dock-chat-btn" type="button" aria-label="Cali Chat" title="Cali Chat" class="w-11 h-11 rounded-full flex items-center justify-center transition cursor-pointer">
-        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M9 10h6"/><path d="M9 14h4"/></svg>
-      </button>
-      <button id="dock-voice-btn" type="button" aria-label="Live Voice" title="Live Voice" class="h-11 px-4 rounded-full flex items-center justify-center gap-2 font-medium text-xs shadow-lg transition cursor-pointer">
-        <span id="dock-voice-icon"></span>
-        <span id="dock-voice-label">Voice</span>
-      </button>
-      <button id="dock-settings-btn" type="button" aria-label="Control Center" title="Control Center" class="w-11 h-11 rounded-full flex items-center justify-center transition cursor-pointer">
-        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
-      </button>
-    </nav>
+    </div>
 
-    <!-- CHAT SHEET -->
+    <!-- CHAT SHEET (Native Android Back returns) -->
     <div id="chat-sheet" class="absolute inset-0 z-30 hidden flex-col overflow-hidden backdrop-blur-2xl">
       <div class="shrink-0 px-5 py-3.5 border-b border-current/10 flex items-center justify-between">
         <div><h3 class="text-base font-semibold leading-none">Cali Chat</h3><p id="chat-subtitle" class="text-[11px] opacity-55 mt-1">Standalone Direct Gemini</p></div>
-        <button id="close-chat-btn" type="button" aria-label="Close Chat" class="p-2 rounded-full border border-current/15 cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+        <span class="text-[10px] opacity-45 font-mono">Back to return</span>
       </div>
       <div id="chat-feed" class="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-3 select-text"></div>
       <div id="dynamic-reply-chips" class="hidden shrink-0 px-4 pb-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
@@ -153,21 +156,21 @@
       </div>
     </div>
 
-    <!-- DIRECT GEMINI 3.8 LIVE VOICE OVERLAY (With Tool Calling) -->
+    <!-- DIRECT GEMINI 3.8 LIVE VOICE OVERLAY -->
     <div id="voice-overlay" class="absolute inset-0 z-30 hidden flex-col justify-between p-6 pb-24 backdrop-blur-2xl text-center">
-      <div class="w-full flex items-center justify-between"><span id="voice-mode-badge" class="text-xs font-medium uppercase text-accent">Cali Voice | gemini-3.8-live</span><button id="close-voice-btn" type="button" aria-label="Close Voice" class="p-2 rounded-full border border-current/15 cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+      <div class="w-full flex items-center justify-between"><span id="voice-mode-badge" class="text-xs font-medium uppercase text-accent">Cali Voice | gemini-3.8-live</span><span class="text-[10px] opacity-45 font-mono">Back to exit</span></div>
       <div class="flex flex-col items-center gap-6 my-auto">
         <div id="gemini-synth" class="w-full h-14 flex items-center justify-center gap-1.5"><span class="synth-bar w-1.5 rounded-full bg-current"></span><span class="synth-bar w-1.5 rounded-full bg-current"></span><span class="synth-bar w-1.5 rounded-full bg-current"></span><span class="synth-bar w-1.5 rounded-full bg-current"></span><span class="synth-bar w-1.5 rounded-full bg-current"></span><span class="synth-bar w-1.5 rounded-full bg-current"></span><span class="synth-bar w-1.5 rounded-full bg-current"></span></div>
-        <div class="space-y-1"><h3 id="voice-status-title" class="text-lg font-medium">Muted</h3><p id="voice-transcript" class="text-xs opacity-65">Tap the Voice button on the dock below to talk or mute.</p></div>
+        <div class="space-y-1"><h3 id="voice-status-title" class="text-lg font-medium">Muted</h3><p id="voice-transcript" class="text-xs opacity-65">Tap the Voice button on the right to talk or mute.</p></div>
       </div>
-      <div class="text-[11px] opacity-55">Tools active: Notes, Reminders, Memory Core, Battery &amp; Web</div>
+      <div class="text-[11px] opacity-55">Tools active: Notes, Reminders, Memory Core, Battery, Speedtest &amp; Web</div>
     </div>
 
-    <!-- FULL 3D GEODESIC MEMORY CORE DRAWER + NODE INSPECTOR -->
+    <!-- CLEAN 3D MEMORY CORE DRAWER (Glowing White Central Brain Light, Zero Lines & Zero Canvas Text) -->
     <div id="memory-drawer" class="absolute inset-0 z-50 hidden flex-col overflow-hidden backdrop-blur-2xl p-4">
       <div class="shrink-0 flex items-center justify-between pb-3 border-b border-current/10">
         <div><h3 id="memory-core-title" class="text-lg font-semibold leading-tight">Memory Core</h3><p class="text-[11px] opacity-65">Encrypted inside cali-vault.enc.json</p></div>
-        <button id="close-memory-btn" type="button" aria-label="Close Memory Core" class="p-2 rounded-full border border-current/15 cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+        <span class="text-[10px] opacity-45 font-mono">Back to return</span>
       </div>
       <div class="shrink-0 py-2.5 flex items-center gap-2">
         <input id="memory-search-input" type="text" placeholder="Search memories, clusters..." class="flex-1 px-3.5 py-2 rounded-2xl text-xs border focus:outline-none select-text" />
@@ -177,7 +180,7 @@
       <div id="memory-cluster-legend" class="shrink-0 pb-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar text-[10px]"></div>
       <div id="memory-graph-wrap" class="relative flex-1 min-h-0 rounded-3xl border border-current/15 bg-[#060509] overflow-hidden">
         <canvas id="memory-core-canvas" class="block w-full h-full touch-none cursor-grab active:cursor-grabbing"></canvas>
-        <div class="absolute bottom-3 left-3 text-[10px] opacity-70 pointer-events-none">Drag to rotate • Pinch • Tap node</div>
+        <div class="absolute bottom-3 left-3 text-[10px] opacity-65 pointer-events-none">Drag to rotate • Pinch • Tap orb</div>
         <div class="absolute bottom-3 right-3 flex items-center gap-1.5">
           <button id="mem-zoom-out-btn" type="button" aria-label="Zoom out" class="w-8 h-8 rounded-full bg-black/65 border border-white/20 flex items-center justify-center cursor-pointer"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
           <button id="mem-zoom-reset-btn" type="button" class="px-2.5 h-8 rounded-full bg-black/65 border border-white/20 text-[10px] cursor-pointer">Reset</button>
@@ -188,11 +191,8 @@
 
       <!-- NODE INSPECTOR MODAL -->
       <div id="memory-node-modal" class="absolute inset-0 z-20 hidden items-end sm:items-center justify-center p-4 bg-black/70 backdrop-blur-md">
-        <div class="w-full max-w-md rounded-3xl border border-white/15 bg-[#141319] text-zinc-100 p-5 space-y-3.5 max-h-[86%] overflow-y-auto shadow-2xl">
-          <div class="flex items-start justify-between gap-2">
-            <div class="min-w-0"><span id="node-cluster-badge" class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-white/10 text-accent border border-white/15"></span><h4 id="node-title" class="text-sm font-semibold mt-1.5 break-words"></h4></div>
-            <button id="close-node-modal-btn" type="button" aria-label="Close" class="p-1.5 rounded-full border border-white/15 cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
-          </div>
+        <div id="memory-node-card" class="w-full max-w-md rounded-3xl border border-white/15 bg-[#141319] text-zinc-100 p-5 space-y-3.5 max-h-[86%] overflow-y-auto shadow-2xl">
+          <div class="min-w-0"><span id="node-cluster-badge" class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-white/10 text-accent border border-white/15"></span><h4 id="node-title" class="text-sm font-semibold mt-1.5 break-words"></h4></div>
           <div id="node-view-mode" class="space-y-3">
             <div class="rounded-2xl bg-white/[0.04] border border-white/[0.07] p-3.5 space-y-1"><div class="text-[10px] font-semibold uppercase tracking-wider text-accent">Elaborated Context</div><p id="node-details-text" class="text-xs leading-relaxed opacity-90 select-text"></p></div>
             <div id="node-media-wrap" class="hidden space-y-1.5"><div class="text-[10px] font-semibold uppercase opacity-60">Attached Media</div><div id="node-media-grid" class="grid grid-cols-2 gap-2"></div></div>
@@ -217,26 +217,22 @@
     <!-- DECISIONS MODAL -->
     <div id="decisions-modal" class="absolute inset-0 z-40 hidden items-center justify-center p-4 bg-black/65 backdrop-blur-md">
       <div id="decisions-modal-card" class="w-full max-w-md rounded-3xl border p-5 space-y-4 max-h-[80%] flex flex-col">
-        <div class="flex items-center justify-between pb-3 border-b border-current/10"><h3 class="text-base font-semibold">Pending Decisions</h3><button id="close-decisions-btn" type="button" aria-label="Close" class="p-2 rounded-full border border-current/15 cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+        <div class="flex items-center justify-between pb-3 border-b border-current/10"><h3 class="text-base font-semibold">Pending Decisions</h3><span class="text-[10px] opacity-45 font-mono">Back to close</span></div>
         <div id="decisions-modal-list" class="flex-1 overflow-y-auto space-y-3"></div>
       </div>
     </div>
 
-    <!-- CONSOLIDATED 4-TAB CONTROL CENTER -->
+    <!-- CONSOLIDATED 4-TAB CONTROL CENTER WITH DEDICATED BOTTOM FAB MENU BAR -->
     <div id="settings-drawer" class="absolute inset-0 z-50 hidden flex-col backdrop-blur-2xl p-5">
       <div class="shrink-0 flex items-center justify-between pb-3 border-b border-current/10">
-        <div><h3 class="text-lg font-semibold leading-none">Control Center</h3><p class="text-[11px] opacity-60 mt-1">v0.9.1 Standalone Encrypted APK</p></div>
-        <button id="close-settings-btn" type="button" aria-label="Close" class="p-2 rounded-full border border-current/15 cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+        <div><h3 class="text-lg font-semibold leading-none">Control Center</h3><p class="text-[11px] opacity-60 mt-1">v0.9.2 Standalone Encrypted APK</p></div>
+        <span class="text-[10px] opacity-45 font-mono">Back to return</span>
       </div>
-      <!-- Quick Action Strip (Quiet Hours + Lock Vault) -->
       <div class="shrink-0 grid grid-cols-2 gap-2 py-3">
         <button id="cc-quiet-btn" type="button" class="py-2 px-3 rounded-2xl border text-xs font-medium inline-flex items-center justify-center gap-2 cursor-pointer"></button>
         <button id="cc-lock-btn" type="button" class="py-2 px-3 rounded-2xl border border-rose-500/35 bg-rose-500/10 text-rose-300 text-xs font-medium inline-flex items-center justify-center gap-2 cursor-pointer"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Lock Vault</span></button>
       </div>
-      <!-- 4 Segmented Tabs -->
-      <div id="cc-tabs" class="shrink-0 grid grid-cols-4 gap-1 p-1 rounded-2xl mb-3"></div>
-      <div class="flex-1 overflow-y-auto space-y-4 pb-4">
-        <!-- Tab 1: Brain & AI -->
+      <div class="flex-1 overflow-y-auto space-y-4 pb-24">
         <div id="cc-panel-brain" class="space-y-3">
           <form id="keys-form" class="rounded-3xl border p-4 space-y-3" data-surface-card>
             <div class="text-[11px] font-semibold uppercase opacity-60">Identity &amp; Gemini Keys</div>
@@ -250,7 +246,6 @@
             <button id="save-keys-btn" type="submit" class="w-full py-2.5 rounded-full text-xs font-semibold cursor-pointer">Seal Changes to Vault</button>
           </form>
         </div>
-        <!-- Tab 2: Vault & Privacy -->
         <div id="cc-panel-vault" class="hidden space-y-3">
           <div class="rounded-3xl border p-4 space-y-3" data-surface-card>
             <div class="text-[11px] font-semibold uppercase opacity-60">Auto-Lock on Background</div>
@@ -266,18 +261,16 @@
             <button id="rotate-pass-btn" type="submit" class="w-full py-2.5 rounded-full text-xs font-semibold cursor-pointer">Re-Seal Vault</button>
           </form>
         </div>
-        <!-- Tab 3: Android System -->
         <div id="cc-panel-system" class="hidden space-y-3">
           <div class="rounded-3xl border p-4 space-y-2.5" data-surface-card>
-            <div class="flex justify-between items-center"><span class="text-[11px] font-semibold uppercase opacity-60">Hardware Senses</span><button id="test-senses-btn" type="button" class="px-3 py-1 rounded-full text-[11px] border cursor-pointer">Test Senses</button></div>
+            <div class="flex justify-between items-center"><span class="text-[11px] font-semibold uppercase opacity-60">Hardware Senses</span><button id="test-senses-btn" type="button" class="px-3 py-1 rounded-full text-[11px] border cursor-pointer">Refresh Senses</button></div>
             <p id="device-senses-line" class="text-[11px] font-mono text-accent">Checking hardware...</p>
           </div>
-          <div class="rounded-3xl border p-4 space-y-2" data-surface-card>
-            <div class="flex justify-between items-center"><span class="text-[11px] font-semibold uppercase opacity-60">Wi-Fi &amp; Local Devices</span><span id="lan-net-badge" class="text-[10px] font-mono text-accent">Ready</span></div>
-            <p class="text-xs opacity-70 leading-relaxed">Native Android mDNS/SSDP discovery and Wake-on-LAN plugin arrives in v0.9.5-apk.</p>
+          <div class="rounded-3xl border p-4 space-y-2.5" data-surface-card>
+            <div class="flex justify-between items-center"><span class="text-[11px] font-semibold uppercase opacity-60">Network Speed &amp; LAN</span><button id="run-speedtest-btn" type="button" class="px-3 py-1 rounded-full text-[11px] border cursor-pointer">Run Speedtest</button></div>
+            <p id="speedtest-line" class="text-xs opacity-75">Native Android browser &amp; Cloudflare speed benchmark ready.</p>
           </div>
         </div>
-        <!-- Tab 4: Appearance -->
         <div id="cc-panel-appearance" class="hidden space-y-3">
           <div class="rounded-3xl border p-4 space-y-3" data-surface-card>
             <div class="text-[11px] font-semibold uppercase opacity-60">Theme &amp; Accent</div>
@@ -293,6 +286,7 @@
           </div>
         </div>
       </div>
+      <nav id="cc-fab-nav" aria-label="Control Center Sections" class="absolute bottom-5 left-1/2 -translate-x-1/2 z-20 px-2 py-1.5 rounded-full border shadow-2xl backdrop-blur-2xl flex items-center gap-1"></nav>
     </div>
   </div>
 
@@ -300,28 +294,24 @@
   <script src="./brain.js"></script>
   <script>
     (function () {
-      'use strict';
+      "use strict";
       const shellEl = document.getElementById("app-shell");
       function adaptViewport() {
         const vv = window.visualViewport;
         shellEl.style.height = (vv ? Math.round(vv.height) : window.innerHeight) + "px";
+        shellEl.style.top = (vv ? Math.max(0, Math.round(vv.offsetTop)) : 0) + "px";
       }
       adaptViewport();
-      if (window.visualViewport) window.visualViewport.addEventListener("resize", adaptViewport);
+      if (window.visualViewport) { window.visualViewport.addEventListener("resize", adaptViewport); window.visualViewport.addEventListener("scroll", adaptViewport); }
       window.addEventListener("resize", adaptViewport);
 
-      const SVG = {
-        lock: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
-        users: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
-        moon: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
-        mic: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>',
-        micOff: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/></svg>',
-        check: '<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
-        trash: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>',
-        flow: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
-        note: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>',
-        book: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>'
-      };
+      function esc(s) { return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c])); }
+      function showToast(msg) {
+        const b = document.getElementById("toast-container");
+        const el = document.createElement("div");
+        el.className = "pointer-events-auto px-4 py-2.5 rounded-2xl border border-white/15 bg-[#16161C]/95 text-zinc-100 text-xs font-medium shadow-2xl";
+        el.textContent = msg; b.appendChild(el); setTimeout(() => el.remove(), 2600);
+      }
 
       const CLUSTERS = {
         identity: { label: "Identity", color: "#FFB732" },
@@ -333,36 +323,46 @@
       };
       const ACCENTS = { marigold: { dark: "#FFB732", light: "#C2610C" }, lavender: { dark: "#C4B5FD", light: "#6D28D9" }, champagne: { dark: "#E7D5B8", light: "#85643A" }, silverblue: { dark: "#A5B4FC", light: "#4338CA" } };
       const THEMES = {
-        monolith: { shell: "bg-[#121215] text-[#F4F4F5]", glow: "bg-[#6C4CD1]", primaryBtn: "bg-[#6C4CD1] text-white", secondaryBtn: "bg-white/[0.06] text-zinc-200 border-white/[0.12]", surface: "bg-[#18181D]/90 border-white/[0.08]", dock: "bg-[#18181F]/90 border-white/[0.14] text-zinc-200", tabWrap: "bg-black/30", tabActive: "bg-white/[0.12] text-white", tabIdle: "text-zinc-400", overlay: "bg-[#121215]/96 text-[#F4F4F5]", input: "bg-white/[0.05] border-white/[0.12] text-zinc-100", userBubble: "bg-[#6C4CD1] text-white border-transparent", caliBubble: "bg-white/[0.06] text-zinc-100 border-white/[0.08]" },
-        nocturne: { shell: "bg-[#0C0B0E] text-[#F5F2EB]", glow: "bg-[#D4B88C]", primaryBtn: "bg-[#E7D5B8] text-[#141210]", secondaryBtn: "bg-white/[0.05] text-stone-200 border-white/[0.12]", surface: "bg-[#151318]/90 border-white/[0.08]", dock: "bg-[#17151C]/90 border-white/[0.14] text-stone-200", tabWrap: "bg-black/35", tabActive: "bg-white/[0.12] text-stone-100", tabIdle: "text-stone-400", overlay: "bg-[#0C0B0E]/96 text-[#F5F2EB]", input: "bg-white/[0.05] border-white/[0.12] text-stone-100", userBubble: "bg-[#E7D5B8] text-[#141210] border-transparent", caliBubble: "bg-white/[0.06] text-stone-100 border-white/[0.08]" },
-        alabaster: { shell: "bg-[#F7F5F0] text-[#18181B]", glow: "bg-[#6C4CD1]", primaryBtn: "bg-[#6C4CD1] text-white", secondaryBtn: "bg-zinc-900/[0.05] text-zinc-800 border-zinc-900/[0.12]", surface: "bg-white/90 border-zinc-900/[0.08]", dock: "bg-white/90 border-zinc-900/[0.12] text-zinc-800", tabWrap: "bg-zinc-900/[0.05]", tabActive: "bg-white text-zinc-900 shadow-sm", tabIdle: "text-zinc-500", overlay: "bg-[#F7F5F0]/96 text-[#18181B]", input: "bg-white border-zinc-900/[0.14] text-zinc-900", userBubble: "bg-[#6C4CD1] text-white border-transparent", caliBubble: "bg-white text-zinc-800 border-zinc-900/[0.08]" }
+        monolith: { shell: "bg-[#121215] text-[#F4F4F5]", glow: "bg-[#6C4CD1]", primaryBtn: "bg-[#6C4CD1] text-white", secondaryBtn: "bg-white/[0.06] text-zinc-200 border-white/[0.12]", surface: "bg-[#18181D]/90 border-white/[0.08]", dock: "bg-[#18181F]/92 border-white/[0.12] text-zinc-200", overlay: "bg-[#121215]/96 text-[#F4F4F5]", input: "bg-white/[0.05] border-white/[0.12] text-zinc-100 placeholder-zinc-500", userBubble: "bg-[#6C4CD1] text-white border-transparent", caliBubble: "bg-white/[0.06] text-zinc-100 border-white/[0.09]", tabWrap: "bg-black/30", tabActive: "bg-white/[0.12] text-white", tabIdle: "text-zinc-400" },
+        nocturne: { shell: "bg-[#0C0B0E] text-[#F5F2EB]", glow: "bg-[#D4B88C]", primaryBtn: "bg-[#E7D5B8] text-[#141210]", secondaryBtn: "bg-white/[0.05] text-stone-200 border-white/[0.12]", surface: "bg-[#151318]/90 border-white/[0.08]", dock: "bg-[#17151B]/92 border-white/[0.12] text-stone-200", overlay: "bg-[#0C0B0E]/96 text-[#F5F2EB]", input: "bg-white/[0.05] border-white/[0.12] text-stone-100 placeholder-stone-500", userBubble: "bg-[#E7D5B8] text-[#141210] border-transparent", caliBubble: "bg-white/[0.06] text-stone-100 border-white/[0.09]", tabWrap: "bg-black/35", tabActive: "bg-white/[0.12] text-stone-100", tabIdle: "text-stone-400" },
+        alabaster: { shell: "bg-[#F7F5F0] text-[#18181B]", glow: "bg-[#6C4CD1]", primaryBtn: "bg-[#6C4CD1] text-white", secondaryBtn: "bg-zinc-900/[0.05] text-zinc-800 border-zinc-900/[0.12]", surface: "bg-white/90 border-zinc-900/[0.08]", dock: "bg-white/92 border-zinc-900/[0.12] text-zinc-800", overlay: "bg-[#F7F5F0]/96 text-[#18181B]", input: "bg-white border-zinc-900/[0.12] text-zinc-900 placeholder-zinc-400", userBubble: "bg-[#6C4CD1] text-white border-transparent", caliBubble: "bg-white text-zinc-800 border-zinc-900/[0.08]", tabWrap: "bg-zinc-900/[0.06]", tabActive: "bg-white text-zinc-900 shadow-sm", tabIdle: "text-zinc-500" }
+      };
+      const SVG = {
+        lock: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+        users: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+        moon: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
+        check: '<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"/></svg>',
+        trash: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>',
+        mic: '<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>',
+        micOff: '<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2"/></svg>',
+        flow: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
+        note: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>',
+        book: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
+        chatSpark: '<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M9 10h6"/><path d="M9 14h4"/></svg>',
+        brain: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/></svg>',
+        shield: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+        cpu: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/></svg>',
+        palette: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="13.5" cy="6.5" r=".8" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".8" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".8" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".8" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>'
       };
 
       const state = {
-        theme: localStorage.getItem("cali_theme") || "monolith",
-        accent: localStorage.getItem("cali_accent") || "marigold",
-        environment: "private",
-        workspaceTab: "flow",
-        ccTab: "brain",
-        hasVault: false, importedEnvelope: null,
+        hasVault: false, importedEnvelope: null, environment: "private", wsTab: "flow", ccTab: "brain",
         weather: null, calamity: { active: false }, calamityExpanded: false, telemetry: null, greeting: "",
-        messages: [], replyChips: [], attachedImageDataUrl: null, attachedImageName: "", loading: false,
-        memView: "graph", memSearch: "", memClusterFilter: "all", selectedMemId: null, memEditing: false, memIsCreating: false, memEditCat: "preferences",
-        voiceActive: false, voiceMicOpen: false
+        messages: [], replyChips: [], loading: false, attachedImageDataUrl: null, attachedImageName: "",
+        voiceActive: false, voiceMicOpen: false, memView: "graph", memSearch: "", memCluster: "all",
+        selectedMemId: null, memEditing: false, memIsCreating: false, memEditCat: "preferences"
       };
-      let wakeLockHandle = null, bgHideAt = 0;
-
-      function esc(s) { return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
-      function showToast(msg) {
-        const box = document.getElementById("toast-container");
-        const el = document.createElement("div");
-        el.className = "pointer-events-auto px-4 py-2.5 rounded-2xl border border-white/15 bg-[#16161C]/95 text-zinc-100 text-xs font-medium shadow-2xl";
-        el.textContent = msg;
-        box.appendChild(el);
-        setTimeout(() => el.remove(), 2600);
-      }
+      let wakeLockSentinel = null, bgHideAt = 0;
 
       document.getElementById("today-date").textContent = new Date().toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
+
+      async function refreshLiveTelemetryOnly() {
+        if (!window.CaliVault.isUnlocked()) return;
+        try {
+          state.telemetry = await window.CaliBrain.getNativeTelemetry();
+          render();
+        } catch {}
+      }
 
       async function refreshAllLiveData() {
         const brain = window.CaliVault.getBrain();
@@ -377,55 +377,60 @@
         render();
       }
 
-      // 3D GEODESIC HOLOGRAPHIC MEMORY CORE
+      setInterval(() => { if (!document.hidden && window.CaliVault.isUnlocked()) refreshLiveTelemetryOnly(); }, 20000);
+
+      // 3D MEMORY CORE (Single Glowing White Brain Light + Floating Orbs, Zero Lines, Zero Canvas Text)
       const coreCanvas = document.getElementById("memory-core-canvas");
       const coreCtx = coreCanvas.getContext("2d");
       let coreNodes3D = [], coreProjected = [], coreRotX = 0.24, coreRotY = 0.45, coreZoom = 1.0, coreRaf = null;
       let coreDragging = false, coreDragMoved = false, coreLastX = 0, coreLastY = 0, corePinchDist = 0;
-
-      function getAccentRgb() {
-        const acc = ACCENTS[state.accent] || ACCENTS.marigold;
-        const hex = (state.theme === "alabaster" ? acc.light : acc.dark).replace("#", "");
-        const num = parseInt(hex, 16);
-        return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
-      }
-      function rgbStr(rgb, a) { return `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${a})`; }
-      function hexToRgba(hex, a) {
-        const c = String(hex || "#FFB732").replace("#", "");
-        const n = parseInt(c, 16);
-        return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
-      }
-
-      const GEO_PTS = Array.from({ length: 140 }, (_, i) => {
-        const phi = Math.acos(1 - (2 * (i + 0.5)) / 140);
-        const theta = Math.PI * (1 + Math.sqrt(5)) * i;
-        const r = i % 6 === 0 ? 74 : 54;
-        return { x: r * Math.sin(phi) * Math.cos(theta), y: r * Math.cos(phi), z: r * Math.sin(phi) * Math.sin(theta), sz: i % 8 === 0 ? 1.7 : 1.0 };
+      const GEO_PTS = Array.from({ length: 120 }, (_, i) => {
+        const phi = Math.acos(1 - (2 * (i + 0.5)) / 120);
+        const th = Math.PI * (1 + Math.sqrt(5)) * i;
+        const r = i % 5 === 0 ? 118 : 74;
+        return { x: r * Math.sin(phi) * Math.cos(th), y: r * Math.cos(phi), z: r * Math.sin(phi) * Math.sin(th), sz: i % 8 === 0 ? 1.6 : 0.9 };
       });
 
+      function hexToRgba(hex, a) {
+        const c = String(hex || "#FFB732").replace("#", "");
+        const n = parseInt(c.length === 3 ? c.split("").map((x) => x + x).join("") : c, 16);
+        return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+      }
+      function getAccentRgb() {
+        const b = window.CaliVault.getBrain();
+        const th = b ? b.profile.prefs.theme : "monolith";
+        const ac = b ? b.profile.prefs.accent : "marigold";
+        const hex = (th === "alabaster" ? (ACCENTS[ac] || ACCENTS.marigold).light : (ACCENTS[ac] || ACCENTS.marigold).dark).replace("#", "");
+        const n = parseInt(hex, 16);
+        return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+      }
+      function rgbStr(rgb, a) { return `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${a})`; }
+
       function rebuildCore3DLayout() {
-        const brain = window.CaliVault.getBrain();
-        const nodes = brain ? brain.memory_core.nodes : [];
-        const catKeys = Object.keys(CLUSTERS);
-        const grouped = {}; catKeys.forEach((k) => { grouped[k] = []; });
-        for (const m of nodes) { grouped[CLUSTERS[m.category] ? m.category : "preferences"].push(m); }
+        const b = window.CaliVault.getBrain();
+        const nodes = b ? b.memory_core.nodes : [];
+        const cats = Object.keys(CLUSTERS);
+        const grp = {}; cats.forEach((k) => { grp[k] = []; });
+        nodes.forEach((m) => { grp[CLUSTERS[m.category] ? m.category : "preferences"].push(m); });
         coreNodes3D = [];
-        catKeys.forEach((cat, cIdx) => {
-          const list = grouped[cat];
-          const baseTheta = (cIdx / catKeys.length) * Math.PI * 2;
-          const basePhi = cIdx % 2 === 0 ? 0.52 : -0.52;
+        cats.forEach((cat, ci) => {
+          const list = grp[cat];
+          const baseTh = (ci / cats.length) * Math.PI * 2;
+          const basePh = ci % 2 === 0 ? 0.52 : -0.52;
           list.forEach((m, i) => {
-            const spread = list.length > 1 ? ((i / (list.length - 1)) - 0.5) * 0.85 : 0;
-            const theta = baseTheta + spread; const phi = basePhi + (((i % 3) - 1) * 0.28); const r = 102 + (i % 3) * 24;
-            coreNodes3D.push({ mem: m, x: r * Math.cos(phi) * Math.cos(theta), y: r * Math.sin(phi), z: r * Math.cos(phi) * Math.sin(theta), color: CLUSTERS[cat].color, phase: cIdx + i * 0.8 });
+            const th = baseTh + (list.length > 1 ? ((i / (list.length - 1)) - 0.5) * 0.85 : 0);
+            const ph = basePh + (((i % 3) - 1) * 0.28);
+            const r = 104 + (i % 3) * 24;
+            coreNodes3D.push({ mem: m, x: r * Math.cos(ph) * Math.cos(th), y: r * Math.sin(ph), z: r * Math.cos(ph) * Math.sin(th), color: CLUSTERS[cat].color, phase: ci * 1.3 + i * 0.9 });
           });
         });
       }
 
       function matchesMem(m) {
-        if (state.memClusterFilter !== "all" && m.category !== state.memClusterFilter) return false;
+        if (state.memCluster !== "all" && m.category !== state.memCluster) return false;
         const q = state.memSearch.trim().toLowerCase();
-        return !q || `${m.key} ${m.value} ${m.details} ${m.category} ${m.subcategory}`.toLowerCase().includes(q);
+        if (!q) return true;
+        return `${m.key} ${m.value} ${m.details} ${m.category} ${m.subcategory}`.toLowerCase().includes(q);
       }
 
       function proj3D(x, y, z, cx, cy) {
@@ -452,119 +457,236 @@
           const rgb = getAccentRgb();
           if (!coreDragging) coreRotY += 0.003;
           coreCtx.clearRect(0, 0, w, h);
-          const neb = coreCtx.createRadialGradient(cx, cy, 3, cx, cy, Math.min(w, h) * 0.46);
-          neb.addColorStop(0, rgbStr(rgb, 0.28)); neb.addColorStop(0.45, rgbStr(rgb, 0.08)); neb.addColorStop(1, "rgba(6,5,9,0)");
-          coreCtx.fillStyle = neb; coreCtx.fillRect(0, 0, w, h);
+
           const gp = GEO_PTS.map((pt) => proj3D(pt.x * baseScale, pt.y * baseScale, pt.z * baseScale, cx, cy));
-          coreCtx.strokeStyle = rgbStr(rgb, 0.14); coreCtx.lineWidth = 0.55;
-          for (let i = 0; i < gp.length; i += 2) { const a = gp[i], b = gp[(i + 3) % gp.length]; coreCtx.beginPath(); coreCtx.moveTo(a.sx, a.sy); coreCtx.lineTo(b.sx, b.sy); coreCtx.stroke(); }
-          for (let i = 0; i < GEO_PTS.length; i++) { const p = gp[i]; coreCtx.fillStyle = rgbStr(rgb, Math.max(0.15, Math.min(0.75, p.scale * 0.65))); coreCtx.beginPath(); coreCtx.arc(p.sx, p.sy, GEO_PTS[i].sz * Math.max(0.6, p.scale), 0, Math.PI * 2); coreCtx.fill(); }
-          const brain = window.CaliVault.getBrain(); const edges = brain ? brain.memory_core.edges : [];
-          const projMap = new Map();
-          coreProjected = coreNodes3D.map((n) => { const p = proj3D(n.x * baseScale, n.y * baseScale, n.z * baseScale, cx, cy); const item = { ...n, ...p, matched: matchesMem(n.mem) }; projMap.set(n.mem.id, item); return item; });
-          for (const p of coreProjected) { coreCtx.beginPath(); coreCtx.moveTo(cx, cy); coreCtx.lineTo(p.sx, p.sy); coreCtx.strokeStyle = p.matched ? rgbStr(rgb, 0.18) : rgbStr(rgb, 0.03); coreCtx.lineWidth = 0.5; coreCtx.stroke(); }
-          for (const e of edges) { const a = projMap.get(e.source_id), b = projMap.get(e.target_id); if (!a || !b) continue; coreCtx.beginPath(); coreCtx.moveTo(a.sx, a.sy); coreCtx.lineTo(b.sx, b.sy); coreCtx.strokeStyle = (a.matched && b.matched) ? rgbStr(rgb, 0.2) : rgbStr(rgb, 0.03); coreCtx.lineWidth = 0.45; coreCtx.stroke(); }
+          for (let i = 0; i < GEO_PTS.length; i++) {
+            const p = gp[i];
+            const tw = 0.55 + 0.45 * Math.sin(tSec * 2.1 + i * 0.7);
+            coreCtx.fillStyle = rgbStr(rgb, Math.max(0.08, Math.min(0.48, p.scale * 0.42 * tw)));
+            coreCtx.beginPath(); coreCtx.arc(p.sx, p.sy, GEO_PTS[i].sz * Math.max(0.5, p.scale), 0, Math.PI * 2); coreCtx.fill();
+          }
+
+          const brainPulse = 0.92 + 0.08 * Math.sin(tSec * 2.2);
+          const whiteHaloR = 54 * baseScale * coreZoom * brainPulse;
+          const whiteGlow = coreCtx.createRadialGradient(cx, cy, 1, cx, cy, whiteHaloR);
+          whiteGlow.addColorStop(0, "rgba(255, 255, 255, 1)");
+          whiteGlow.addColorStop(0.22, "rgba(255, 255, 255, 0.78)");
+          whiteGlow.addColorStop(0.55, "rgba(255, 255, 255, 0.22)");
+          whiteGlow.addColorStop(1, "rgba(255, 255, 255, 0)");
+          coreCtx.fillStyle = whiteGlow;
+          coreCtx.beginPath(); coreCtx.arc(cx, cy, whiteHaloR, 0, Math.PI * 2); coreCtx.fill();
+          coreCtx.fillStyle = "#FFFFFF";
+          coreCtx.beginPath(); coreCtx.arc(cx, cy, 9 * baseScale * coreZoom * brainPulse, 0, Math.PI * 2); coreCtx.fill();
+
+          coreProjected = coreNodes3D.map((n) => { const p = proj3D(n.x * baseScale, n.y * baseScale, n.z * baseScale, cx, cy); return { ...n, ...p, matched: matchesMem(n.mem) }; });
           coreProjected.sort((a, b) => b.z - a.z);
           for (const p of coreProjected) {
             const pulse = 0.85 + 0.15 * Math.sin(tSec * 2.4 + p.phase);
-            const rad = Math.max(3.8, Math.min(9, 6 * p.scale));
-            const alpha = p.matched ? Math.max(0.35, Math.min(0.72, p.scale * 0.65)) : 0.1;
-            const halo = coreCtx.createRadialGradient(p.sx, p.sy, 0, p.sx, p.sy, rad * 2.5 * pulse);
+            const rad = Math.max(4, Math.min(9.5, 6.2 * p.scale));
+            const alpha = p.matched ? Math.max(0.36, Math.min(0.78, p.scale * 0.68)) : 0.1;
+            const halo = coreCtx.createRadialGradient(p.sx, p.sy, 0, p.sx, p.sy, rad * 2.6 * pulse);
             halo.addColorStop(0, hexToRgba(p.color, alpha)); halo.addColorStop(1, hexToRgba(p.color, 0));
-            coreCtx.fillStyle = halo; coreCtx.beginPath(); coreCtx.arc(p.sx, p.sy, rad * 2.5 * pulse, 0, Math.PI * 2); coreCtx.fill();
-            coreCtx.fillStyle = hexToRgba(p.color, alpha * 0.9); coreCtx.beginPath(); coreCtx.arc(p.sx, p.sy, rad * 0.72, 0, Math.PI * 2); coreCtx.fill();
-            if (p.matched && p.scale > 0.62) { coreCtx.font = "500 10px Poppins, sans-serif"; coreCtx.fillStyle = rgbStr(rgb, 0.9); coreCtx.fillText(String(p.mem.value).slice(0, 20), p.sx + rad + 5, p.sy + 3); }
+            coreCtx.fillStyle = halo; coreCtx.beginPath(); coreCtx.arc(p.sx, p.sy, rad * 2.6 * pulse, 0, Math.PI * 2); coreCtx.fill();
+            coreCtx.fillStyle = hexToRgba(p.color, alpha * 0.92); coreCtx.beginPath(); coreCtx.arc(p.sx, p.sy, rad * 0.72, 0, Math.PI * 2); coreCtx.fill();
           }
         }
         coreRaf = requestAnimationFrame(drawCoreFrame);
       }
 
-      function handleCoreTap(clientX, clientY) {
+      function handleCoreTap(cx, cy) {
         const rect = coreCanvas.getBoundingClientRect();
-        const x = clientX - rect.left, y = clientY - rect.top;
-        let hit = null, best = 26;
+        const x = cx - rect.left, y = cy - rect.top;
+        let hit = null, best = 28;
         for (let i = coreProjected.length - 1; i >= 0; i--) {
           const p = coreProjected[i]; if (!p.matched) continue;
-          const d = Math.hypot(p.sx - x, p.sy - y); if (d < best) { best = d; hit = p.mem; }
+          const d = Math.hypot(p.sx - x, p.sy - y);
+          if (d < best) { best = d; hit = p.mem; }
         }
         if (hit) openNodeInspector(hit.id);
       }
       coreCanvas.addEventListener("mousedown", (e) => { coreDragging = true; coreDragMoved = false; coreLastX = e.clientX; coreLastY = e.clientY; });
       window.addEventListener("mousemove", (e) => { if (!coreDragging) return; const dx = e.clientX - coreLastX, dy = e.clientY - coreLastY; if (Math.abs(dx) > 2 || Math.abs(dy) > 2) coreDragMoved = true; coreRotY += dx * 0.008; coreRotX = Math.max(-1.35, Math.min(1.35, coreRotX + dy * 0.008)); coreLastX = e.clientX; coreLastY = e.clientY; });
       window.addEventListener("mouseup", (e) => { if (!coreDragging) return; coreDragging = false; if (!coreDragMoved) handleCoreTap(e.clientX, e.clientY); });
-      coreCanvas.addEventListener("touchstart", (e) => { if (e.touches.length === 1) { coreDragging = true; coreDragMoved = false; coreLastX = e.touches[0].clientX; coreLastY = e.touches[0].clientY; } else if (e.touches.length === 2) { coreDragging = false; corePinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); } }, { passive: true });
-      coreCanvas.addEventListener("touchmove", (e) => { if (e.touches.length === 1 && coreDragging) { const dx = e.touches[0].clientX - coreLastX, dy = e.touches[0].clientY - coreLastY; if (Math.abs(dx) > 3 || Math.abs(dy) > 3) coreDragMoved = true; coreRotY += dx * 0.009; coreRotX = Math.max(-1.35, Math.min(1.35, coreRotX + dy * 0.009)); coreLastX = e.touches[0].clientX; coreLastY = e.touches[0].clientY; } else if (e.touches.length === 2 && corePinchDist > 0) { const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); coreZoom = Math.max(0.55, Math.min(2.2, coreZoom * (dist / corePinchDist))); corePinchDist = dist; } }, { passive: true });
+      coreCanvas.addEventListener("touchstart", (e) => {
+        if (e.touches.length === 1) { coreDragging = true; coreDragMoved = false; coreLastX = e.touches[0].clientX; coreLastY = e.touches[0].clientY; }
+        else if (e.touches.length === 2) { coreDragging = false; corePinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); }
+      }, { passive: true });
+      coreCanvas.addEventListener("touchmove", (e) => {
+        if (e.touches.length === 1 && coreDragging) { const dx = e.touches[0].clientX - coreLastX, dy = e.touches[0].clientY - coreLastY; if (Math.abs(dx) > 3 || Math.abs(dy) > 3) coreDragMoved = true; coreRotY += dx * 0.009; coreRotX = Math.max(-1.35, Math.min(1.35, coreRotX + dy * 0.009)); coreLastX = e.touches[0].clientX; coreLastY = e.touches[0].clientY; }
+        else if (e.touches.length === 2 && corePinchDist > 0) { const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); coreZoom = Math.max(0.55, Math.min(2.2, coreZoom * (d / corePinchDist))); corePinchDist = d; }
+      }, { passive: true });
       coreCanvas.addEventListener("touchend", (e) => { if (coreDragging && !coreDragMoved && e.changedTouches.length === 1) handleCoreTap(e.changedTouches[0].clientX, e.changedTouches[0].clientY); coreDragging = false; corePinchDist = 0; });
 
       function openNodeInspector(id) {
-        const brain = window.CaliVault.getBrain(); if (!brain) return;
-        const mem = brain.memory_core.nodes.find((m) => m.id === id); if (!mem) return;
-        state.selectedMemId = mem.id; state.memEditing = false; state.memIsCreating = false; state.memEditCat = mem.category || "preferences";
+        const b = window.CaliVault.getBrain(); if (!b) return;
+        const m = b.memory_core.nodes.find((x) => x.id === id); if (!m) return;
+        state.selectedMemId = m.id; state.memEditing = false; state.memIsCreating = false; state.memEditCat = m.category || "preferences";
         renderNodeInspector();
         document.getElementById("memory-node-modal").classList.replace("hidden", "flex");
       }
       function renderNodeInspector() {
-        const brain = window.CaliVault.getBrain(); if (!brain) return;
-        const t = THEMES[state.theme] || THEMES.monolith;
-        const mem = brain.memory_core.nodes.find((m) => m.id === state.selectedMemId);
+        const b = window.CaliVault.getBrain(); if (!b) return;
+        const m = b.memory_core.nodes.find((x) => x.id === state.selectedMemId);
         const viewEl = document.getElementById("node-view-mode"), editForm = document.getElementById("node-edit-form");
         if (state.memIsCreating) {
-          document.getElementById("node-cluster-badge").textContent = "New Memory Node";
-          document.getElementById("node-title").textContent = "Add to Memory Core";
+          document.getElementById("node-cluster-badge").textContent = "New Node";
+          document.getElementById("node-title").textContent = "Add Memory";
           viewEl.classList.add("hidden"); editForm.classList.remove("hidden");
-        } else if (mem) {
-          const cMeta = CLUSTERS[mem.category] || CLUSTERS.preferences;
-          document.getElementById("node-cluster-badge").textContent = `${cMeta.label} • ${mem.subcategory}`;
-          document.getElementById("node-title").textContent = mem.value;
-          document.getElementById("node-details-text").textContent = mem.details || mem.value;
-          const mWrap = document.getElementById("node-media-wrap"), mGrid = document.getElementById("node-media-grid");
-          if (mem.media_urls && mem.media_urls.length) { mWrap.classList.remove("hidden"); mGrid.innerHTML = mem.media_urls.map((u) => `<img src="${esc(u)}" class="w-full h-24 object-cover rounded-2xl border border-white/15" />`).join(""); }
-          else { mWrap.classList.add("hidden"); mGrid.innerHTML = ""; }
-          const nIds = brain.memory_core.edges.filter((e) => e.source_id === mem.id || e.target_id === mem.id).map((e) => e.source_id === mem.id ? e.target_id : e.source_id);
-          const neighs = brain.memory_core.nodes.filter((x) => nIds.includes(x.id)).slice(0, 6);
-          const nWrap = document.getElementById("node-neighbors-wrap");
-          if (neighs.length) { nWrap.classList.remove("hidden"); document.getElementById("node-neighbors-list").innerHTML = neighs.map((nm) => `<button type="button" data-open-node="${esc(nm.id)}" class="px-2.5 py-1 rounded-full text-[10px] border border-white/15 bg-white/5 text-accent cursor-pointer">${esc(String(nm.value).slice(0, 22))}</button>`).join(""); }
-          else { nWrap.classList.add("hidden"); }
+        } else if (m) {
+          const cm = CLUSTERS[m.category] || CLUSTERS.preferences;
+          document.getElementById("node-cluster-badge").textContent = `${cm.label} • ${m.subcategory || "general"}`;
+          document.getElementById("node-title").textContent = m.value;
+          document.getElementById("node-details-text").textContent = m.details || m.value;
+          const mw = document.getElementById("node-media-wrap"), mg = document.getElementById("node-media-grid");
+          if (Array.isArray(m.media_urls) && m.media_urls.length) {
+            mw.classList.remove("hidden");
+            mg.innerHTML = m.media_urls.map((u) => `<img src="${esc(u)}" class="w-full h-24 object-cover rounded-xl border border-white/15" />`).join("");
+          } else { mw.classList.add("hidden"); mg.innerHTML = ""; }
+          const nIds = (b.memory_core.edges || []).filter((e) => e.source_id === m.id || e.target_id === m.id).map((e) => e.source_id === m.id ? e.target_id : e.source_id);
+          const nbs = b.memory_core.nodes.filter((x) => nIds.includes(x.id)).slice(0, 5);
+          const nw = document.getElementById("node-neighbors-wrap");
+          if (nbs.length) {
+            nw.classList.remove("hidden");
+            document.getElementById("node-neighbors-list").innerHTML = nbs.map((x) => `<button type="button" data-open-node="${esc(x.id)}" class="px-2.5 py-1 rounded-full text-[10px] border border-white/15 bg-white/5 text-accent cursor-pointer">${esc(String(x.value).slice(0, 24))}</button>`).join("");
+          } else nw.classList.add("hidden");
           if (state.memEditing) {
             viewEl.classList.add("hidden"); editForm.classList.remove("hidden");
-            document.getElementById("node-edit-value").value = mem.value;
-            document.getElementById("node-edit-details").value = mem.details || mem.value;
-            document.getElementById("node-edit-sub").value = mem.subcategory || "likes";
+            document.getElementById("node-edit-value").value = m.value;
+            document.getElementById("node-edit-details").value = m.details || m.value;
+            document.getElementById("node-edit-sub").value = m.subcategory || "general";
           } else { viewEl.classList.remove("hidden"); editForm.classList.add("hidden"); }
         }
-        document.getElementById("node-edit-btn").className = "flex-1 py-2 rounded-full text-xs font-semibold cursor-pointer " + t.primaryBtn;
-        document.getElementById("node-edit-cat-pills").innerHTML = Object.entries(CLUSTERS).map(([k, v]) => `<button type="button" data-edit-cat="${k}" class="px-2 py-1 rounded-xl text-[10px] border cursor-pointer ${state.memEditCat === k ? t.primaryBtn : t.secondaryBtn}">${esc(v.label)}</button>`).join("");
+        document.getElementById("node-edit-btn").className = "flex-1 py-2 rounded-full text-xs font-semibold bg-[#6C4CD1] text-white cursor-pointer";
+        document.getElementById("node-edit-cat-pills").innerHTML = Object.entries(CLUSTERS).map(([k, v]) => `<button type="button" data-edit-cat="${k}" class="px-2 py-1 rounded-xl text-[10px] border cursor-pointer ${state.memEditCat === k ? "bg-[#6C4CD1] text-white border-transparent" : "border-white/15 opacity-75"}">${esc(v.label)}</button>`).join("");
       }
 
-      function render() {
-        const t = THEMES[state.theme] || THEMES.monolith;
-        const acc = ACCENTS[state.accent] || ACCENTS.marigold;
-        const isShared = state.environment === "shared";
-        shellEl.style.setProperty("--text-accent", state.theme === "alabaster" ? acc.light : acc.dark);
-        shellEl.className = "w-full max-w-2xl flex flex-col overflow-hidden relative transition-colors duration-300 " + t.shell;
-        document.getElementById("ambient-glow").className = "pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[360px] h-[220px] rounded-full blur-3xl opacity-25 " + t.glow;
-
-        const envBtn = document.getElementById("toggle-env-btn");
-        envBtn.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-medium border cursor-pointer " + (isShared ? t.primaryBtn : t.secondaryBtn);
-        envBtn.innerHTML = (isShared ? SVG.users : SVG.lock) + `<span>${isShared ? "Shared Room" : "Private"}</span>`;
-
+      // DIRECT GEMINI 3.8 LIVE VOICE CONTROLLER
+      let liveWs = null, playCtx = null, micCtx = null, micStream = null, micProc = null, nextPlay = 0, activeSrc = 0, voiceReady = false;
+      function unlockAudio() { try { const C = window.AudioContext || window.webkitAudioContext; if (!playCtx) { playCtx = new C({ sampleRate: 24000 }); nextPlay = playCtx.currentTime; } if (playCtx.state === "suspended") playCtx.resume().catch(() => {}); } catch {} }
+      function playPcm(b64) {
+        try {
+          unlockAudio(); if (!playCtx) return;
+          const bin = atob(b64), bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          const cnt = Math.floor(bytes.length / 2); if (cnt <= 0) return;
+          const pcm = new Int16Array(bytes.buffer, 0, cnt), buf = playCtx.createBuffer(1, cnt, 24000), ch = buf.getChannelData(0);
+          for (let i = 0; i < cnt; i++) ch[i] = pcm[i] / 32768;
+          const src = playCtx.createBufferSource(); src.buffer = buf; src.connect(playCtx.destination);
+          const at = Math.max(playCtx.currentTime + 0.02, nextPlay); nextPlay = at + buf.duration;
+          activeSrc++; document.getElementById("gemini-synth").classList.add("synth-active");
+          document.getElementById("voice-status-title").textContent = "Cali speaking";
+          src.onended = () => { activeSrc = Math.max(0, activeSrc - 1); if (activeSrc === 0) { document.getElementById("gemini-synth").classList.remove("synth-active"); document.getElementById("voice-status-title").textContent = state.voiceMicOpen ? "Listening..." : "Muted"; } };
+          src.start(at);
+        } catch {}
+      }
+      function to16kB64(f32, sr) {
+        const ratio = (sr || 48000) / 16000, len = Math.max(1, Math.round(f32.length / ratio)), pcm = new Int16Array(len);
+        for (let i = 0; i < len; i++) { const s = Math.max(-1, Math.min(1, f32[Math.floor(i * ratio)] || 0)); pcm[i] = s < 0 ? s * 0x8000 : s * 0x7FFF; }
+        const b = new Uint8Array(pcm.buffer); let bin = ""; for (let i = 0; i < b.length; i++) bin += String.fromCharCode(b[i]); return btoa(bin);
+      }
+      function stopMicOnly() {
+        if (micProc) { try { micProc.disconnect(); } catch {} micProc = null; }
+        if (micStream) { try { micStream.getTracks().forEach((t) => t.stop()); } catch {} micStream = null; }
+        if (micCtx) { try { micCtx.close(); } catch {} micCtx = null; }
+      }
+      async function openVoiceSocket() {
+        if (liveWs && liveWs.readyState <= 1) return;
         const brain = window.CaliVault.getBrain();
-        const vaultOverlay = document.getElementById("vault-overlay");
-        if (!brain) {
-          vaultOverlay.classList.remove("hidden");
+        const key = brain && brain.keys.K0 ? brain.keys.K0.trim() : "";
+        if (!key) throw new Error("Add your Gemini API key (K0) in Control Center first.");
+        const model = (brain.profile.models && brain.profile.models.liveVoice) || "gemini-3.8-live";
+        const wsUrl = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(key)}`;
+        voiceReady = false;
+        liveWs = new WebSocket(wsUrl);
+        liveWs.onopen = () => {
+          liveWs.send(JSON.stringify({
+            setup: {
+              model: `models/${model}`,
+              generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Aoede" } } } },
+              systemInstruction: { parts: [{ text: `You are Cali, a warm, concise voice companion for ${brain.profile.userName || "the user"}. You have tools for notes, reminders, Memory Core, battery/network, speedtest, browser URL launch, and live web search.` }] },
+              tools: window.CaliBrain.LIVE_VOICE_TOOLS
+            }
+          }));
+        };
+        liveWs.onmessage = async (ev) => {
+          try {
+            const raw = ev.data instanceof Blob ? await ev.data.text() : String(ev.data);
+            const msg = JSON.parse(raw);
+            if (msg.setupComplete !== undefined) { voiceReady = true; document.getElementById("voice-status-title").textContent = state.voiceMicOpen ? "Listening..." : "Muted"; return; }
+            const calls = msg.toolCall && msg.toolCall.functionCalls;
+            if (Array.isArray(calls) && calls.length) {
+              const responses = [];
+              for (const fc of calls) {
+                const out = await window.CaliBrain.executeVoiceTool(fc.name, fc.args || {});
+                if (out.label) showToast(out.label);
+                if (out.mutated) { rebuildCore3DLayout(); render(); }
+                responses.push({ id: fc.id, name: fc.name, response: out.result });
+              }
+              if (liveWs && liveWs.readyState === WebSocket.OPEN) liveWs.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
+              return;
+            }
+            const parts = msg.serverContent?.modelTurn?.parts || [];
+            for (const p of parts) { if (p.inlineData?.data && String(p.inlineData.mimeType || "").startsWith("audio/pcm")) playPcm(p.inlineData.data); }
+          } catch {}
+        };
+        liveWs.onclose = () => { voiceReady = false; liveWs = null; };
+      }
+      async function toggleVoiceMic(muted) {
+        state.voiceMicOpen = !muted; render();
+        if (muted) {
+          stopMicOnly();
+          if (liveWs && liveWs.readyState === WebSocket.OPEN) liveWs.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } }));
+          document.getElementById("voice-status-title").textContent = "Muted";
+          return;
+        }
+        unlockAudio();
+        document.getElementById("voice-status-title").textContent = "Connecting...";
+        try {
+          await openVoiceSocket();
+          micStream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+          const C = window.AudioContext || window.webkitAudioContext;
+          micCtx = new C();
+          const src = micCtx.createMediaStreamSource(micStream);
+          micProc = micCtx.createScriptProcessor(4096, 1, 1);
+          micProc.onaudioprocess = (ev) => {
+            if (!state.voiceMicOpen || !voiceReady || !liveWs || liveWs.readyState !== WebSocket.OPEN) return;
+            liveWs.send(JSON.stringify({ realtimeInput: { audio: { mimeType: "audio/pcm;rate=16000", data: to16kB64(ev.inputBuffer.getChannelData(0), micCtx.sampleRate) } } }));
+          };
+          src.connect(micProc); micProc.connect(micCtx.destination);
+          document.getElementById("voice-status-title").textContent = "Listening...";
+        } catch (err) {
+          state.voiceMicOpen = false; stopMicOnly(); showToast(err.message); render();
+        }
+      }
+      function stopVoice() { state.voiceActive = false; state.voiceMicOpen = false; voiceReady = false; stopMicOnly(); if (liveWs) { try { liveWs.close(); } catch {} liveWs = null; } }
+
+      function render() {
+        const unlocked = window.CaliVault.isUnlocked();
+        const vaultScreen = document.getElementById("vault-screen");
+        vaultScreen.classList.toggle("hidden", unlocked);
+        if (!unlocked) {
           document.getElementById("vault-setup-fields").classList.toggle("hidden", state.hasVault || Boolean(state.importedEnvelope));
           document.getElementById("vault-submit-btn").textContent = state.importedEnvelope ? "Decrypt Imported Vault" : (state.hasVault ? "Unlock Encrypted Vault" : "Create & Seal Vault");
           return;
         }
-        vaultOverlay.classList.add("hidden");
+        const brain = window.CaliVault.getBrain();
+        const th = brain.profile.prefs.theme || "monolith";
+        const ac = brain.profile.prefs.accent || "marigold";
+        const t = THEMES[th] || THEMES.monolith;
+        const acc = ACCENTS[ac] || ACCENTS.marigold;
+        const isShared = state.environment === "shared";
 
-        document.getElementById("hero-voice").textContent = isShared ? "Shared Room mode is active. Personal reminders, journal, and private approvals are hidden." : (state.greeting || "Welcome back. Your encrypted vault is active in RAM.");
-        document.getElementById("weather-text").textContent = state.weather ? `${state.weather.status}, ${state.weather.temperature_c}°C • ${state.weather.location}` : "Syncing weather...";
-        const batPill = document.getElementById("battery-pill");
-        if (state.telemetry && state.telemetry.batteryPct !== null) {
-          batPill.classList.remove("hidden");
-          document.getElementById("battery-text").textContent = `${state.telemetry.batteryPct}%${state.telemetry.isCharging ? " Charging" : ""}`;
-        } else { batPill.classList.add("hidden"); }
+        shellEl.style.setProperty("--text-accent", th === "alabaster" ? acc.light : acc.dark);
+        shellEl.className = "w-full max-w-2xl flex flex-col overflow-hidden relative transition-colors duration-300 " + t.shell;
+        document.getElementById("ambient-glow").className = "pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[360px] h-[220px] rounded-full blur-3xl opacity-25 " + t.glow;
+        document.getElementById("online-dot").className = "w-2 h-2 rounded-full " + (navigator.onLine ? "bg-emerald-400" : "bg-amber-400");
+        const envBtn = document.getElementById("toggle-env-btn");
+        envBtn.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-medium border cursor-pointer " + (isShared ? t.primaryBtn : t.secondaryBtn);
+        envBtn.innerHTML = (isShared ? SVG.users : SVG.lock) + `<span>${isShared ? "Shared Room" : "Private"}</span>`;
+
+        document.getElementById("weather-text").textContent = state.weather ? `${state.weather.status}, ${state.weather.temp}°C • ${state.weather.location}` : "Weather ready";
+        document.getElementById("battery-text").textContent = state.telemetry && state.telemetry.batteryPct !== null ? `Battery ${state.telemetry.batteryPct}%${state.telemetry.isCharging ? " (Charging)" : ""}` : "Battery --%";
+        document.getElementById("hero-voice").textContent = isShared ? "Shared Room active. Personal journal and private memories are hidden." : (state.greeting || `Welcome back${brain.profile.userName ? ", " + brain.profile.userName : ""}.`);
 
         const calCard = document.getElementById("calamity-card");
         if (state.calamity && state.calamity.active) {
@@ -573,55 +695,64 @@
           document.getElementById("calamity-details").classList.toggle("hidden", !state.calamityExpanded);
           document.getElementById("calamity-guidelines").innerHTML = (state.calamity.guidelines || []).map((g) => `<li>${esc(g)}</li>`).join("");
           document.getElementById("calamity-hotlines").innerHTML = (state.calamity.hotlines || []).map((h) => `<div>${esc(h)}</div>`).join("");
-        } else { calCard.classList.add("hidden"); }
+        } else calCard.classList.add("hidden");
 
-        const decs = isShared ? [] : brain.workspace.pending_decisions;
-        document.getElementById("pending-decisions-bar").className = "w-full rounded-2xl border px-4 py-3 flex items-center justify-between gap-3 text-left cursor-pointer " + t.surface;
-        document.getElementById("pending-title").textContent = decs.length ? `${decs.length} Pending Decision(s)` : "All caught up";
-        document.getElementById("pending-sub").textContent = decs.length ? decs[0].title : "No approvals waiting";
-        document.getElementById("pending-count-badge").textContent = String(decs.length);
-        document.getElementById("pending-count-badge").className = "px-2.5 py-0.5 rounded-full text-[11px] font-semibold " + (decs.length ? t.primaryBtn : t.secondaryBtn);
+        const decs = isShared ? [] : (brain.workspace.pending_decisions || []);
+        document.getElementById("pending-section").classList.toggle("hidden", decs.length === 0);
+        if (decs.length) {
+          document.getElementById("pending-decisions-bar").className = "w-full rounded-2xl border px-4 py-3 flex items-center justify-between gap-3 text-left cursor-pointer " + t.surface;
+          document.getElementById("pending-title").textContent = `${decs.length} Pending Decision${decs.length > 1 ? "s" : ""}`;
+          document.getElementById("pending-sub").textContent = decs[0].title;
+          document.getElementById("pending-count-badge").textContent = String(decs.length);
+          document.getElementById("pending-count-badge").className = "px-2.5 py-0.5 rounded-full text-[11px] font-semibold " + t.primaryBtn;
+        }
 
-        // Unified Workspace Card (Flow | Notes | Journal)
+        // Unified Workspace Card
         document.getElementById("workspace-card").className = "rounded-3xl border p-4 space-y-3.5 " + t.surface;
         const wsTabs = document.getElementById("workspace-tabs");
         wsTabs.className = "grid grid-cols-3 gap-1 p-1 rounded-2xl " + t.tabWrap;
-        wsTabs.innerHTML = [["flow", "Flow", SVG.flow], ["notes", "Notes", SVG.note], ["journal", "Journal", SVG.book]].map(([id, lbl, ic]) => `<button type="button" data-ws-tab="${id}" class="py-1.5 rounded-xl text-[11px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer ${state.workspaceTab === id ? t.tabActive : t.tabIdle}">${ic}<span>${lbl}</span></button>`).join("");
-
+        wsTabs.innerHTML = [["flow", "Flow", SVG.flow], ["notes", "Notes", SVG.note], ["journal", "Journal", SVG.book]].map(([id, lbl, ic]) => `<button type="button" data-ws-tab="${id}" class="py-1.5 rounded-xl text-[11px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer ${state.wsTab === id ? t.tabActive : t.tabIdle}">${ic}<span>${lbl}</span></button>`).join("");
+        const tasks = brain.workspace.tasks || [];
+        const flowItems = tasks.filter((x) => x.kind !== "note");
+        const noteItems = tasks.filter((x) => x.kind === "note" && !x.done);
+        const jrnItems = brain.workspace.journal_entries || [];
+        document.getElementById("clear-completed-btn").classList.toggle("hidden", !(state.wsTab === "flow" && flowItems.some((x) => x.done)));
         const wsBody = document.getElementById("workspace-body");
-        const quickInp = document.getElementById("workspace-quick-input");
-        quickInp.className = "flex-1 px-3.5 py-2 rounded-full text-xs border focus:outline-none select-text " + t.input;
+        const qInp = document.getElementById("workspace-quick-input");
+        qInp.className = "flex-1 px-3.5 py-2 rounded-full text-xs border focus:outline-none select-text " + t.input;
         document.getElementById("workspace-quick-btn").className = "w-9 h-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer " + t.primaryBtn;
-        if (state.workspaceTab === "flow") {
-          quickInp.placeholder = "Add a reminder...";
-          const tasks = brain.workspace.tasks.filter((x) => x.kind !== "note");
-          const doneCnt = tasks.filter((x) => x.done).length;
-          wsBody.innerHTML = (doneCnt ? `<div class="flex justify-end"><button type="button" id="clear-done-inline" class="text-[11px] text-accent cursor-pointer">Clear done (${doneCnt})</button></div>` : "") + (tasks.length ? tasks.map((tk) => `<div class="py-2 flex items-center justify-between gap-2 border-b border-current/10 last:border-0"><button type="button" data-toggle-task="${esc(tk.id)}" class="flex-1 text-left flex items-center gap-2.5 cursor-pointer"><span class="w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${tk.done ? t.primaryBtn : "border-current/30"}">${tk.done ? SVG.check : ""}</span><span class="text-xs ${tk.done ? "line-through opacity-45" : ""}">${esc(tk.text)}</span></button><button type="button" data-del-task="${esc(tk.id)}" class="p-1 opacity-50 hover:opacity-100 cursor-pointer">${SVG.trash}</button></div>`).join("") : `<p class="text-xs opacity-55 py-4 text-center">No reminders in Today's Flow yet.</p>`);
-        } else if (state.workspaceTab === "notes") {
-          quickInp.placeholder = "Add a quick note...";
-          const notes = brain.workspace.tasks.filter((x) => !x.done && x.kind === "note");
-          wsBody.innerHTML = notes.length ? notes.map((n) => `<div class="py-2 flex items-center justify-between gap-2 border-b border-current/10 last:border-0"><span class="text-xs truncate">${esc(n.text)}</span><button type="button" data-del-task="${esc(n.id)}" class="p-1 opacity-50 hover:opacity-100 cursor-pointer">${SVG.trash}</button></div>`).join("") : `<p class="text-xs opacity-55 py-4 text-center">No active notes yet.</p>`;
+        if (state.wsTab === "flow") {
+          qInp.placeholder = "Add reminder to Flow...";
+          wsBody.innerHTML = flowItems.length ? flowItems.map((tk) => `<div class="flex items-center justify-between gap-2 py-1.5 border-b border-current/5 last:border-0"><button type="button" data-task-toggle="${esc(tk.id)}" class="flex-1 min-w-0 flex items-center gap-2.5 text-left cursor-pointer"><span class="w-4 h-4 rounded-full border shrink-0 flex items-center justify-center ${tk.done ? t.primaryBtn : "border-current/35"}">${tk.done ? SVG.check : ""}</span><span class="text-xs truncate ${tk.done ? "line-through opacity-45" : ""}">${esc(tk.text)}</span></button><button type="button" data-task-del="${esc(tk.id)}" class="p-1 opacity-55 hover:opacity-100 cursor-pointer">${SVG.trash}</button></div>`).join("") : '<p class="text-xs opacity-55 py-3 text-center">No reminders in Flow.</p>';
+        } else if (state.wsTab === "notes") {
+          qInp.placeholder = "Add quick note...";
+          wsBody.innerHTML = noteItems.length ? noteItems.map((n) => `<div class="flex items-center justify-between gap-2 py-1.5 border-b border-current/5 last:border-0"><span class="text-xs truncate">${esc(n.text)}</span><button type="button" data-task-del="${esc(n.id)}" class="p-1 opacity-55 hover:opacity-100 cursor-pointer">${SVG.trash}</button></div>`).join("") : '<p class="text-xs opacity-55 py-3 text-center">No active notes.</p>';
         } else {
-          quickInp.placeholder = "Log a private reflection...";
-          const entries = brain.workspace.journal_entries;
-          wsBody.innerHTML = isShared ? `<p class="text-xs opacity-60 py-4 text-center">Private Journal locked in Shared Room mode.</p>` : (entries.length ? entries.slice(0, 5).map((j) => `<div class="rounded-2xl border border-current/10 p-3 space-y-1"><div class="flex justify-between text-[10px] opacity-55"><span>${new Date(j.timestamp).toLocaleDateString()}</span><span>${esc(j.mood)}</span></div><p class="text-xs opacity-90">${esc(j.raw_text)}</p></div>`).join("") : `<p class="text-xs opacity-55 py-4 text-center">No private journal entries yet.</p>`);
+          qInp.placeholder = "Log private reflection...";
+          wsBody.innerHTML = isShared ? '<p class="text-xs opacity-55 py-4 text-center">Journal locked in Shared Room mode.</p>' : (jrnItems.length ? jrnItems.slice(0, 8).map((e) => `<div class="rounded-2xl border border-current/10 p-3 space-y-1"><div class="flex justify-between text-[10px] opacity-55"><span>${new Date(e.timestamp).toLocaleDateString()}</span><span>${esc(e.mood || "Reflective")}</span></div><p class="text-xs leading-relaxed">${esc(e.raw_text)}</p></div>`).join("") : '<p class="text-xs opacity-55 py-3 text-center">No private journal entries yet.</p>');
         }
 
-        document.getElementById("memory-card").className = "rounded-3xl border p-4 flex items-center justify-between gap-3 " + t.surface;
-        document.getElementById("memory-narrative").textContent = `${brain.memory_core.nodes.length} nodes • ${brain.memory_core.edges.length} links encrypted`;
-        document.getElementById("manage-mem-link").className = "px-3.5 py-1.5 rounded-full text-[11px] font-medium border shrink-0 cursor-pointer " + t.secondaryBtn;
-        document.getElementById("memory-core-title").textContent = (brain.profile.userName ? brain.profile.userName + "'s" : "Your") + " Memory Core";
+        const nodeCount = brain.memory_core.nodes.length;
+        document.getElementById("memory-card").className = "rounded-3xl border p-4 space-y-1.5 " + t.surface;
+        document.getElementById("memory-narrative").textContent = nodeCount ? `${nodeCount} encrypted memory nodes sealed inside cali-vault.enc.json.` : "Chat or talk with Cali to grow your Memory Core.";
+        document.getElementById("memory-core-title").textContent = `${brain.profile.userName ? brain.profile.userName + "'s" : "Your"} Memory Core`;
 
-        // Bottom-Center FAB Dock
+        // Separated Bottom FAB Cluster
         const chatOpen = !document.getElementById("chat-sheet").classList.contains("hidden");
-        const dock = document.getElementById("fab-dock");
-        dock.className = `fixed bottom-5 left-1/2 -translate-x-1/2 z-40 px-2.5 py-2 rounded-full border shadow-2xl backdrop-blur-2xl flex items-center gap-2 ${chatOpen ? "hidden" : ""} ` + t.dock;
-        const vBtn = document.getElementById("dock-voice-btn");
-        vBtn.className = "h-11 px-4 rounded-full flex items-center justify-center gap-2 font-medium text-xs shadow-lg transition cursor-pointer " + (state.voiceActive ? (state.voiceMicOpen ? "bg-emerald-500 text-black" : "bg-zinc-700 text-white") : t.primaryBtn);
-        document.getElementById("dock-voice-icon").innerHTML = state.voiceActive ? (state.voiceMicOpen ? SVG.mic : SVG.micOff) : SVG.mic;
-        document.getElementById("dock-voice-label").textContent = state.voiceActive ? (state.voiceMicOpen ? "Mute" : "Talk") : "Voice";
+        const setOpen = !document.getElementById("settings-drawer").classList.contains("hidden");
+        const memOpen = !document.getElementById("memory-drawer").classList.contains("hidden");
+        document.getElementById("fab-cluster").classList.toggle("hidden", chatOpen || setOpen || memOpen);
+        document.getElementById("fab-dock").className = "px-2.5 py-2 rounded-full border shadow-2xl backdrop-blur-2xl flex items-center gap-1.5 " + t.dock;
+        const vcCore = document.getElementById("vc-fab-core");
+        if (state.voiceActive) {
+          vcCore.className = "relative w-14 h-14 rounded-full flex items-center justify-center border shadow-xl transition-colors " + (state.voiceMicOpen ? "bg-emerald-500 text-black border-emerald-200" : "bg-zinc-800 text-white border-white/25");
+          vcCore.innerHTML = state.voiceMicOpen ? SVG.mic : SVG.micOff;
+        } else {
+          vcCore.className = "relative w-14 h-14 rounded-full flex items-center justify-center border shadow-xl " + t.primaryBtn + " border-white/20";
+          vcCore.innerHTML = SVG.chatSpark;
+        }
 
-        // Drawers & Overlays
+        // Overlays & Control Center
         ["chat-sheet", "voice-overlay", "memory-drawer", "settings-drawer"].forEach((id) => {
           const el = document.getElementById(id);
           const open = !el.classList.contains("hidden");
@@ -631,300 +762,364 @@
         document.getElementById("decisions-modal-card").className = "w-full max-w-md rounded-3xl border p-5 space-y-4 max-h-[80%] flex flex-col " + t.overlay;
         document.querySelectorAll("[data-surface-card]").forEach((el) => { el.className = "rounded-3xl border p-4 space-y-3 " + t.surface; });
 
-        // Control Center Tabs & Quick Strip
         const qActive = Boolean(brain.profile.prefs.quietHours);
         const qBtn = document.getElementById("cc-quiet-btn");
         qBtn.className = "py-2 px-3 rounded-2xl border text-xs font-medium inline-flex items-center justify-center gap-2 cursor-pointer " + (qActive ? t.primaryBtn : t.secondaryBtn);
         qBtn.innerHTML = SVG.moon + `<span>${qActive ? "Quiet: On" : "Quiet Hours"}</span>`;
-        const ccTabs = document.getElementById("cc-tabs");
-        ccTabs.className = "shrink-0 grid grid-cols-4 gap-1 p-1 rounded-2xl mb-3 " + t.tabWrap;
-        ccTabs.innerHTML = [["brain", "Brain"], ["vault", "Vault"], ["system", "Android"], ["appearance", "Look"]].map(([id, lbl]) => `<button type="button" data-cc-tab="${id}" class="py-1.5 rounded-xl text-[11px] font-medium cursor-pointer ${state.ccTab === id ? t.tabActive : t.tabIdle}">${lbl}</button>`).join("");
+        const ccFab = document.getElementById("cc-fab-nav");
+        ccFab.className = "absolute bottom-5 left-1/2 -translate-x-1/2 z-20 px-2 py-1.5 rounded-full border shadow-2xl backdrop-blur-2xl flex items-center gap-1 " + t.dock;
+        ccFab.innerHTML = [["brain", "Brain", SVG.brain], ["vault", "Vault", SVG.shield], ["system", "Android", SVG.cpu], ["appearance", "Look", SVG.palette]].map(([id, lbl, ic]) => `<button type="button" data-cc-tab="${id}" class="px-3 py-2 rounded-full text-[11px] font-medium inline-flex items-center gap-1.5 transition cursor-pointer ${state.ccTab === id ? t.primaryBtn : "opacity-70 hover:opacity-100"}">${ic}<span>${lbl}</span></button>`).join("");
         ["brain", "vault", "system", "appearance"].forEach((id) => document.getElementById("cc-panel-" + id).classList.toggle("hidden", state.ccTab !== id));
-
-        document.getElementById("autolock-pills").innerHTML = [[0, "Manual"], [1, "Instant"], [60, "1 min"], [300, "5 min"]].map(([sec, lbl]) => `<button type="button" data-autolock="${sec}" class="py-1.5 rounded-xl text-[11px] border cursor-pointer ${brain.profile.prefs.autoLockSec === sec ? t.primaryBtn : t.secondaryBtn}">${lbl}</button>`).join("");
-        document.getElementById("toggle-haptics-btn").textContent = "Haptics: " + (brain.profile.prefs.haptics !== false ? "On" : "Off");
-        document.getElementById("toggle-wakelock-btn").textContent = "Desk HUD: " + (brain.profile.prefs.wakeLock ? "On" : "Off");
 
         ["chat-input", "memory-search-input", "settings-name-input", "settings-k0-input", "settings-pool-input", "settings-chat-model", "settings-voice-model", "rotate-pass-input"].forEach((id) => {
           const el = document.getElementById(id);
           if (id === "chat-input") el.className = "chat-box flex-1 min-h-[42px] max-h-28 overflow-y-auto px-4 py-2.5 rounded-3xl text-xs border focus:outline-none select-text " + t.input;
-          else el.className = "w-full px-3.5 py-2.5 rounded-2xl text-xs border focus:outline-none select-text " + t.input;
+          else el.className = "w-full px-3.5 py-2 rounded-2xl text-xs border focus:outline-none select-text " + t.input;
         });
         ["send-btn", "mem-add-open-btn", "save-keys-btn", "rotate-pass-btn"].forEach((id) => {
           const el = document.getElementById(id);
           el.className = (id === "send-btn" ? "w-10 h-10 rounded-full flex items-center justify-center shrink-0 cursor-pointer " : (id === "mem-add-open-btn" ? "px-3 py-2 rounded-2xl text-[11px] font-semibold cursor-pointer " : "w-full py-2.5 rounded-full text-xs font-semibold cursor-pointer ")) + t.primaryBtn;
         });
-        document.querySelectorAll(".theme-btn").forEach((b) => { b.className = "theme-btn py-2 rounded-2xl text-xs cursor-pointer " + (b.dataset.theme === state.theme ? t.primaryBtn : t.secondaryBtn); });
-        document.querySelectorAll(".accent-btn").forEach((b) => { b.className = "accent-btn py-1.5 rounded-2xl text-[11px] cursor-pointer " + (b.dataset.accent === state.accent ? t.primaryBtn : t.secondaryBtn); });
-
-        document.getElementById("chat-subtitle").textContent = `Direct • ${brain.profile.models.chat || "gemini-3.1-flash"}`;
-        document.getElementById("device-senses-line").textContent = state.telemetry ? `Battery: ${state.telemetry.batteryPct ?? "N/A"}%${state.telemetry.isCharging ? " (Charging)" : ""} | Net: ${state.telemetry.connectionType} (${state.telemetry.networkConnected ? "Online" : "Offline"})` : "Tap Test Senses";
-        document.getElementById("lan-net-badge").textContent = state.telemetry ? state.telemetry.connectionType.toUpperCase() : "READY";
-
-        const feed = document.getElementById("chat-feed");
-        feed.innerHTML = state.messages.length ? state.messages.map((m) => `<div class="flex flex-col ${m.role === "user" ? "items-end" : "items-start"}"><div class="max-w-[85%] rounded-3xl border px-4 py-3 text-[13px] leading-relaxed ${m.role === "user" ? t.userBubble : t.caliBubble}">${m.image ? `<img src="${esc(m.image)}" class="w-40 h-28 object-cover rounded-2xl mb-2" />` : ""}${esc(m.text)}</div>${m.meta ? `<span class="text-[10px] opacity-45 mt-1 px-2">${esc(m.meta)}</span>` : ""}</div>`).join("") : `<p class="text-xs opacity-50 text-center py-10">Direct encrypted chat ready. Zero bridge required.</p>`;
-        const chipsEl = document.getElementById("dynamic-reply-chips");
-        if (state.replyChips.length) { chipsEl.classList.remove("hidden"); chipsEl.innerHTML = state.replyChips.map((c) => `<button type="button" data-chip="${esc(c)}" class="px-3.5 py-1.5 rounded-full text-[11px] border shrink-0 cursor-pointer ${t.secondaryBtn}">${esc(c)}</button>`).join(""); }
-        else { chipsEl.classList.add("hidden"); }
-        const attStrip = document.getElementById("chat-attachment-strip");
-        if (state.attachedImageDataUrl) { attStrip.classList.remove("hidden"); document.getElementById("chat-attachment-preview").innerHTML = `<img src="${esc(state.attachedImageDataUrl)}" class="w-8 h-8 rounded-lg object-cover" /><span>${esc(state.attachedImageName)}</span>`; }
-        else { attStrip.classList.add("hidden"); }
-
-        document.getElementById("decisions-modal-list").innerHTML = decs.length ? decs.map((d) => `<div class="rounded-2xl border p-4 space-y-2 ${t.surface}"><div class="text-xs font-semibold">${esc(d.title)}</div><p class="text-xs opacity-75">${esc(d.summary)}</p><div class="flex gap-2 pt-1"><button type="button" data-approve="${esc(d.id)}" class="flex-1 py-2 rounded-full text-xs font-semibold cursor-pointer ${t.primaryBtn}">Confirm</button><button type="button" data-decline="${esc(d.id)}" class="px-4 py-2 rounded-full text-xs border cursor-pointer ${t.secondaryBtn}">Decline</button></div></div>`).join("") : `<p class="text-xs opacity-55 text-center py-6">No pending decisions.</p>`;
-
-        // Memory Core Legend & List
-        document.getElementById("memory-cluster-legend").innerHTML = `<button type="button" data-cf="all" class="px-2.5 py-1 rounded-full border shrink-0 cursor-pointer ${state.memClusterFilter === "all" ? t.primaryBtn : t.secondaryBtn}">All (${brain.memory_core.nodes.length})</button>` + Object.entries(CLUSTERS).map(([k, v]) => `<button type="button" data-cf="${k}" class="px-2.5 py-1 rounded-full border shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${state.memClusterFilter === k ? t.primaryBtn : t.secondaryBtn}"><span class="w-2 h-2 rounded-full" style="background:${v.color}"></span><span>${v.label}</span></button>`).join("");
+        ["mem-view-toggle-btn", "export-vault-btn", "test-senses-btn", "run-speedtest-btn"].forEach((id) => {
+          const el = document.getElementById(id);
+          el.className = (id === "mem-view-toggle-btn" ? "px-3 py-2 rounded-2xl text-[11px] border cursor-pointer " : (id === "export-vault-btn" ? "w-full py-2.5 rounded-2xl text-xs font-medium border cursor-pointer " : "px-3 py-1 rounded-full text-[11px] border cursor-pointer ")) + t.secondaryBtn;
+        });
         document.getElementById("mem-view-toggle-btn").textContent = state.memView === "graph" ? "List" : "Core";
         document.getElementById("memory-graph-wrap").classList.toggle("hidden", state.memView !== "graph");
-        const mList = document.getElementById("memory-full-list");
-        mList.classList.toggle("hidden", state.memView === "graph");
-        const filteredMems = brain.memory_core.nodes.filter(matchesMem);
-        mList.innerHTML = filteredMems.length ? filteredMems.map((m) => `<button type="button" data-open-node="${esc(m.id)}" class="w-full text-left rounded-2xl border p-3.5 space-y-1 cursor-pointer ${t.surface}"><div class="text-[10px] uppercase text-accent font-semibold">${esc(m.category)} • ${esc(m.subcategory)}</div><div class="text-xs font-medium">${esc(m.value)}</div></button>`).join("") : `<p class="text-xs opacity-55 text-center py-8">No matching memories.</p>`;
+        document.getElementById("memory-full-list").classList.toggle("hidden", state.memView === "graph");
+
+        document.getElementById("memory-cluster-legend").innerHTML = `<button type="button" data-cluster-filter="all" class="px-2.5 py-1 rounded-full border shrink-0 cursor-pointer ${state.memCluster === "all" ? t.primaryBtn : t.secondaryBtn}">All (${nodeCount})</button>` + Object.entries(CLUSTERS).map(([k, v]) => `<button type="button" data-cluster-filter="${k}" class="px-2.5 py-1 rounded-full border shrink-0 inline-flex items-center gap-1 cursor-pointer ${state.memCluster === k ? t.primaryBtn : t.secondaryBtn}"><span class="w-2 h-2 rounded-full" style="background:${v.color}"></span><span>${esc(v.label)}</span></button>`).join("");
+        const filt = brain.memory_core.nodes.filter(matchesMem);
+        document.getElementById("memory-full-list").innerHTML = filt.length ? filt.map((m) => `<button type="button" data-open-node="${esc(m.id)}" class="w-full text-left rounded-2xl border p-3.5 space-y-1 cursor-pointer ${t.surface}"><div class="text-[10px] uppercase font-semibold text-accent">${esc(m.category)} • ${esc(m.subcategory || "general")}</div><div class="text-xs font-medium">${esc(m.value)}</div></button>`).join("") : '<p class="text-xs opacity-55 text-center py-8">No matching memories.</p>';
+
+        document.getElementById("autolock-pills").innerHTML = [[0, "Off"], [1, "Now"], [60, "1m"], [300, "5m"]].map(([sec, lbl]) => `<button type="button" data-autolock="${sec}" class="py-1.5 rounded-xl text-[11px] border cursor-pointer ${Number(brain.profile.prefs.autoLockSec || 0) === sec ? t.primaryBtn : t.secondaryBtn}">${lbl}</button>`).join("");
+        document.getElementById("toggle-haptics-btn").className = "py-2 rounded-2xl text-xs border cursor-pointer " + (brain.profile.prefs.haptics !== false ? t.primaryBtn : t.secondaryBtn);
+        document.getElementById("toggle-haptics-btn").textContent = "Haptics: " + (brain.profile.prefs.haptics !== false ? "On" : "Off");
+        document.getElementById("toggle-wakelock-btn").className = "py-2 rounded-2xl text-xs border cursor-pointer " + (wakeLockSentinel ? t.primaryBtn : t.secondaryBtn);
+        document.getElementById("toggle-wakelock-btn").textContent = "Desk HUD: " + (wakeLockSentinel ? "On" : "Off");
+        document.querySelectorAll(".theme-btn").forEach((b) => { b.className = "theme-btn py-2 rounded-2xl text-xs cursor-pointer " + (b.dataset.theme === th ? t.primaryBtn : t.secondaryBtn); });
+        document.querySelectorAll(".accent-btn").forEach((b) => { b.className = "accent-btn py-1.5 rounded-2xl text-[11px] cursor-pointer " + (b.dataset.accent === ac ? t.primaryBtn : t.secondaryBtn); });
+
+        document.getElementById("chat-subtitle").textContent = `Direct • ${brain.profile.models.chat || "gemini-3.1-flash"}`;
+        document.getElementById("voice-mode-badge").textContent = `Cali Voice | ${brain.profile.models.liveVoice || "gemini-3.8-live"}`;
+        document.getElementById("device-senses-line").textContent = state.telemetry ? `Battery: ${state.telemetry.batteryPct ?? "N/A"}%${state.telemetry.isCharging ? " (Charging)" : ""} | Net: ${state.telemetry.connectionType} (${state.telemetry.networkConnected ? "Online" : "Offline"})` : "Tap Refresh Senses";
+
+        const attStrip = document.getElementById("chat-attachment-strip");
+        if (state.attachedImageDataUrl) {
+          attStrip.classList.remove("hidden");
+          document.getElementById("chat-attachment-preview").innerHTML = `<img src="${esc(state.attachedImageDataUrl)}" class="w-8 h-8 rounded-lg object-cover" /><span class="truncate">${esc(state.attachedImageName || "Photo")}</span>`;
+        } else attStrip.classList.add("hidden");
+
+        const chipsEl = document.getElementById("dynamic-reply-chips");
+        if (state.replyChips.length) {
+          chipsEl.classList.remove("hidden");
+          chipsEl.innerHTML = state.replyChips.map((c) => `<button type="button" data-reply-chip="${esc(c)}" class="px-3 py-1 rounded-full text-[11px] border shrink-0 cursor-pointer ${t.secondaryBtn}">${esc(c)}</button>`).join("");
+        } else { chipsEl.classList.add("hidden"); chipsEl.innerHTML = ""; }
+
+        document.getElementById("chat-feed").innerHTML = state.messages.length ? state.messages.map((m) => `<div class="flex flex-col ${m.role === "user" ? "items-end" : "items-start"}"><div class="max-w-[85%] rounded-3xl border px-4 py-3 text-[13px] leading-relaxed ${m.role === "user" ? t.userBubble : t.caliBubble}">${m.image ? `<img src="${esc(m.image)}" class="w-36 h-24 object-cover rounded-xl mb-2" />` : ""}${esc(m.text)}</div>${m.meta ? `<span class="text-[10px] opacity-45 mt-1 px-2">${esc(m.meta)}</span>` : ""}</div>`).join("") : '<div class="text-center py-10 text-xs opacity-55">Direct Gemini chat active. Everything stays encrypted in your RAM vault.</div>';
+        document.getElementById("decisions-modal-list").innerHTML = decs.length ? decs.map((d) => `<div class="rounded-2xl border p-4 space-y-2 ${t.surface}"><div class="text-xs font-semibold">${esc(d.title)}</div><p class="text-xs opacity-80">${esc(d.summary)}</p>${d.before_value || d.after_value ? `<div class="rounded-xl bg-black/25 p-2 text-[11px] space-y-1">${d.before_value ? `<div class="opacity-70">Before: ${esc(d.before_value)}</div>` : ""}${d.after_value ? `<div class="text-emerald-300">After: ${esc(d.after_value)}</div>` : ""}</div>` : ""}<div class="flex gap-2 pt-1"><button type="button" data-approve="${esc(d.id)}" class="flex-1 py-2 rounded-full text-xs font-semibold cursor-pointer ${t.primaryBtn}">Confirm</button><button type="button" data-decline="${esc(d.id)}" class="px-4 py-2 rounded-full text-xs border cursor-pointer ${t.secondaryBtn}">Decline</button></div></div>`).join("") : '<p class="text-xs opacity-55 text-center py-6">No pending decisions.</p>';
       }
 
       async function sendChatMessage(raw) {
-        const text = String(raw || "").trim(); const img = state.attachedImageDataUrl;
+        const text = String(raw || "").trim();
+        const img = state.attachedImageDataUrl;
         if ((!text && !img) || state.loading) return;
         state.replyChips = []; state.attachedImageDataUrl = null; state.attachedImageName = "";
         state.messages.push({ role: "user", text: text || "Analyze this photo", image: img || undefined });
-        const tid = "t_" + Date.now(); state.messages.push({ id: tid, role: "cali", text: "Thinking...", meta: "Direct Gemini" });
-        state.loading = true; render();
+        state.loading = true;
+        const tid = "t_" + Date.now();
+        state.messages.push({ id: tid, role: "cali", text: "Thinking...", meta: "Direct" });
+        render();
         const feed = document.getElementById("chat-feed"); feed.scrollTop = feed.scrollHeight;
         try {
-          const out = await window.CaliBrain.runChatTurn(text || "Analyze this image", { environment: state.environment, imageDataUrl: img });
+          const out = await window.CaliBrain.runChatTurn(text || "Analyze this image.", { environment: state.environment, imageDataUrl: img });
           state.messages = state.messages.filter((m) => m.id !== tid);
-          const meta = [out.model, ...out.executed, out.stagedCount ? "Approval waiting" : ""].filter(Boolean).join(" | ");
-          state.messages.push({ role: "cali", text: out.response.message || "Done.", meta });
-          state.replyChips = Array.isArray(out.response.suggested_replies) ? out.response.suggested_replies : [];
+          const r = out.response || {};
+          const meta = [out.model, ...out.executed, out.stagedCount ? "Approval waiting" : ""].filter(Boolean).join(" • ");
+          state.messages.push({ role: "cali", text: r.message || "Done.", meta });
+          if (Array.isArray(r.suggested_replies) && (r.message || "").includes("?")) state.replyChips = r.suggested_replies.slice(0, 3);
           rebuildCore3DLayout();
-          window.CaliBrain.hapticTap();
         } catch (err) {
           state.messages = state.messages.filter((m) => m.id !== tid);
-          state.messages.push({ role: "cali", text: "Error: " + err.message, meta: "Error" });
+          state.messages.push({ role: "cali", text: err.message, meta: "Error" });
+          showToast(err.message);
         } finally { state.loading = false; render(); feed.scrollTop = feed.scrollHeight; }
       }
 
-      // DIRECT GEMINI 3.8 LIVE VOICE WITH TOOL CALLING
-      let liveWs = null, liveAudioCtx = null, micCtx = null, micStream = null, micProc = null, nextPlay = 0, isReady = false;
-      function unlockAudio() { const Ctx = window.AudioContext || window.webkitAudioContext; if (!liveAudioCtx) { liveAudioCtx = new Ctx({ sampleRate: 24000 }); nextPlay = liveAudioCtx.currentTime; } if (liveAudioCtx.state === "suspended") liveAudioCtx.resume().catch(() => {}); }
-      function playPcm24k(b64) {
-        try {
-          unlockAudio(); const bin = atob(b64); const bytes = new Uint8Array(bin.length);
-          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-          const pcm = new Int16Array(bytes.buffer); const buf = liveAudioCtx.createBuffer(1, pcm.length, 24000);
-          const ch = buf.getChannelData(0); for (let i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 32768;
-          const src = liveAudioCtx.createBufferSource(); src.buffer = buf; src.connect(liveAudioCtx.destination);
-          const startAt = Math.max(liveAudioCtx.currentTime + 0.02, nextPlay); nextPlay = startAt + buf.duration;
-          document.getElementById("gemini-synth").classList.add("synth-active"); document.getElementById("voice-status-title").textContent = "Cali speaking";
-          src.onended = () => { if (liveAudioCtx.currentTime >= nextPlay - 0.05) { document.getElementById("gemini-synth").classList.remove("synth-active"); document.getElementById("voice-status-title").textContent = state.voiceMicOpen ? "Listening..." : "Muted"; } };
-          src.start(startAt);
-        } catch {}
-      }
-      function stopMicOnly() { if (micProc) { try { micProc.disconnect(); } catch {} micProc = null; } if (micStream) { try { micStream.getTracks().forEach((tr) => tr.stop()); } catch {} micStream = null; } if (micCtx) { try { micCtx.close(); } catch {} micCtx = null; } }
-      function stopVoice() { state.voiceActive = false; state.voiceMicOpen = false; isReady = false; stopMicOnly(); if (liveWs) { try { liveWs.close(); } catch {} liveWs = null; } document.getElementById("gemini-synth").classList.remove("synth-active"); render(); }
-      async function toggleVoiceMic(mute) {
-        const brain = window.CaliVault.getBrain(); if (!brain || !brain.keys.K0) { showToast("Add Gemini Key K0 in Control Center first"); return; }
-        state.voiceMicOpen = !mute; render();
-        if (mute) { stopMicOnly(); if (liveWs && liveWs.readyState === 1) liveWs.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } })); document.getElementById("voice-status-title").textContent = "Muted"; return; }
-        unlockAudio();
-        if (!liveWs || liveWs.readyState > 1) {
-          const model = (brain.profile.models && brain.profile.models.liveVoice) || "gemini-3.8-live";
-          const url = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(brain.keys.K0)}`;
-          liveWs = new WebSocket(url);
-          liveWs.onopen = () => {
-            liveWs.send(JSON.stringify({
-              setup: {
-                model: `models/${model}`,
-                generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Aoede" } } } },
-                systemInstruction: { parts: [{ text: `You are Cali, a warm personal companion for ${brain.profile.userName || "the user"}. You have tools for notes, reminders, Memory Core, device battery/network, and web search. Speak concisely.` }] },
-                tools: window.CaliBrain.LIVE_VOICE_TOOLS
-              }
-            }));
-          };
-          liveWs.onmessage = async (ev) => {
-            try {
-              const txt = typeof ev.data === "string" ? ev.data : await ev.data.text();
-              const msg = JSON.parse(txt);
-              if (msg.setupComplete !== undefined) { isReady = true; document.getElementById("voice-status-title").textContent = "Listening..."; }
-              const calls = msg?.toolCall?.functionCalls || [];
-              if (Array.isArray(calls) && calls.length > 0) {
-                const responses = [];
-                for (const fc of calls) {
-                  const out = await window.CaliBrain.executeVoiceTool(fc.name, fc.args || {});
-                  if (out.mutated) { rebuildCore3DLayout(); render(); if (out.label) showToast(out.label); }
-                  responses.push({ id: fc.id, name: fc.name, response: out.result });
-                }
-                if (liveWs && liveWs.readyState === 1) liveWs.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
-              }
-              const parts = msg?.serverContent?.modelTurn?.parts || [];
-              for (const p of parts) { if (p?.inlineData?.data) playPcm24k(p.inlineData.data); }
-            } catch {}
-          };
-        }
-        try {
-          micStream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
-          const Ctx = window.AudioContext || window.webkitAudioContext; micCtx = new Ctx(); const rate = micCtx.sampleRate || 48000;
-          const src = micCtx.createMediaStreamSource(micStream); micProc = micCtx.createScriptProcessor(4096, 1, 1);
-          micProc.onaudioprocess = (ev) => {
-            if (!state.voiceMicOpen || !isReady || !liveWs || liveWs.readyState !== 1) return;
-            const inp = ev.inputBuffer.getChannelData(0); const ratio = rate / 16000; const outLen = Math.max(1, Math.round(inp.length / ratio));
-            const pcm = new Int16Array(outLen);
-            for (let i = 0; i < outLen; i++) { const s = Math.max(-1, Math.min(1, inp[Math.min(inp.length - 1, Math.floor(i * ratio))])); pcm[i] = s < 0 ? s * 0x8000 : s * 0x7FFF; }
-            const b = new Uint8Array(pcm.buffer); let bin = ""; for (let i = 0; i < b.length; i++) bin += String.fromCharCode(b[i]);
-            liveWs.send(JSON.stringify({ realtimeInput: { audio: { mimeType: "audio/pcm;rate=16000", data: btoa(bin) } } }));
-          };
-          src.connect(micProc); micProc.connect(micCtx.destination);
-          document.getElementById("voice-status-title").textContent = isReady ? "Listening..." : "Connecting...";
-        } catch (err) { showToast(err.message); state.voiceMicOpen = false; render(); }
-      }
-
-      // BOTTOM-CENTER FAB DOCK LISTENERS
-      document.getElementById("dock-memory-btn").addEventListener("click", () => { window.CaliBrain.hapticTap(); document.getElementById("memory-drawer").classList.replace("hidden", "flex"); rebuildCore3DLayout(); render(); if (!coreRaf) coreRaf = requestAnimationFrame(drawCoreFrame); });
-      document.getElementById("dock-chat-btn").addEventListener("click", () => { window.CaliBrain.hapticTap(); stopVoice(); document.getElementById("voice-overlay").classList.replace("flex", "hidden"); document.getElementById("chat-sheet").classList.replace("hidden", "flex"); render(); setTimeout(() => document.getElementById("chat-input").focus(), 60); });
-      document.getElementById("dock-voice-btn").addEventListener("click", () => { window.CaliBrain.hapticTap(); if (!state.voiceActive) { state.voiceActive = true; document.getElementById("voice-overlay").classList.replace("hidden", "flex"); toggleVoiceMic(false); } else { toggleVoiceMic(state.voiceMicOpen); } });
-      document.getElementById("dock-settings-btn").addEventListener("click", () => {
-        window.CaliBrain.hapticTap();
+      // SEPARATED FAB CLUSTER LISTENERS
+      function openSettingsTab(tabId) {
         const brain = window.CaliVault.getBrain();
+        if (tabId) state.ccTab = tabId;
         if (brain) {
           document.getElementById("settings-name-input").value = brain.profile.userName || "";
           document.getElementById("settings-pool-input").value = (brain.keys.pool || []).join("\n");
           document.getElementById("settings-chat-model").value = brain.profile.models.chat || "gemini-3.1-flash";
           document.getElementById("settings-voice-model").value = brain.profile.models.liveVoice || "gemini-3.8-live";
         }
-        document.getElementById("settings-drawer").classList.replace("hidden", "flex"); render();
+        document.getElementById("settings-drawer").classList.replace("hidden", "flex");
+        refreshLiveTelemetryOnly();
+        render();
+      }
+      document.getElementById("dock-memory-btn").addEventListener("click", () => { window.CaliBrain.hapticTap(); document.getElementById("memory-drawer").classList.replace("hidden", "flex"); rebuildCore3DLayout(); render(); if (!coreRaf) coreRaf = requestAnimationFrame(drawCoreFrame); });
+      document.getElementById("dock-vision-input").addEventListener("change", (e) => {
+        const f = e.target.files && e.target.files[0]; if (!f) return;
+        const r = new FileReader(); r.onload = async () => {
+          state.attachedImageDataUrl = await window.CaliBrain.compressImageDataUrl(String(r.result || ""));
+          state.attachedImageName = f.name;
+          stopVoice(); document.getElementById("voice-overlay").classList.replace("flex", "hidden");
+          document.getElementById("chat-sheet").classList.replace("hidden", "flex"); render();
+          setTimeout(() => document.getElementById("chat-input").focus(), 60);
+        }; r.readAsDataURL(f); e.target.value = "";
       });
+      document.getElementById("dock-senses-btn").addEventListener("click", () => { window.CaliBrain.hapticTap(); openSettingsTab("system"); });
+      document.getElementById("dock-settings-btn").addEventListener("click", () => { window.CaliBrain.hapticTap(); openSettingsTab("brain"); });
+
+      const vcFab = document.getElementById("voice-chat-fab");
+      const vcRing = document.getElementById("vc-progress-ring");
+      let vcHoldTimer = null, vcLongPressed = false;
+      function startVcHold(e) {
+        if (e.type === "mousedown" && e.button !== 0) return;
+        unlockAudio(); vcLongPressed = false;
+        if (state.voiceActive) return;
+        vcRing.classList.remove("ring-holding"); void vcRing.offsetWidth; vcRing.classList.add("ring-holding");
+        vcHoldTimer = setTimeout(() => {
+          vcLongPressed = true; vcRing.classList.remove("ring-holding");
+          window.CaliBrain.hapticTap();
+          state.voiceActive = true;
+          document.getElementById("voice-overlay").classList.replace("hidden", "flex");
+          toggleVoiceMic(false);
+        }, 400);
+      }
+      function endVcHold() {
+        if (vcHoldTimer) { clearTimeout(vcHoldTimer); vcHoldTimer = null; }
+        vcRing.classList.remove("ring-holding");
+        if (state.voiceActive) { if (!vcLongPressed) { window.CaliBrain.hapticTap(); toggleVoiceMic(state.voiceMicOpen); } vcLongPressed = false; return; }
+        if (!vcLongPressed) {
+          window.CaliBrain.hapticTap();
+          document.getElementById("chat-sheet").classList.replace("hidden", "flex");
+          render(); setTimeout(() => document.getElementById("chat-input").focus(), 60);
+        }
+        vcLongPressed = false;
+      }
+      vcFab.addEventListener("mousedown", startVcHold); vcFab.addEventListener("mouseup", endVcHold);
+      vcFab.addEventListener("touchstart", (e) => { e.preventDefault(); startVcHold(e); }, { passive: false });
+      vcFab.addEventListener("touchend", (e) => { e.preventDefault(); endVcHold(); }, { passive: false });
+
+      // NATIVE ANDROID BACK BUTTON NAVIGATION STACK
+      let lastBackPressAt = 0;
+      function handleBackNavigation() {
+        const nm = document.getElementById("memory-node-modal"); if (!nm.classList.contains("hidden")) { nm.classList.replace("flex", "hidden"); return true; }
+        const dm = document.getElementById("decisions-modal"); if (!dm.classList.contains("hidden")) { dm.classList.replace("flex", "hidden"); return true; }
+        const cs = document.getElementById("chat-sheet"); if (!cs.classList.contains("hidden")) { cs.classList.replace("flex", "hidden"); render(); return true; }
+        const vo = document.getElementById("voice-overlay"); if (!vo.classList.contains("hidden")) { stopVoice(); vo.classList.replace("flex", "hidden"); render(); return true; }
+        const md = document.getElementById("memory-drawer"); if (!md.classList.contains("hidden")) { if (coreRaf) { cancelAnimationFrame(coreRaf); coreRaf = null; } md.classList.replace("flex", "hidden"); render(); return true; }
+        const sd = document.getElementById("settings-drawer"); if (!sd.classList.contains("hidden")) { sd.classList.replace("flex", "hidden"); render(); return true; }
+        return false;
+      }
+      const capApp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+      if (capApp && capApp.addListener) {
+        capApp.addListener("backButton", () => {
+          if (handleBackNavigation()) return;
+          const now = Date.now();
+          if (now - lastBackPressAt < 2000) capApp.exitApp();
+          else { lastBackPressAt = now; showToast("Press back again to exit Cali"); }
+        });
+        capApp.addListener("appStateChange", ({ isActive }) => { if (isActive && window.CaliVault.isUnlocked()) refreshLiveTelemetryOnly(); });
+      }
+      window.addEventListener("keydown", (e) => { if (e.key === "Escape") handleBackNavigation(); });
+      document.getElementById("memory-node-modal").addEventListener("click", (e) => { if (e.target.id === "memory-node-modal") handleBackNavigation(); });
+      document.getElementById("decisions-modal").addEventListener("click", (e) => { if (e.target.id === "decisions-modal") handleBackNavigation(); });
 
       // VAULT LOCK / UNLOCK & AUTO-LOCK
-      function lockNow() { stopVoice(); window.CaliVault.lock(); state.messages = []; document.getElementById("settings-drawer").classList.replace("flex", "hidden"); showToast("Vault locked & RAM wiped"); render(); }
+      async function lockNow() {
+        stopVoice();
+        window.CaliVault.lock();
+        state.messages = [];
+        state.importedEnvelope = null;
+        state.hasVault = await window.CaliVault.hasStoredVault();
+        ["chat-sheet", "voice-overlay", "memory-drawer", "settings-drawer", "decisions-modal", "memory-node-modal"].forEach((id) => document.getElementById(id).classList.replace("flex", "hidden"));
+        showToast("Vault locked & RAM wiped");
+        render();
+      }
       document.getElementById("cc-lock-btn").addEventListener("click", lockNow);
       document.addEventListener("visibilitychange", () => {
         const brain = window.CaliVault.getBrain(); if (!brain) return;
         const sec = Number(brain.profile.prefs.autoLockSec || 0);
         if (document.hidden) { bgHideAt = Date.now(); if (sec === 1) lockNow(); }
-        else if (sec > 1 && bgHideAt && (Date.now() - bgHideAt) >= sec * 1000) { lockNow(); }
+        else {
+          if (sec > 1 && bgHideAt && (Date.now() - bgHideAt) >= sec * 1000) lockNow();
+          else refreshLiveTelemetryOnly();
+        }
       });
 
       document.getElementById("vault-form").addEventListener("submit", async (e) => {
-        e.preventDefault(); const pass = document.getElementById("vault-pass-input").value;
+        e.preventDefault();
+        const pass = document.getElementById("vault-pass-input").value;
         if (!pass || pass.length < 4) { showToast("Enter a passphrase (4+ chars)"); return; }
         document.getElementById("vault-submit-btn").textContent = "Deriving AES-256 key...";
         try {
-          if (state.hasVault || state.importedEnvelope) { await window.CaliVault.unlock(pass, state.importedEnvelope); state.importedEnvelope = null; showToast("Vault unlocked"); }
-          else { await window.CaliVault.initialize(pass, { userName: document.getElementById("vault-name-input").value.trim(), apiKey: document.getElementById("vault-apikey-input").value.trim() }); state.hasVault = true; showToast("Vault created & sealed"); }
+          if (state.hasVault || state.importedEnvelope) {
+            await window.CaliVault.unlock(pass, state.importedEnvelope);
+            state.importedEnvelope = null;
+            state.hasVault = true;
+            showToast("Vault unlocked");
+          } else {
+            await window.CaliVault.initialize(pass, { userName: document.getElementById("vault-name-input").value.trim(), apiKey: document.getElementById("vault-apikey-input").value.trim() });
+            state.hasVault = true;
+            showToast("Vault created & sealed");
+          }
           document.getElementById("vault-pass-input").value = ""; render(); refreshAllLiveData();
         } catch (err) { showToast(err.message); } finally { render(); }
       });
       document.getElementById("vault-import-input").addEventListener("change", (e) => {
         const f = e.target.files && e.target.files[0]; if (!f) return;
-        const r = new FileReader(); r.onload = () => { try { const p = JSON.parse(String(r.result || "{}")); if (p.format !== "cali-encrypted-vault") throw new Error("Invalid vault file"); state.importedEnvelope = p; showToast("Vault loaded — enter passphrase"); render(); } catch (err) { showToast(err.message); } }; r.readAsText(f); e.target.value = "";
+        const r = new FileReader(); r.onload = () => {
+          try { state.importedEnvelope = JSON.parse(String(r.result || "")); showToast("Vault file loaded — enter passphrase"); render(); }
+          catch { showToast("Invalid vault JSON file"); }
+        }; r.readAsText(f); e.target.value = "";
       });
 
-      // WORKSPACE QUICK ADD
+      // WORKSPACE & CHAT HANDLERS
       document.getElementById("workspace-quick-form").addEventListener("submit", async (e) => {
-        e.preventDefault(); const brain = window.CaliVault.getBrain(); if (!brain) return;
-        const inp = document.getElementById("workspace-quick-input"); const txt = inp.value.trim(); if (!txt) return;
-        if (state.workspaceTab === "journal") { brain.workspace.journal_entries.unshift({ id: "jrn_" + Date.now(), timestamp: new Date().toISOString(), title: "Reflection", raw_text: txt, mood: "Reflective" }); }
-        else { brain.workspace.tasks.unshift({ id: "tsk_" + Date.now(), kind: state.workspaceTab === "notes" ? "note" : "reminder", text: txt, due_at: null, done: false, created_at: new Date().toISOString() }); }
-        inp.value = ""; await window.CaliVault.seal(); window.CaliBrain.hapticTap(); render();
+        e.preventDefault(); const b = window.CaliVault.getBrain(); if (!b) return;
+        const inp = document.getElementById("workspace-quick-input"); const val = inp.value.trim(); if (!val) return;
+        if (state.wsTab === "flow") b.workspace.tasks.unshift({ id: "tsk_" + Date.now(), kind: "reminder", text: val, due_at: null, done: false, created_at: new Date().toISOString() });
+        else if (state.wsTab === "notes") b.workspace.tasks.unshift({ id: "tsk_" + Date.now(), kind: "note", text: val, due_at: null, done: false, created_at: new Date().toISOString() });
+        else b.workspace.journal_entries.unshift({ id: "jrn_" + Date.now(), timestamp: new Date().toISOString(), title: "Quick Reflection", raw_text: val, mood: "Reflective", advice_given: "" });
+        inp.value = ""; await window.CaliVault.seal(); render();
       });
-
-      // CHAT, MEMORY, SETTINGS LISTENERS
-      document.getElementById("send-btn").addEventListener("click", () => { const b = document.getElementById("chat-input"); const v = b.innerText; b.textContent = ""; sendChatMessage(v); });
-      document.getElementById("chat-input").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); const b = document.getElementById("chat-input"); const v = b.innerText; b.textContent = ""; sendChatMessage(v); } });
+      document.getElementById("clear-completed-btn").addEventListener("click", async () => {
+        const b = window.CaliVault.getBrain(); if (!b) return;
+        b.workspace.tasks = b.workspace.tasks.filter((x) => !x.done);
+        await window.CaliVault.seal(); showToast("Cleared completed items"); render();
+      });
+      document.getElementById("send-btn").addEventListener("click", () => { const box = document.getElementById("chat-input"); const v = box.innerText || ""; box.textContent = ""; sendChatMessage(v); });
+      document.getElementById("chat-input").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); const box = document.getElementById("chat-input"); const v = box.innerText || ""; box.textContent = ""; sendChatMessage(v); } });
       document.getElementById("chat-photo-input").addEventListener("change", (e) => {
         const f = e.target.files && e.target.files[0]; if (!f) return;
-        const r = new FileReader(); r.onload = async () => { state.attachedImageDataUrl = await window.CaliBrain.compressImageDataUrl(String(r.result || "")); state.attachedImageName = f.name; render(); }; r.readAsDataURL(f); e.target.value = "";
+        const r = new FileReader(); r.onload = async () => { state.attachedImageDataUrl = await window.CaliBrain.compressImageDataUrl(String(r.result || "")); state.attachedImageName = f.name; render(); };
+        r.readAsDataURL(f); e.target.value = "";
       });
       document.getElementById("clear-attachment-btn").addEventListener("click", () => { state.attachedImageDataUrl = null; state.attachedImageName = ""; render(); });
-      document.getElementById("close-chat-btn").addEventListener("click", () => { document.getElementById("chat-sheet").classList.replace("flex", "hidden"); render(); });
-      document.getElementById("close-voice-btn").addEventListener("click", () => { stopVoice(); document.getElementById("voice-overlay").classList.replace("flex", "hidden"); render(); });
+
+      // MEMORY CORE & INSPECTOR HANDLERS
       document.getElementById("manage-mem-link").addEventListener("click", () => { document.getElementById("memory-drawer").classList.replace("hidden", "flex"); rebuildCore3DLayout(); render(); if (!coreRaf) coreRaf = requestAnimationFrame(drawCoreFrame); });
-      document.getElementById("close-memory-btn").addEventListener("click", () => { if (coreRaf) { cancelAnimationFrame(coreRaf); coreRaf = null; } document.getElementById("memory-node-modal").classList.replace("flex", "hidden"); document.getElementById("memory-drawer").classList.replace("flex", "hidden"); render(); });
       document.getElementById("mem-view-toggle-btn").addEventListener("click", () => { state.memView = state.memView === "graph" ? "list" : "graph"; render(); if (state.memView === "graph" && !coreRaf) coreRaf = requestAnimationFrame(drawCoreFrame); });
       document.getElementById("memory-search-input").addEventListener("input", (e) => { state.memSearch = e.target.value; render(); });
       document.getElementById("mem-zoom-in-btn").addEventListener("click", () => { coreZoom = Math.min(2.2, coreZoom + 0.22); });
       document.getElementById("mem-zoom-out-btn").addEventListener("click", () => { coreZoom = Math.max(0.55, coreZoom - 0.22); });
       document.getElementById("mem-zoom-reset-btn").addEventListener("click", () => { coreZoom = 1.0; coreRotX = 0.24; coreRotY = 0.45; });
       document.getElementById("mem-add-open-btn").addEventListener("click", () => { state.selectedMemId = null; state.memIsCreating = true; state.memEditing = true; state.memEditCat = "preferences"; document.getElementById("node-edit-value").value = ""; document.getElementById("node-edit-details").value = ""; document.getElementById("node-edit-sub").value = "likes"; renderNodeInspector(); document.getElementById("memory-node-modal").classList.replace("hidden", "flex"); });
-      document.getElementById("close-node-modal-btn").addEventListener("click", () => document.getElementById("memory-node-modal").classList.replace("flex", "hidden"));
       document.getElementById("node-edit-btn").addEventListener("click", () => { state.memEditing = true; renderNodeInspector(); });
       document.getElementById("node-cancel-edit-btn").addEventListener("click", () => { if (state.memIsCreating) document.getElementById("memory-node-modal").classList.replace("flex", "hidden"); else { state.memEditing = false; renderNodeInspector(); } });
       document.getElementById("node-edit-form").addEventListener("submit", async (e) => {
-        e.preventDefault(); const brain = window.CaliVault.getBrain(); if (!brain) return;
-        const val = document.getElementById("node-edit-value").value.trim(); const det = document.getElementById("node-edit-details").value.trim() || val; const sub = document.getElementById("node-edit-sub").value.trim() || "general";
-        if (!val) return;
-        window.CaliBrain.upsertMemoryInBrain(brain, { id: state.memIsCreating ? null : state.selectedMemId, key: state.memIsCreating ? null : (brain.memory_core.nodes.find((m) => m.id === state.selectedMemId)?.key || null), value: val, details: det, category: state.memEditCat, subcategory: sub });
-        await window.CaliVault.seal(); rebuildCore3DLayout();
-        if (state.memIsCreating) document.getElementById("memory-node-modal").classList.replace("flex", "hidden"); else { state.memEditing = false; renderNodeInspector(); }
-        render(); showToast("Memory Core sealed");
+        e.preventDefault(); const b = window.CaliVault.getBrain(); if (!b) return;
+        const val = document.getElementById("node-edit-value").value.trim(); if (!val) return;
+        const det = document.getElementById("node-edit-details").value.trim() || val;
+        const sub = document.getElementById("node-edit-sub").value.trim() || "general";
+        if (state.memIsCreating) {
+          window.CaliBrain.upsertMemoryInBrain(b, { key: `${state.memEditCat}.${Date.now().toString(36)}`, value: val, details: det, category: state.memEditCat, subcategory: sub });
+          document.getElementById("memory-node-modal").classList.replace("flex", "hidden"); showToast("Memory node added");
+        } else {
+          const m = b.memory_core.nodes.find((x) => x.id === state.selectedMemId);
+          if (m) { m.value = val; m.details = det; m.category = state.memEditCat; m.subcategory = sub; m.updated_at = new Date().toISOString(); }
+          state.memEditing = false; showToast("Memory updated");
+        }
+        await window.CaliVault.seal(); rebuildCore3DLayout(); render(); if (!state.memIsCreating) renderNodeInspector();
       });
       document.getElementById("node-delete-btn").addEventListener("click", async () => {
-        const brain = window.CaliVault.getBrain(); if (!brain || !state.selectedMemId) return;
-        brain.memory_core.nodes = brain.memory_core.nodes.filter((m) => m.id !== state.selectedMemId);
-        brain.memory_core.edges = brain.memory_core.edges.filter((ed) => ed.source_id !== state.selectedMemId && ed.target_id !== state.selectedMemId);
-        await window.CaliVault.seal(); rebuildCore3DLayout(); document.getElementById("memory-node-modal").classList.replace("flex", "hidden"); render(); showToast("Memory removed");
+        const b = window.CaliVault.getBrain(); if (!b || !state.selectedMemId) return;
+        b.memory_core.nodes = b.memory_core.nodes.filter((x) => x.id !== state.selectedMemId);
+        b.memory_core.edges = b.memory_core.edges.filter((x) => x.source_id !== state.selectedMemId && x.target_id !== state.selectedMemId);
+        document.getElementById("memory-node-modal").classList.replace("flex", "hidden");
+        await window.CaliVault.seal(); rebuildCore3DLayout(); showToast("Memory deleted"); render();
       });
       document.getElementById("node-photo-input").addEventListener("change", (e) => {
-        const f = e.target.files && e.target.files[0]; const brain = window.CaliVault.getBrain(); if (!f || !brain || !state.selectedMemId) return;
-        const r = new FileReader(); r.onload = async () => { const comp = await window.CaliBrain.compressImageDataUrl(String(r.result || "")); const m = brain.memory_core.nodes.find((x) => x.id === state.selectedMemId); if (m) { m.media_urls = [...(m.media_urls || []), comp].slice(-4); await window.CaliVault.seal(); renderNodeInspector(); showToast("Compressed photo sealed"); } }; r.readAsDataURL(f); e.target.value = "";
+        const f = e.target.files && e.target.files[0]; const b = window.CaliVault.getBrain(); if (!f || !b || !state.selectedMemId) return;
+        const r = new FileReader(); r.onload = async () => {
+          const comp = await window.CaliBrain.compressImageDataUrl(String(r.result || ""));
+          const m = b.memory_core.nodes.find((x) => x.id === state.selectedMemId);
+          if (m) { m.media_urls = [...(m.media_urls || []), comp].slice(0, 4); await window.CaliVault.seal(); renderNodeInspector(); showToast("Compressed photo sealed"); }
+        }; r.readAsDataURL(f); e.target.value = "";
       });
 
+      // CONTROL CENTER HANDLERS
       document.getElementById("toggle-calamity-btn").addEventListener("click", () => { state.calamityExpanded = !state.calamityExpanded; render(); });
       document.getElementById("pending-decisions-bar").addEventListener("click", () => { document.getElementById("decisions-modal").classList.replace("hidden", "flex"); render(); });
-      document.getElementById("close-decisions-btn").addEventListener("click", () => document.getElementById("decisions-modal").classList.replace("flex", "hidden"));
-      document.getElementById("close-settings-btn").addEventListener("click", () => document.getElementById("settings-drawer").classList.replace("flex", "hidden"));
       document.getElementById("toggle-env-btn").addEventListener("click", () => { state.environment = state.environment === "private" ? "shared" : "private"; render(); });
       document.getElementById("cc-quiet-btn").addEventListener("click", async () => { const b = window.CaliVault.getBrain(); if (!b) return; b.profile.prefs.quietHours = !b.profile.prefs.quietHours; await window.CaliVault.seal(); render(); });
       document.getElementById("test-senses-btn").addEventListener("click", async () => { await refreshAllLiveData(); showToast(document.getElementById("device-senses-line").textContent); });
+      document.getElementById("run-speedtest-btn").addEventListener("click", async () => {
+        const el = document.getElementById("speedtest-line"); el.textContent = "Testing download speed & latency...";
+        const res = await window.CaliBrain.runSpeedTest(false);
+        el.textContent = res.ok ? `Download: ${res.download_mbps} Mbps • Ping: ${res.latency_ms} ms` : "Opened fast.com in Android browser.";
+      });
       document.getElementById("keys-form").addEventListener("submit", async (e) => {
         e.preventDefault(); const b = window.CaliVault.getBrain(); if (!b) return;
-        b.profile.userName = document.getElementById("settings-name-input").value.trim();
-        const k0 = document.getElementById("settings-k0-input").value.trim(); if (k0) { b.keys.K0 = k0; document.getElementById("settings-k0-input").value = ""; }
-        b.keys.pool = document.getElementById("settings-pool-input").value.split(/[\n,]+/).map((s) => s.trim()).filter(Boolean);
+        const nm = document.getElementById("settings-name-input").value.trim(); if (nm) b.profile.userName = nm;
+        const k0 = document.getElementById("settings-k0-input").value.trim(); if (k0) b.keys.K0 = k0;
+        const poolLines = document.getElementById("settings-pool-input").value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+        b.keys.pool = poolLines;
         b.profile.models.chat = document.getElementById("settings-chat-model").value.trim() || "gemini-3.1-flash";
         b.profile.models.liveVoice = document.getElementById("settings-voice-model").value.trim() || "gemini-3.8-live";
-        await window.CaliVault.seal(); showToast("Brain settings sealed"); render();
+        document.getElementById("settings-k0-input").value = "";
+        await window.CaliVault.seal(); showToast("Sealed into cali-vault.enc.json"); render();
       });
       document.getElementById("rotate-pass-form").addEventListener("submit", async (e) => {
         e.preventDefault(); const np = document.getElementById("rotate-pass-input").value;
-        if (np.length < 4) return; await window.CaliVault.rotatePassphrase(np); document.getElementById("rotate-pass-input").value = ""; showToast("Passphrase rotated & re-sealed");
+        try { await window.CaliVault.rotatePassphrase(np); document.getElementById("rotate-pass-input").value = ""; showToast("Passphrase rotated & re-salted"); }
+        catch (err) { showToast(err.message); }
       });
       document.getElementById("export-vault-btn").addEventListener("click", async () => {
-        const env = await window.CaliVault.seal(); const blob = new Blob([JSON.stringify(env, null, 2)], { type: "application/json" });
-        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "cali-vault.enc.json"; a.click(); showToast("Exported cali-vault.enc.json");
+        const env = await window.CaliVault.exportEnvelope(); if (!env) return;
+        const blob = new Blob([JSON.stringify(env, null, 2)], { type: "application/json" });
+        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "cali-vault.enc.json"; a.click();
+        showToast("Exported cali-vault.enc.json");
       });
       document.getElementById("toggle-haptics-btn").addEventListener("click", async () => { const b = window.CaliVault.getBrain(); if (!b) return; b.profile.prefs.haptics = b.profile.prefs.haptics === false; await window.CaliVault.seal(); render(); });
       document.getElementById("toggle-wakelock-btn").addEventListener("click", async () => {
-        const b = window.CaliVault.getBrain(); if (!b) return; b.profile.prefs.wakeLock = !b.profile.prefs.wakeLock;
-        try { if (b.profile.prefs.wakeLock && navigator.wakeLock) wakeLockHandle = await navigator.wakeLock.request("screen"); else if (wakeLockHandle) { await wakeLockHandle.release(); wakeLockHandle = null; } } catch {}
-        await window.CaliVault.seal(); render();
+        try {
+          if (wakeLockSentinel) { await wakeLockSentinel.release(); wakeLockSentinel = null; showToast("Desk HUD WakeLock off"); }
+          else if (navigator.wakeLock) { wakeLockSentinel = await navigator.wakeLock.request("screen"); showToast("Desk HUD WakeLock active"); }
+          else showToast("WakeLock unsupported on this WebView");
+        } catch { showToast("Could not toggle WakeLock"); }
+        render();
       });
-      document.querySelectorAll(".theme-btn").forEach((b) => b.addEventListener("click", () => { state.theme = b.dataset.theme; localStorage.setItem("cali_theme", state.theme); render(); }));
-      document.querySelectorAll(".accent-btn").forEach((b) => b.addEventListener("click", () => { state.accent = b.dataset.accent; localStorage.setItem("cali_accent", state.accent); render(); }));
 
+      // DELEGATED CLICKS
       document.addEventListener("click", async (e) => {
-        const brain = window.CaliVault.getBrain(); if (!brain) return;
-        const ws = e.target.closest("[data-ws-tab]"); if (ws) { state.workspaceTab = ws.dataset.wsTab; render(); return; }
-        const cc = e.target.closest("[data-cc-tab]"); if (cc) { state.ccTab = cc.dataset.ccTab; render(); return; }
-        const al = e.target.closest("[data-autolock]"); if (al) { brain.profile.prefs.autoLockSec = Number(al.dataset.autolock); await window.CaliVault.seal(); render(); return; }
-        const cf = e.target.closest("[data-cf]"); if (cf) { state.memClusterFilter = cf.dataset.cf; render(); return; }
+        const b = window.CaliVault.getBrain();
+        const wt = e.target.closest("[data-ws-tab]"); if (wt) { state.wsTab = wt.dataset.wsTab; render(); return; }
+        const ct = e.target.closest("[data-cc-tab]"); if (ct) { state.ccTab = ct.dataset.ccTab; render(); return; }
+        const cf = e.target.closest("[data-cluster-filter]"); if (cf) { state.memCluster = cf.dataset.clusterFilter; render(); return; }
         const ec = e.target.closest("[data-edit-cat]"); if (ec) { state.memEditCat = ec.dataset.editCat; renderNodeInspector(); return; }
         const on = e.target.closest("[data-open-node]"); if (on) { openNodeInspector(on.dataset.openNode); return; }
-        const chip = e.target.closest("[data-chip]"); if (chip) { sendChatMessage(chip.dataset.chip); return; }
-        if (e.target.id === "clear-done-inline") { brain.workspace.tasks = brain.workspace.tasks.filter((t) => !t.done); await window.CaliVault.seal(); render(); return; }
-        const tog = e.target.closest("[data-toggle-task]"); if (tog) { const t = brain.workspace.tasks.find((x) => x.id === tog.dataset.toggleTask); if (t) { t.done = !t.done; await window.CaliVault.seal(); render(); } return; }
-        const delT = e.target.closest("[data-del-task]"); if (delT) { brain.workspace.tasks = brain.workspace.tasks.filter((x) => x.id !== delT.dataset.delTask); await window.CaliVault.seal(); render(); return; }
-        const ap = e.target.getAttribute("data-approve"); if (ap) {
-          const dec = brain.workspace.pending_decisions.find((d) => d.id === ap);
-          brain.workspace.pending_decisions = brain.workspace.pending_decisions.filter((d) => d.id !== ap);
-          if (dec && dec.capability === "clear_completed") brain.workspace.tasks = brain.workspace.tasks.filter((t) => !t.done);
-          else if (dec && dec.capability === "delete_item" && dec.params && dec.params.text) { const q = String(dec.params.text).toLowerCase(); brain.workspace.tasks = brain.workspace.tasks.filter((t) => !t.text.toLowerCase().includes(q)); }
-          await window.CaliVault.seal(); showToast("Confirmed"); render(); return;
+        const rc = e.target.closest("[data-reply-chip]"); if (rc) { sendChatMessage(rc.dataset.replyChip); return; }
+        const al = e.target.closest("[data-autolock]"); if (al && b) { b.profile.prefs.autoLockSec = Number(al.dataset.autolock); await window.CaliVault.seal(); render(); return; }
+        const th = e.target.closest(".theme-btn"); if (th && b) { b.profile.prefs.theme = th.dataset.theme; await window.CaliVault.seal(); render(); return; }
+        const ac = e.target.closest(".accent-btn"); if (ac && b) { b.profile.prefs.accent = ac.dataset.accent; await window.CaliVault.seal(); render(); return; }
+        const tt = e.target.closest("[data-task-toggle]"); if (tt && b) { const item = b.workspace.tasks.find((x) => x.id === tt.dataset.taskToggle); if (item) { item.done = !item.done; await window.CaliVault.seal(); render(); } return; }
+        const td = e.target.closest("[data-task-del]"); if (td && b) { b.workspace.tasks = b.workspace.tasks.filter((x) => x.id !== td.dataset.taskDel); await window.CaliVault.seal(); showToast("Removed"); render(); return; }
+        const ap = e.target.closest("[data-approve]");
+        if (ap && b) {
+          const id = ap.dataset.approve; const dec = b.workspace.pending_decisions.find((x) => x.id === id);
+          b.workspace.pending_decisions = b.workspace.pending_decisions.filter((x) => x.id !== id);
+          if (dec) {
+            if (dec.capability === "clear_completed") b.workspace.tasks = b.workspace.tasks.filter((x) => !x.done);
+            else if (dec.capability === "delete_item") b.workspace.tasks = b.workspace.tasks.filter((x) => !x.text.toLowerCase().includes(String(dec.params.text || "").toLowerCase()));
+            else if (dec.capability === "delete_memory") b.memory_core.nodes = b.memory_core.nodes.filter((x) => x.key !== dec.params.key);
+            else if (dec.capability === "update_memory") window.CaliBrain.upsertMemoryInBrain(b, { key: dec.params.key, value: dec.params.after_value, details: dec.params.details, category: dec.params.category, subcategory: dec.params.subcategory, media_urls: dec.params.media_urls });
+          }
+          await window.CaliVault.seal(); if (!b.workspace.pending_decisions.length) document.getElementById("decisions-modal").classList.replace("flex", "hidden"); showToast("Approved"); rebuildCore3DLayout(); render(); return;
         }
-        const dc = e.target.getAttribute("data-decline"); if (dc) { brain.workspace.pending_decisions = brain.workspace.pending_decisions.filter((d) => d.id !== dc); await window.CaliVault.seal(); showToast("Declined"); render(); }
+        const dc = e.target.closest("[data-decline]");
+        if (dc && b) {
+          b.workspace.pending_decisions = b.workspace.pending_decisions.filter((x) => x.id !== dc.dataset.decline);
+          await window.CaliVault.seal(); if (!b.workspace.pending_decisions.length) document.getElementById("decisions-modal").classList.replace("flex", "hidden"); showToast("Declined"); render();
+        }
       });
 
-      window.CaliVault.hasStoredVault().then((exists) => { state.hasVault = exists; render(); });
+      (async () => { state.hasVault = await window.CaliVault.hasStoredVault(); render(); })();
     })();
   </script>
 </body>

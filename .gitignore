@@ -1,8 +1,4 @@
 node_modules/
 android/
-.gradle/
-local.properties
-*.apk
-*.aab
-*.keystore
-*.jks
+.DS_Store
+*.log

@@ -1,27 +1,60 @@
-import fs from 'node:fs';
-import path from 'node:path';
+import fs from "node:fs";
+import path from "node:path";
 
-const manifestPath = path.join('android', 'app', 'src', 'main', 'AndroidManifest.xml');
-if (!fs.existsSync(manifestPath)) { process.exit(1); }
-let xml = fs.readFileSync(manifestPath, 'utf8');
-const permissions = [
+const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf8"));
+const versionName = String(pkg.version || "0.9.2").trim();
+const parts = versionName.split(".").map((n) => parseInt(n, 10) || 0);
+const versionCode = (parts[0] || 0) * 10000 + (parts[1] || 0) * 100 + (parts[2] || 0);
+
+// 1. Patch android/app/build.gradle so Android reports exact versionName & versionCode (never 1.0)
+const gradlePath = path.resolve("android/app/build.gradle");
+if (fs.existsSync(gradlePath)) {
+  let gradle = fs.readFileSync(gradlePath, "utf8");
+  gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`);
+  gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${versionName}"`);
+  fs.writeFileSync(gradlePath, gradle, "utf8");
+  console.log(`==> Patched android/app/build.gradle -> versionName "${versionName}", versionCode ${versionCode}`);
+}
+
+// 2. Patch AndroidManifest.xml permissions & Share-to-Cali intent filters
+const manifestPath = path.resolve("android/app/src/main/AndroidManifest.xml");
+if (!fs.existsSync(manifestPath)) {
+  console.error("AndroidManifest.xml not found at", manifestPath);
+  process.exit(1);
+}
+let xml = fs.readFileSync(manifestPath, "utf8");
+const perms = [
   "android.permission.INTERNET",
   "android.permission.ACCESS_NETWORK_STATE",
-  "android.permission.ACCESS_WIFI_STATE",
   "android.permission.RECORD_AUDIO",
   "android.permission.MODIFY_AUDIO_SETTINGS",
   "android.permission.CAMERA",
   "android.permission.POST_NOTIFICATIONS",
-  "android.permission.RECEIVE_BOOT_COMPLETED",
-  "android.permission.WAKE_LOCK",
-  "android.permission.VIBRATE"
+  "android.permission.VIBRATE",
+  "android.permission.WAKE_LOCK"
 ];
-const missing = permissions.filter((p) => !xml.includes(p)).map((p) => `    <uses-permission android:name="${p}" />`).join("\n");
-if (missing) xml = xml.replace("</manifest>", `${missing}\n</manifest>`);
-if (!xml.includes("android:usesCleartextTraffic")) xml = xml.replace("<application", '<application\n        android:usesCleartextTraffic="true"');
+for (const p of perms) {
+  if (!xml.includes(p)) {
+    xml = xml.replace("<application", `    <uses-permission android:name="${p}" />\n    <application`);
+  }
+}
+if (!xml.includes("android:usesCleartextTraffic")) {
+  xml = xml.replace("<application", "<application android:usesCleartextTraffic=\"true\"");
+}
 if (!xml.includes("android.intent.action.SEND")) {
-  const shareFilter = "            <intent-filter>\n                <action android:name=\"android.intent.action.SEND\" />\n                <category android:name=\"android.intent.category.DEFAULT\" />\n                <data android:mimeType=\"text/*\" />\n                <data android:mimeType=\"image/*\" />\n            </intent-filter>";
+  const shareFilter = [
+    "            <intent-filter>",
+    "                <action android:name=\"android.intent.action.SEND\" />",
+    "                <category android:name=\"android.intent.category.DEFAULT\" />",
+    "                <data android:mimeType=\"text/plain\" />",
+    "            </intent-filter>",
+    "            <intent-filter>",
+    "                <action android:name=\"android.intent.action.SEND\" />",
+    "                <category android:name=\"android.intent.category.DEFAULT\" />",
+    "                <data android:mimeType=\"image/*\" />",
+    "            </intent-filter>"
+  ].join("\n");
   xml = xml.replace("</activity>", `${shareFilter}\n        </activity>`);
 }
-fs.writeFileSync(manifestPath, xml, 'utf8');
+fs.writeFileSync(manifestPath, xml, "utf8");
 console.log("==> Patched AndroidManifest.xml cleanly.");

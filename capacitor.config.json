@@ -3,16 +3,11 @@
   "appName": "Cali",
   "webDir": "www",
   "server": {
-    "androidScheme": "https",
-    "cleartext": true
+    "androidScheme": "https"
   },
   "plugins": {
     "CapacitorHttp": {
       "enabled": true
-    },
-    "LocalNotifications": {
-      "smallIcon": "ic_stat_icon_config_sample",
-      "iconColor": "#FFB732"
     }
   }
 }

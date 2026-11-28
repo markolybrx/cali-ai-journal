@@ -1,56 +1,35 @@
 (function () {
-  'use strict';
-
-  const CLUSTERS = ["identity", "preferences", "goals", "routines", "people", "rules"];
+  "use strict";
+  let poolIdx = 0;
+  let greetingCache = { key: "", text: "", at: 0 };
   const recentTurns = [];
-  let greetingCache = null;
-
-  function uid(prefix) {
-    return prefix + "_" + Math.random().toString(36).slice(2, 10);
-  }
-
-  function inferCluster(key, val, triggers) {
-    const hay = `${key} ${val} ${(triggers || []).join(" ")}`.toLowerCase();
-    if (/\b(rule|standing|never|always|bill|budget|device|phone)\b/.test(hay)) return { category: "rules", subcategory: "standing_rules" };
-    if (/user\.|\b(name|call me|language|taglish|manila|quezon)\b/.test(hay)) return { category: "identity", subcategory: "basics" };
-    if (/\b(mom|dad|family|friend|partner|boss|pet|birthday)\b/.test(hay)) return { category: "people", subcategory: "family" };
-    if (/\b(goal|want|need|plan|build|project|buy|focus)\b/.test(hay)) return { category: "goals", subcategory: "active_projects" };
-    if (/\b(morning|night|sleep|wake|routine|habit|workout|quiet)\b/.test(hay)) return { category: "routines", subcategory: "schedule_patterns" };
-    return { category: "preferences", subcategory: "likes" };
-  }
 
   function getPlugins() {
     return (window.Capacitor && window.Capacitor.Plugins) ? window.Capacitor.Plugins : {};
   }
 
-  function compressImageDataUrl(dataUrl, maxDim = 1080, quality = 0.8) {
-    return new Promise((resolve) => {
-      const img = new Image();
-      img.onload = () => {
-        let w = img.width, h = img.height;
-        if (w > maxDim || h > maxDim) {
-          if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; }
-          else { w = Math.round((w * maxDim) / h); h = maxDim; }
-        }
-        const c = document.createElement("canvas");
-        c.width = w; c.height = h;
-        c.getContext("2d").drawImage(img, 0, 0, w, h);
-        try { resolve(c.toDataURL("image/jpeg", quality)); } catch { resolve(dataUrl); }
-      };
-      img.onerror = () => resolve(dataUrl);
-      img.src = dataUrl;
-    });
+  function uid(prefix) {
+    return prefix + "_" + Math.random().toString(36).slice(2, 10);
+  }
+
+  function getActiveKey(brain, preferWorker) {
+    const pool = (brain.keys && Array.isArray(brain.keys.pool)) ? brain.keys.pool.filter(Boolean) : [];
+    if (preferWorker && pool.length > 0) {
+      const k = pool[poolIdx % pool.length];
+      poolIdx++;
+      return k;
+    }
+    return (brain.keys && brain.keys.K0 ? brain.keys.K0 : "").trim();
   }
 
   async function getNativeTelemetry() {
-    const plugins = getPlugins();
-    const out = { batteryPct: null, isCharging: false, networkConnected: navigator.onLine !== false, connectionType: "unknown", platform: "web" };
+    const out = { batteryPct: null, isCharging: false, networkConnected: navigator.onLine !== false, connectionType: "unknown", updatedAt: new Date().toISOString() };
+    const { Device, Network } = getPlugins();
     try {
-      if (plugins.Device) {
-        const [bat, info] = await Promise.all([plugins.Device.getBatteryInfo(), plugins.Device.getInfo()]);
-        if (typeof bat.batteryLevel === "number") out.batteryPct = Math.round(bat.batteryLevel * 100);
-        out.isCharging = Boolean(bat.isCharging);
-        out.platform = info.platform || "android";
+      if (Device && Device.getBatteryInfo) {
+        const b = await Device.getBatteryInfo();
+        if (typeof b.batteryLevel === "number") out.batteryPct = Math.round(b.batteryLevel * 100);
+        out.isCharging = Boolean(b.isCharging);
       } else if (navigator.getBattery) {
         const b = await navigator.getBattery();
         out.batteryPct = Math.round(b.level * 100);
@@ -58,10 +37,10 @@
       }
     } catch {}
     try {
-      if (plugins.Network) {
-        const st = await plugins.Network.getStatus();
-        out.networkConnected = Boolean(st.connected);
-        out.connectionType = st.connectionType || "unknown";
+      if (Network && Network.getStatus) {
+        const n = await Network.getStatus();
+        out.networkConnected = Boolean(n.connected);
+        out.connectionType = n.connectionType || "unknown";
       }
     } catch {}
     return out;
@@ -73,18 +52,18 @@
       if (!LocalNotifications) return;
       await LocalNotifications.requestPermissions();
       await LocalNotifications.schedule({
-        notifications: [{ id: Math.floor(Math.random() * 90000) + 1000, title, body, schedule: { at: new Date(Date.now() + 250) } }]
+        notifications: [{ id: Math.floor(Date.now() % 100000), title, body, schedule: { at: new Date(Date.now() + 250) } }]
       });
     } catch {}
   }
 
   async function hapticTap() {
-    const brain = window.CaliVault.getBrain();
-    if (brain && brain.profile && brain.profile.prefs && brain.profile.prefs.haptics === false) return;
     try {
+      const b = window.CaliVault && window.CaliVault.getBrain();
+      if (b && b.profile && b.profile.prefs && b.profile.prefs.haptics === false) return;
       const { Haptics } = getPlugins();
       if (Haptics && Haptics.impact) await Haptics.impact({ style: "LIGHT" });
-      else if (navigator.vibrate) navigator.vibrate(12);
+      else if (navigator.vibrate) navigator.vibrate(14);
     } catch {}
   }
 
@@ -102,48 +81,117 @@
     return null;
   }
 
-  async function fetchWeatherAndCalamity(loc) {
-    const lat = (loc && loc.lat) || 14.676;
-    const lon = (loc && loc.lon) || 121.0437;
-    const labelLoc = (loc && loc.label) || "Quezon City";
-    let weather = { status: "Partly Cloudy", temperature_c: 29, rain_prob_next_6h: 25, location: labelLoc, storm_risk: false };
-    let calamity = { active: false, kind: "none", headline: "", guidelines: [], hotlines: ["National Emergency Hotline: 911", "NDRRMC Operations: (02) 8911-5061", "Philippine Red Cross: 143", "Quezon City Helpline: 122"] };
+  async function openUrlNative(rawUrl) {
+    let url = String(rawUrl || "").trim();
+    if (!url) return { ok: false, error: "Missing URL" };
+    if (!/^https?:\/\//i.test(url)) url = "https://" + url;
     try {
-      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,wind_speed_10m&hourly=precipitation_probability&forecast_days=1&timezone=Asia%2FManila`;
-      const res = await fetch(url);
-      if (res.ok) {
-        const d = await res.json();
-        const code = Number(d?.current?.weather_code ?? 2);
-        const wind = Math.round(Number(d?.current?.wind_speed_10m ?? 10));
-        const probs = Array.isArray(d?.hourly?.precipitation_probability) ? d.hourly.precipitation_probability.slice(0, 6) : [];
-        const rain6 = probs.length ? Math.max(...probs) : 20;
-        const lbl = code >= 95 ? "Thunderstorm" : code >= 61 ? "Rainy" : code >= 51 ? "Drizzle" : code === 3 ? "Overcast" : code === 2 ? "Partly Cloudy" : "Clear";
-        weather = { status: lbl, temperature_c: Math.round(Number(d?.current?.temperature_2m ?? 29)), rain_prob_next_6h: rain6, location: labelLoc, storm_risk: code >= 95 || wind >= 50 };
+      const { Browser } = getPlugins();
+      if (Browser && Browser.open) {
+        await Browser.open({ url });
+        return { ok: true, opened: url, via: "native_browser" };
+      }
+      window.open(url, "_blank", "noopener,noreferrer");
+      return { ok: true, opened: url, via: "window_open" };
+    } catch (err) {
+      try { window.open(url, "_blank"); } catch {}
+      return { ok: false, opened: url, error: err.message };
+    }
+  }
+
+  async function runSpeedTest(openFastCom) {
+    if (openFastCom) await openUrlNative("https://fast.com");
+    try {
+      const pingStart = performance.now();
+      await fetch("https://speed.cloudflare.com/__down?bytes=1", { cache: "no-store" });
+      const latencyMs = Math.round(performance.now() - pingStart);
+      const dlStart = performance.now();
+      const res = await fetch("https://speed.cloudflare.com/__down?bytes=2500000", { cache: "no-store" });
+      const buf = await res.arrayBuffer();
+      const sec = Math.max(0.05, (performance.now() - dlStart) / 1000);
+      const mbps = Number(((buf.byteLength * 8) / sec / 1000000).toFixed(1));
+      return { ok: true, download_mbps: mbps, latency_ms: latencyMs, opened_fast_com: Boolean(openFastCom) };
+    } catch (err) {
+      if (!openFastCom) await openUrlNative("https://fast.com");
+      return { ok: false, opened_fast_com: true, error: err.message };
+    }
+  }
+
+  async function compressImageDataUrl(dataUrl) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxDim = 1080;
+          let w = img.width, h = img.height;
+          if (w > maxDim || h > maxDim) {
+            const r = Math.min(maxDim / w, maxDim / h);
+            w = Math.round(w * r); h = Math.round(h * r);
+          }
+          const c = document.createElement("canvas");
+          c.width = w; c.height = h;
+          c.getContext("2d").drawImage(img, 0, 0, w, h);
+          resolve(c.toDataURL("image/jpeg", 0.8));
+        } catch { resolve(dataUrl); }
+      };
+      img.onerror = () => resolve(dataUrl);
+      img.src = dataUrl;
+    });
+  }
+
+  function decodeWmo(code, wind) {
+    if (code >= 95 || wind >= 55) return { label: "Thunderstorm", storm: true };
+    if (code >= 80) return { label: "Rain Showers", storm: false };
+    if (code >= 61) return { label: "Rainy", storm: false };
+    if (code >= 51) return { label: "Light Drizzle", storm: false };
+    if (code === 3) return { label: "Overcast", storm: false };
+    if (code === 2) return { label: "Partly Cloudy", storm: false };
+    if (code === 1) return { label: "Mostly Clear", storm: false };
+    return { label: "Clear", storm: false };
+  }
+
+  async function fetchWeatherAndCalamity(loc) {
+    const lat = loc && loc.lat ? loc.lat : 14.6760;
+    const lon = loc && loc.lon ? loc.lon : 121.0437;
+    const label = loc && loc.label ? loc.label : "Quezon City";
+    const hotlines = ["Emergency: 911", "NDRRMC: (02) 8911-5061", "Red Cross: 143", "QC Helpline: 122"];
+    let weather = { status: "Partly Cloudy", temp: 29, rainProb: 20, location: label, storm: false };
+    let calamity = { active: false, headline: "", guidelines: [], hotlines };
+    try {
+      const wxUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,wind_speed_10m&hourly=precipitation_probability&forecast_days=1&timezone=Asia%2FManila`;
+      const r = await fetch(wxUrl);
+      if (r.ok) {
+        const d = await r.json();
+        const wind = Math.round(Number(d.current?.wind_speed_10m ?? 10));
+        const dec = decodeWmo(Number(d.current?.weather_code ?? 2), wind);
+        const probs = Array.isArray(d.hourly?.precipitation_probability) ? d.hourly.precipitation_probability.slice(0, 6) : [20];
+        const rainProb = Math.max(...probs);
+        weather = { status: dec.label, temp: Math.round(Number(d.current?.temperature_2m ?? 29)), rainProb, location: label, storm: dec.storm || wind >= 50 };
       }
     } catch {}
     try {
       const since = new Date(Date.now() - 12 * 3600 * 1000).toISOString();
       const qUrl = `https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=${encodeURIComponent(since)}&latitude=${lat}&longitude=${lon}&maxradiuskm=250&minmagnitude=4.2`;
-      const qRes = await fetch(qUrl);
-      if (qRes.ok) {
-        const qd = await qRes.json();
-        const feat = Array.isArray(qd?.features) && qd.features.length ? qd.features[0] : null;
-        if (feat) {
-          const mag = Number(feat.properties?.mag || 0).toFixed(1);
-          const place = String(feat.properties?.place || "nearby Luzon");
+      const qr = await fetch(qUrl);
+      if (qr.ok) {
+        const qd = await qr.json();
+        const feat = Array.isArray(qd.features) && qd.features[0];
+        if (feat && Number(feat.properties?.mag) >= 4.2) {
           calamity = {
-            ...calamity, active: true, kind: "earthquake",
-            headline: `M${mag} Earthquake Detected near ${place}`,
-            guidelines: ["Drop, Cover, and Hold On during aftershocks away from windows.", "Inspect gas, water, and breakers before turning appliances on.", "Keep flashlight, power bank, and essentials nearby."]
+            active: true,
+            headline: `M${Number(feat.properties.mag).toFixed(1)} Earthquake • ${feat.properties.place || "Nearby"}`,
+            guidelines: ["Drop, Cover, and Hold On during aftershocks.", "Check utilities and keep power banks charged.", "Keep essentials and flashlight reachable."],
+            hotlines
           };
         }
       }
     } catch {}
-    if (!calamity.active && (weather.storm_risk || weather.rain_prob_next_6h >= 75)) {
+    if (!calamity.active && (weather.storm || weather.rainProb >= 80)) {
       calamity = {
-        ...calamity, active: true, kind: weather.storm_risk ? "storm" : "heavy_rain",
-        headline: weather.storm_risk ? `Storm Advisory in ${labelLoc}` : `Heavy Rain Ahead (${weather.rain_prob_next_6h}%) in ${labelLoc}`,
-        guidelines: ["Charge phone and power banks to 100%.", "Keep drinking water and essential meds accessible.", "Avoid flooded roads and keep devices dry."]
+        active: true,
+        headline: weather.storm ? `Storm Advisory • ${label}` : `Heavy Rain (${weather.rainProb}%) • ${label}`,
+        guidelines: ["Charge phone and power banks now.", "Avoid flooded roads and keep essentials dry."],
+        hotlines
       };
     }
     return { weather, calamity };
@@ -152,148 +200,141 @@
   async function performWebSearch(query) {
     const cleanQ = String(query || "").trim();
     if (!cleanQ) return { ok: false, error: "Empty query" };
-    const url = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(cleanQ)}`;
     try {
+      const url = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(cleanQ)}`;
       const { CapacitorHttp } = getPlugins();
       let html = "";
       if (CapacitorHttp && CapacitorHttp.get) {
-        const res = await CapacitorHttp.get({ url, headers: { "User-Agent": "Mozilla/5.0 (Android 16; Mobile)" } });
-        html = typeof res.data === "string" ? res.data : JSON.stringify(res.data || "");
+        const res = await CapacitorHttp.get({ url, headers: { "User-Agent": "Mozilla/5.0 (Android 16; Mobile) Firefox/128.0" } });
+        html = String(res.data || "");
       } else {
         const res = await fetch(url);
         html = await res.text();
       }
       const results = [];
-      const rx = /<a[^>]*class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
+      const rx = /<a[^>]*class="[^"]*result__a[^"]*"[^>]*>([\s\S]*?)<\/a>/gi;
+      const srx = /class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\//gi;
+      const titles = [], snips = [];
       let m;
-      while ((m = rx.exec(html)) && results.length < 5) {
-        const title = m[2].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-        if (title) results.push({ title, url: m[1] });
-      }
+      while ((m = rx.exec(html)) && titles.length < 4) titles.push(m[1].replace(/<[^>]+>/g, "").trim());
+      while ((m = srx.exec(html)) && snips.length < 4) snips.push(m[1].replace(/<[^>]+>/g, "").trim());
+      for (let i = 0; i < titles.length; i++) results.push({ title: titles[i], snippet: snips[i] || "" });
       return { ok: true, query: cleanQ, results };
     } catch (err) {
       return { ok: false, query: cleanQ, error: err.message };
     }
   }
 
-  function linkMemoryEdges(brain, node) {
-    const edges = brain.memory_core.edges;
+  function upsertMemoryInBrain(brain, op) {
     const nodes = brain.memory_core.nodes;
-    const trigs = new Set((node.triggers || []).map((t) => String(t).toLowerCase()));
+    const edges = brain.memory_core.edges;
+    const now = new Date().toISOString();
+    const key = String(op.key || uid("mem")).trim();
+    const val = String(op.value || "").trim();
+    if (!val) return null;
+    const cat = ["identity", "preferences", "goals", "routines", "people", "rules"].includes(op.category) ? op.category : "preferences";
+    const sub = String(op.subcategory || "general").trim();
+    const details = String(op.details || val).trim();
+    const triggers = Array.isArray(op.triggers) && op.triggers.length ? op.triggers.map(String).slice(0, 6) : [cat];
+    let node = nodes.find((n) => n.key === key || (op.id && n.id === op.id));
+    if (node) {
+      node.value = val; node.details = details; node.category = cat; node.subcategory = sub;
+      node.triggers = Array.from(new Set([...(node.triggers || []), ...triggers])).slice(0, 6);
+      if (Array.isArray(op.media_urls)) node.media_urls = Array.from(new Set([...(node.media_urls || []), ...op.media_urls])).slice(0, 4);
+      node.updated_at = now;
+    } else {
+      node = { id: uid("mem"), key, type: cat === "rules" ? "standing_rule" : "preference", category: cat, subcategory: sub, value: val, details, media_urls: Array.isArray(op.media_urls) ? op.media_urls : [], triggers, confidence: 0.9, created_at: now, updated_at: now };
+      nodes.unshift(node);
+    }
+    const tSet = new Set(node.triggers.map((x) => x.toLowerCase()));
     for (const other of nodes) {
       if (other.id === node.id) continue;
-      const overlap = (other.triggers || []).filter((t) => trigs.has(String(t).toLowerCase())).length;
-      if (overlap === 0 && other.category !== node.category) continue;
+      const overlap = (other.triggers || []).some((x) => tSet.has(String(x).toLowerCase()));
+      if (!overlap && other.category !== node.category) continue;
       const exists = edges.some((e) => (e.source_id === node.id && e.target_id === other.id) || (e.source_id === other.id && e.target_id === node.id));
-      if (!exists) {
-        edges.push({ id: uid("edg"), source_id: node.id, target_id: other.id, relation: overlap > 0 ? "shared_context" : `cluster_${node.category}` });
+      if (!exists) edges.push({ id: uid("edg"), source_id: node.id, target_id: other.id, relation: overlap ? "shared_context" : ("cluster_" + node.category) });
+    }
+    return node;
+  }
+
+  function retrieveRelevantMemories(brain, query, limit) {
+    const nodes = brain.memory_core.nodes || [];
+    const edges = brain.memory_core.edges || [];
+    const lim = limit || 6;
+    if (nodes.length <= lim) return nodes;
+    const selected = new Map();
+    nodes.filter((n) => n.key === "user.preferred_name" || n.type === "standing_rule").slice(0, 3).forEach((n) => selected.set(n.id, n));
+    const q = String(query || "").toLowerCase();
+    const toks = q.split(/\W+/).filter((w) => w.length > 2);
+    const ranked = nodes.map((n) => {
+      let s = 0.1;
+      const hay = `${n.key} ${n.category} ${n.value} ${n.details} ${(n.triggers || []).join(" ")}`.toLowerCase();
+      for (const tok of toks) { if (hay.includes(tok)) s += 1.5; }
+      return { n, s };
+    }).sort((a, b) => b.s - a.s);
+    const seeds = ranked.slice(0, 3);
+    seeds.forEach((x) => selected.set(x.n.id, x.n));
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    for (const x of seeds) {
+      for (const e of edges) {
+        if (selected.size >= lim) break;
+        const nb = e.source_id === x.n.id ? e.target_id : (e.target_id === x.n.id ? e.source_id : null);
+        if (nb && byId.has(nb) && !selected.has(nb)) selected.set(nb, byId.get(nb));
       }
     }
+    return Array.from(selected.values()).slice(0, lim);
   }
 
-  function upsertMemoryInBrain(brain, op) {
-    const now = new Date().toISOString();
-    const nodes = brain.memory_core.nodes;
-    const existing = nodes.find((n) => n.key === op.key || (op.id && n.id === op.id));
-    const inferred = inferCluster(op.key || "", op.value || "", op.triggers);
-    const cat = CLUSTERS.includes(op.category) ? op.category : inferred.category;
-    const sub = op.subcategory || inferred.subcategory;
-    if (existing) {
-      existing.value = String(op.value || existing.value);
-      existing.details = String(op.details || existing.value);
-      existing.category = cat;
-      existing.subcategory = sub;
-      existing.triggers = Array.from(new Set([...(existing.triggers || []), ...(op.triggers || [])])).slice(0, 6);
-      if (Array.isArray(op.media_urls)) existing.media_urls = Array.from(new Set([...(existing.media_urls || []), ...op.media_urls])).slice(0, 4);
-      existing.updated_at = now;
-      linkMemoryEdges(brain, existing);
-      return existing;
-    }
-    const created = {
-      id: uid("mem"), key: op.key || uid("mem"), type: op.type || "preference",
-      category: cat, subcategory: sub, value: String(op.value || ""), details: String(op.details || op.value || ""),
-      media_urls: Array.isArray(op.media_urls) ? op.media_urls.slice(0, 4) : [],
-      triggers: Array.isArray(op.triggers) && op.triggers.length ? op.triggers.slice(0, 6) : [cat],
-      confidence: 0.92, created_at: now, updated_at: now
-    };
-    nodes.unshift(created);
-    linkMemoryEdges(brain, created);
-    return created;
-  }
-
-  function retrieveGraphContext(brain, query, limit = 6) {
-    const nodes = brain.memory_core.nodes || [];
-    if (nodes.length <= limit) return nodes;
-    const lower = String(query || "").toLowerCase();
-    const toks = lower.split(/\W+/).filter((w) => w.length > 2);
-    const ranked = nodes.map((m) => {
-      let score = m.category === "identity" ? 1.5 : 0.2;
-      const hay = `${m.key} ${m.value} ${m.details} ${(m.triggers || []).join(" ")}`.toLowerCase();
-      for (const tok of toks) { if (hay.includes(tok)) score += 1.8; }
-      return { m, score };
-    }).sort((a, b) => b.score - a.score);
-    return ranked.slice(0, limit).map((x) => x.m);
-  }
-
-  function extractJson(raw) {
-    const cleaned = String(raw || "").replace(/```json\s*/gi, "").replace(/```/g, "").trim();
-    try { return JSON.parse(cleaned); } catch {
-      const s = cleaned.indexOf("{"), e = cleaned.lastIndexOf("}");
-      if (s !== -1 && e > s) return JSON.parse(cleaned.slice(s, e + 1));
-      return { status: "ok", message: cleaned || "Done.", actions: [], memory_ops: [], suggested_replies: [] };
-    }
-  }
-
-  function getActiveKey(brain, preferWorker) {
-    if (preferWorker && Array.isArray(brain.keys.pool) && brain.keys.pool.length > 0) {
-      return brain.keys.pool[Math.floor(Math.random() * brain.keys.pool.length)] || brain.keys.K0;
-    }
-    return brain.keys.K0;
-  }
-
-  async function callGeminiJson(apiKey, model, systemPrompt, userPayload, imageDataUrl) {
+  async function callGeminiJson(apiKey, model, sysPrompt, payloadObj, imgDataUrl) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const parts = [{ text: userPayload }];
-    if (imageDataUrl && imageDataUrl.startsWith("data:image/")) {
-      const m = imageDataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+    const parts = [{ text: JSON.stringify(payloadObj) }];
+    if (imgDataUrl) {
+      const m = String(imgDataUrl).match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/);
       if (m) parts.push({ inlineData: { mimeType: m[1], data: m[2] } });
     }
     const res = await fetch(url, {
-      method: "POST", headers: { "Content-Type": "application/json" },
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
+        systemInstruction: { parts: [{ text: sysPrompt }] },
         contents: [{ role: "user", parts }],
-        generationConfig: { temperature: 0.45, maxOutputTokens: 820, responseMimeType: "application/json" }
+        generationConfig: { temperature: 0.45, maxOutputTokens: 760, responseMimeType: "application/json" }
       })
     });
     if (!res.ok) {
       const errTxt = await res.text().catch(() => "");
-      throw new Error(`Gemini HTTP ${res.status}: ${errTxt.slice(0, 180)}`);
+      throw new Error(`Gemini HTTP ${res.status}${errTxt ? ": " + errTxt.slice(0, 140) : ""}`);
     }
     const data = await res.json();
-    return extractJson(data?.candidates?.[0]?.content?.parts?.[0]?.text || "");
+    const raw = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || "").replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
+    return JSON.parse(raw);
   }
 
   async function generateDynamicGreeting(brain) {
+    const name = brain.profile.userName ? `, ${brain.profile.userName}` : "";
     const hr = new Date().getHours();
-    const period = hr < 12 ? "morning" : hr < 18 ? "afternoon" : "evening";
-    const who = brain.profile.userName ? `, ${brain.profile.userName}` : "";
-    const fallback = `Good ${period}${who}. How is your ${period} going so far?`;
-    const cacheKey = `${brain.profile.userName}|${period}|${brain.memory_core.nodes.length}`;
-    if (greetingCache && greetingCache.key === cacheKey && Date.now() - greetingCache.at < 45 * 60 * 1000) return greetingCache.text;
+    const tod = hr < 12 ? "morning" : hr < 18 ? "afternoon" : "evening";
+    const fallback = `Good ${tod}${name}. How is your day moving so far?`;
     const apiKey = getActiveKey(brain, true);
-    if (!apiKey) return fallback;
+    if (!apiKey || navigator.onLine === false) return fallback;
+    const cacheKey = `${tod}|${name}|${brain.memory_core.nodes.length}`;
+    if (greetingCache.key === cacheKey && Date.now() - greetingCache.at < 35 * 60 * 1000) return greetingCache.text;
     try {
       const model = (brain.profile.models && brain.profile.models.chat) || "gemini-3.1-flash";
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const recent = brain.memory_core.nodes.slice(0, 3).map((m) => m.value);
-      const openCount = brain.workspace.tasks.filter((t) => !t.done && t.kind !== "note").length;
-      const prompt = `You are Cali, a warm JARVIS-style personal companion. Write ONE conversational 1-2 sentence greeting (under 28 words) for ${brain.profile.userName || "the user"} in the ${period}. Do not recite raw weather or task counts. Context: ${JSON.stringify({ recent, openCount })}`;
-      const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: 0.75, maxOutputTokens: 80 } }) });
+      const prompt = `You are Cali, a warm JARVIS-style companion. Write ONE short conversational greeting (max 2 sentences, under 28 words) for ${brain.profile.userName || "the user"} in the ${tod}. Do NOT mention weather stats or task counts. Plain text only.`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: 0.75, maxOutputTokens: 70 } })
+      });
       if (!res.ok) return fallback;
-      const data = await res.json();
-      const txt = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || "").replace(/^["']|["']$/g, "").trim();
-      if (txt.length > 8) { greetingCache = { key: cacheKey, text: txt, at: Date.now() }; return txt; }
+      const d = await res.json();
+      const txt = String(d?.candidates?.[0]?.content?.parts?.[0]?.text || "").replace(/^["']|["']$/g, "").trim();
+      if (txt.length > 8) {
+        greetingCache = { key: cacheKey, text: txt, at: Date.now() };
+        return txt;
+      }
     } catch {}
     return fallback;
   }
@@ -301,50 +342,61 @@
   const LIVE_VOICE_TOOLS = [{
     functionDeclarations: [
       { name: "add_note", description: "Save a new note to the encrypted vault.", parameters: { type: "OBJECT", properties: { text: { type: "STRING" } }, required: ["text"] } },
-      { name: "add_reminder", description: "Save a new reminder or task.", parameters: { type: "OBJECT", properties: { text: { type: "STRING" }, due_at: { type: "STRING" } }, required: ["text"] } },
+      { name: "add_reminder", description: "Save a reminder to Today Flow.", parameters: { type: "OBJECT", properties: { text: { type: "STRING" }, due_at: { type: "STRING" } }, required: ["text"] } },
       { name: "complete_item", description: "Mark an existing reminder or note as done.", parameters: { type: "OBJECT", properties: { text: { type: "STRING" } }, required: ["text"] } },
       { name: "list_notes_and_reminders", description: "Read active notes and open reminders.", parameters: { type: "OBJECT", properties: {} } },
-      { name: "search_memories", description: "Search the Memory Core graph.", parameters: { type: "OBJECT", properties: { query: { type: "STRING" } }, required: ["query"] } },
-      { name: "save_memory", description: "Save a new fact, preference, goal, person, or routine into Memory Core.", parameters: { type: "OBJECT", properties: { key: { type: "STRING" }, value: { type: "STRING" }, details: { type: "STRING" }, category: { type: "STRING" } }, required: ["key", "value"] } },
+      { name: "search_memories", description: "Search the user Memory Core.", parameters: { type: "OBJECT", properties: { query: { type: "STRING" } }, required: ["query"] } },
+      { name: "save_memory", description: "Save a new memory node into Memory Core.", parameters: { type: "OBJECT", properties: { key: { type: "STRING" }, value: { type: "STRING" }, details: { type: "STRING" }, category: { type: "STRING" }, subcategory: { type: "STRING" } }, required: ["key", "value"] } },
       { name: "get_device_telemetry", description: "Check phone battery percentage, charging state, and network.", parameters: { type: "OBJECT", properties: {} } },
-      { name: "search_web", description: "Search the live internet for current info.", parameters: { type: "OBJECT", properties: { query: { type: "STRING" } }, required: ["query"] } }
+      { name: "search_web", description: "Search the live internet for current info.", parameters: { type: "OBJECT", properties: { query: { type: "STRING" } }, required: ["query"] } },
+      { name: "open_url", description: "Open a website URL natively in Android browser (e.g. https://fast.com).", parameters: { type: "OBJECT", properties: { url: { type: "STRING" } }, required: ["url"] } },
+      { name: "run_speedtest", description: "Run an internet download speed and latency test and optionally open fast.com.", parameters: { type: "OBJECT", properties: { open_fast: { type: "BOOLEAN" } } } }
     ]
   }];
 
   async function executeVoiceTool(name, args) {
     const brain = window.CaliVault.getBrain();
     if (!brain) return { result: { ok: false, error: "Vault locked" }, mutated: false };
+    const tasks = brain.workspace.tasks;
     if (name === "add_note" && args.text) {
-      brain.workspace.tasks.unshift({ id: uid("tsk"), kind: "note", text: String(args.text).trim(), due_at: null, done: false, created_at: new Date().toISOString() });
-      await window.CaliVault.seal(); return { result: { ok: true, saved: args.text }, mutated: true, label: "Note saved" };
+      tasks.unshift({ id: uid("tsk"), kind: "note", text: String(args.text).trim(), due_at: null, done: false, created_at: new Date().toISOString() });
+      await window.CaliVault.seal();
+      return { result: { ok: true, saved_note: args.text }, mutated: true, label: "Note saved" };
     }
     if (name === "add_reminder" && args.text) {
-      brain.workspace.tasks.unshift({ id: uid("tsk"), kind: "reminder", text: String(args.text).trim(), due_at: args.due_at || null, done: false, created_at: new Date().toISOString() });
-      await window.CaliVault.seal(); notifyNative("Cali Reminder", String(args.text).trim());
-      return { result: { ok: true, saved: args.text }, mutated: true, label: "Reminder saved" };
+      tasks.unshift({ id: uid("tsk"), kind: "reminder", text: String(args.text).trim(), due_at: args.due_at || null, done: false, created_at: new Date().toISOString() });
+      await window.CaliVault.seal();
+      return { result: { ok: true, saved_reminder: args.text }, mutated: true, label: "Reminder saved" };
     }
     if (name === "complete_item" && args.text) {
       const q = String(args.text).toLowerCase();
-      const m = brain.workspace.tasks.find((t) => !t.done && t.text.toLowerCase().includes(q));
-      if (m) { m.done = true; await window.CaliVault.seal(); return { result: { ok: true, completed: m.text }, mutated: true, label: "Marked done" }; }
-      return { result: { ok: false, error: "Not found" }, mutated: false };
+      const hit = tasks.find((t) => !t.done && t.text.toLowerCase().includes(q));
+      if (hit) { hit.done = true; await window.CaliVault.seal(); return { result: { ok: true, completed: hit.text }, mutated: true, label: "Marked done" }; }
+      return { result: { ok: false, error: "Item not found" }, mutated: false };
     }
     if (name === "list_notes_and_reminders") {
-      return { result: { ok: true, notes: brain.workspace.tasks.filter((t) => !t.done && t.kind === "note").map((t) => t.text), reminders: brain.workspace.tasks.filter((t) => !t.done && t.kind !== "note").map((t) => t.text) }, mutated: false };
+      return { result: { ok: true, notes: tasks.filter((t) => !t.done && t.kind === "note").map((t) => t.text), reminders: tasks.filter((t) => !t.done && t.kind !== "note").map((t) => ({ text: t.text, due_at: t.due_at })) }, mutated: false };
     }
     if (name === "search_memories") {
-      const mems = retrieveGraphContext(brain, args.query || "", 6);
-      return { result: { ok: true, memories: mems.map((m) => ({ key: m.key, category: m.category, value: m.value, details: m.details })) }, mutated: false };
+      const mems = retrieveRelevantMemories(brain, args.query || "", 6);
+      return { result: { ok: true, memories: mems.map((m) => ({ key: m.key, value: m.value, details: m.details })) }, mutated: false };
     }
-    if (name === "save_memory" && args.key && args.value) {
-      upsertMemoryInBrain(brain, { key: args.key, value: args.value, details: args.details || args.value, category: args.category });
-      await window.CaliVault.seal(); return { result: { ok: true, saved: args.key }, mutated: true, label: "Memory saved" };
+    if (name === "save_memory" && args.value) {
+      const saved = upsertMemoryInBrain(brain, args);
+      await window.CaliVault.seal();
+      return { result: { ok: true, saved_key: saved ? saved.key : null }, mutated: true, label: "Memory updated" };
     }
     if (name === "get_device_telemetry") {
       return { result: { ok: true, telemetry: await getNativeTelemetry() }, mutated: false };
     }
     if (name === "search_web") {
       return { result: await performWebSearch(args.query || ""), mutated: false };
+    }
+    if (name === "open_url") {
+      return { result: await openUrlNative(args.url || ""), mutated: false, label: "Opened browser" };
+    }
+    if (name === "run_speedtest") {
+      return { result: await runSpeedTest(Boolean(args.open_fast)), mutated: false, label: "Speedtest complete" };
     }
     return { result: { ok: false, error: "Unknown tool" }, mutated: false };
   }
@@ -356,13 +408,16 @@
     notifyNative,
     hapticTap,
     readClipboardNative,
+    openUrlNative,
+    runSpeedTest,
     fetchWeatherAndCalamity,
     performWebSearch,
     upsertMemoryInBrain,
     generateDynamicGreeting,
     executeVoiceTool,
 
-    async runChatTurn(userMessage, opts = {}) {
+    async runChatTurn(userMessage, opts) {
+      const o = opts || {};
       const brain = window.CaliVault.getBrain();
       if (!brain) throw new Error("Unlock your encrypted vault first.");
       const apiKey = getActiveKey(brain, false);
@@ -381,40 +436,54 @@
         "You are Cali, a warm, composed, JARVIS-inspired personal Android companion.",
         "Return ONLY valid JSON: {\"status\":\"ok|needs_confirmation\",\"message\":\"...\",\"suggested_replies\":[],\"actions\":[{\"capability\":\"...\",\"params\":{}}],\"memory_ops\":[{\"op\":\"upsert\",\"key\":\"...\",\"value\":\"...\",\"details\":\"...\",\"category\":\"identity|preferences|goals|routines|people|rules\",\"subcategory\":\"...\",\"triggers\":[]}]}.",
         "GROUNDING: Only claim notes, reminders, or memories present in grounded_state or memory_context. Never narrate raw battery/network stats unless asked or urgent.",
-        "CAPABILITIES: add_note({text}), add_reminder({text,due_at}), complete_item({text}), delete_item({text,reason}), clear_completed({reason}), log_journal_entry({title,raw_text,mood,advice_given}), search_web({query}), read_clipboard({}).",
+        "CAPABILITIES: add_note({text}), add_reminder({text,due_at}), complete_item({text}), delete_item({text,reason}), clear_completed({reason}), log_journal_entry({title,raw_text,mood,advice_given}), search_web({query}), read_clipboard({}), open_url({url}), run_speedtest({open_fast}).",
+        "EXTERNAL LAUNCH: Whenever the user asks to open a website or run a speedtest, ALWAYS emit open_url({url}) or run_speedtest({open_fast:true}) in actions[] so Android actually opens the browser or runs the test.",
         "AUTO-CAPTURE: Whenever the user shares personal info, preferences, goals, people, or routines, emit memory_ops[] with op:\"upsert\".",
         "REPLY CHIPS: Only populate suggested_replies (2-3 short direct answers) when your message asks a direct question; otherwise return []." 
       ].join(" ");
 
-      const buildPayload = (extra) => JSON.stringify({
+      const buildPayload = (extra) => ({
+        timestamp: new Date().toISOString(),
         user_name: brain.profile.userName || null,
-        environment: opts.environment || "private",
+        environment: o.environment || "private",
         user_message: userMessage,
         recent_turns: recentTurns.slice(-6),
         grounded_state: {
           weather: wxBundle.weather,
           device_telemetry: telemetry,
-          open_reminders: brain.workspace.tasks.filter((t) => !t.done && t.kind !== "note"),
-          active_notes: brain.workspace.tasks.filter((t) => !t.done && t.kind === "note")
+          open_reminders: brain.workspace.tasks.filter((t) => !t.done && t.kind !== "note").map((t) => ({ id: t.id, text: t.text, due_at: t.due_at })),
+          saved_notes: brain.workspace.tasks.filter((t) => !t.done && t.kind === "note").map((t) => ({ id: t.id, text: t.text }))
         },
-        memory_context: retrieveGraphContext(brain, userMessage, 6).map((m) => ({ key: m.key, category: m.category, value: m.value, details: m.details })),
+        memory_context: retrieveRelevantMemories(brain, userMessage, 6).map((m) => ({ key: m.key, category: m.category, value: m.value, details: m.details })),
         ...(extra || {})
       });
 
-      let res = await callGeminiJson(apiKey, model, sysPrompt, buildPayload(), opts.imageDataUrl);
+      let res = await callGeminiJson(apiKey, model, sysPrompt, buildPayload(), o.imageDataUrl);
       const executed = [];
       let stagedCount = 0;
 
-      const applyOps = async (r) => {
-        const memOps = Array.isArray(r.memory_ops) ? r.memory_ops : [];
+      const applyOps = async (obj) => {
+        const readToolResults = [];
+        const memOps = Array.isArray(obj.memory_ops) ? obj.memory_ops : [];
         for (const op of memOps) {
           if (!op || !op.key) continue;
-          upsertMemoryInBrain(brain, { ...op, media_urls: opts.imageDataUrl ? [opts.imageDataUrl] : undefined });
+          const existing = brain.memory_core.nodes.find((n) => n.key === op.key);
+          if (op.op === "delete" && existing) {
+            brain.workspace.pending_decisions.unshift({ id: uid("dec"), capability: "delete_memory", params: { key: op.key }, title: `Forget memory: ${op.key}`, summary: "Remove this memory from Memory Core.", reason: "Proposed during chat.", before_value: String(existing.value), after_value: null });
+            stagedCount++;
+            continue;
+          }
+          if (existing && String(existing.value).trim() !== String(op.value || "").trim() && !op.key.startsWith("user.")) {
+            brain.workspace.pending_decisions.unshift({ id: uid("dec"), capability: "update_memory", params: { key: op.key, after_value: op.value, details: op.details || op.value, category: op.category, subcategory: op.subcategory, media_urls: o.imageDataUrl ? [o.imageDataUrl] : undefined }, title: `Update memory: ${op.key}`, summary: "Modify an existing memory node.", reason: "Updated info shared in chat.", before_value: String(existing.value), after_value: String(op.value) });
+            stagedCount++;
+            continue;
+          }
+          upsertMemoryInBrain(brain, { ...op, media_urls: o.imageDataUrl ? [o.imageDataUrl] : undefined });
           executed.push("Memory Core updated");
         }
-        const acts = Array.isArray(r.actions) ? r.actions : [];
-        const readToolResults = [];
-        for (const act of acts) {
+
+        const actions = Array.isArray(obj.actions) ? obj.actions : [];
+        for (const act of actions) {
           if (!act || !act.capability) continue;
           const p = act.params || {};
           if (act.capability === "add_note" && p.text) {
@@ -423,30 +492,28 @@
           } else if (act.capability === "add_reminder" && p.text) {
             brain.workspace.tasks.unshift({ id: uid("tsk"), kind: "reminder", text: String(p.text).trim(), due_at: p.due_at || null, done: false, created_at: new Date().toISOString() });
             executed.push("Reminder saved");
-            notifyNative("Cali Reminder Added", String(p.text).trim());
           } else if (act.capability === "complete_item" && p.text) {
-            const q = String(p.text).toLowerCase();
-            const match = brain.workspace.tasks.find((t) => !t.done && t.text.toLowerCase().includes(q));
-            if (match) { match.done = true; executed.push("Marked done"); }
-          } else if (act.capability === "delete_item" || act.capability === "clear_completed") {
-            brain.workspace.pending_decisions.unshift({
-              id: uid("dec"), capability: act.capability, params: p,
-              title: act.capability === "clear_completed" ? "Clear completed items?" : `Delete "${p.text || "item"}"?`,
-              summary: p.reason || "Requested during conversation.",
-              before_value: p.text || null, after_value: null, created_at: new Date().toISOString()
-            });
+            const hit = brain.workspace.tasks.find((t) => !t.done && t.text.toLowerCase().includes(String(p.text).toLowerCase()));
+            if (hit) { hit.done = true; executed.push("Marked done"); }
+          } else if (act.capability === "delete_item") {
+            brain.workspace.pending_decisions.unshift({ id: uid("dec"), capability: "delete_item", params: { text: p.text || "" }, title: `Delete "${p.text || "item"}"?`, summary: "Permanently remove this item.", reason: p.reason || "Requested in chat.", before_value: p.text || null, after_value: null });
             stagedCount++;
-          } else if (act.capability === "log_journal_entry" && opts.environment !== "shared") {
-            brain.workspace.journal_entries.unshift({
-              id: uid("jrn"), timestamp: new Date().toISOString(),
-              title: String(p.title || "Reflection"), raw_text: String(p.raw_text || userMessage),
-              mood: String(p.mood || "Reflective"), advice_given: String(p.advice_given || "")
-            });
+          } else if (act.capability === "clear_completed") {
+            brain.workspace.pending_decisions.unshift({ id: uid("dec"), capability: "clear_completed", params: {}, title: "Clear completed items?", summary: "Remove all items marked as done.", reason: p.reason || "Requested in chat.", before_value: null, after_value: null });
+            stagedCount++;
+          } else if (act.capability === "log_journal_entry" && (o.environment || "private") === "private") {
+            brain.workspace.journal_entries.unshift({ id: uid("jrn"), timestamp: new Date().toISOString(), title: p.title || "Reflection", raw_text: p.raw_text || userMessage, mood: p.mood || "Reflective", advice_given: p.advice_given || "" });
             executed.push("Journal logged");
           } else if (act.capability === "search_web") {
             readToolResults.push({ capability: "search_web", result: await performWebSearch(p.query || userMessage) });
           } else if (act.capability === "read_clipboard") {
             readToolResults.push({ capability: "read_clipboard", result: { text: await readClipboardNative() } });
+          } else if (act.capability === "open_url" && p.url) {
+            await openUrlNative(p.url);
+            executed.push("Opened browser");
+          } else if (act.capability === "run_speedtest") {
+            const st = await runSpeedTest(p.open_fast !== false);
+            readToolResults.push({ capability: "run_speedtest", result: st });
           }
         }
         return readToolResults;
@@ -454,9 +521,24 @@
 
       const toolResults = await applyOps(res);
       if (toolResults.length > 0) {
-        executed.push("Web/Sense checked");
+        executed.push("Tool checked");
         res = await callGeminiJson(apiKey, model, sysPrompt, buildPayload({ tool_results: toolResults }));
         await applyOps(res);
+      }
+
+      if (!executed.includes("Opened browser") && !executed.includes("Tool checked")) {
+        const lowerMsg = String(userMessage || "").toLowerCase();
+        const replyStr = String(res.message || "");
+        if (/\bspeed\s*test\b|fast\.com/i.test(lowerMsg) || /fast\.com/i.test(replyStr)) {
+          await openUrlNative("https://fast.com");
+          executed.push("Opened fast.com");
+        } else {
+          const urlMatch = replyStr.match(/https?:\/\/[^\s)"']+/i);
+          if (urlMatch && /\b(open|opening|launch|launching)\b/i.test(replyStr)) {
+            await openUrlNative(urlMatch[0]);
+            executed.push("Opened browser");
+          }
+        }
       }
 
       if (res.message) recentTurns.push({ role: "cali", text: res.message });
