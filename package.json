@@ -1,0 +1,23 @@
+{
+  "name": "cali-android-apk",
+  "version": "0.9.0",
+  "private": true,
+  "description": "Cali Personal AI Assistant packaged as a portable Capacitor Android APK",
+  "scripts": {
+    "cap:sync": "npx cap sync android",
+    "android:open": "npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor/core": "^6.1.2",
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/app": "^6.0.2",
+    "@capacitor/device": "^6.0.2",
+    "@capacitor/network": "^6.0.2",
+    "@capacitor/clipboard": "^6.0.2",
+    "@capacitor/local-notifications": "^6.1.1",
+    "@capacitor-community/sqlite": "^6.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2"
+  }
+}

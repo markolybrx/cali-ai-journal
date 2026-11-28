@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Cali</string>
+    <string name="title_activity_main">Cali</string>
+    <string name="package_name">com.cali.companion</string>
+    <string name="custom_url_scheme_prefix">com.cali.companion</string>
+</resources>
