@@ -83,14 +83,46 @@
 
   function normalizeBrain(parsed) {
     const base = createEmptyBrain();
-    const merged = Object.assign(base, parsed || {});
-    merged.keys = Object.assign(base.keys, merged.keys || {});
-    merged.profile = Object.assign(base.profile, merged.profile || {});
-    merged.profile.models = Object.assign(base.profile.models, merged.profile.models || {});
-    merged.profile.prefs = Object.assign(base.profile.prefs, merged.profile.prefs || {});
-    merged.memory_core = Object.assign(base.memory_core, merged.memory_core || {});
-    merged.workspace = Object.assign(base.workspace, merged.workspace || {});
-    return merged;
+    const p = parsed && typeof parsed === "object" ? parsed : {};
+    const pKeys = p.keys && typeof p.keys === "object" ? p.keys : {};
+    const pProfile = p.profile && typeof p.profile === "object" ? p.profile : {};
+    const pMem = p.memory_core && typeof p.memory_core === "object" ? p.memory_core : {};
+    const pWork = p.workspace && typeof p.workspace === "object" ? p.workspace : {};
+    const pExt = p.extended_brains && typeof p.extended_brains === "object" ? p.extended_brains : {};
+    return {
+      ...base,
+      ...p,
+      keys: {
+        ...base.keys,
+        ...pKeys,
+        pool: Array.isArray(pKeys.pool) ? pKeys.pool : []
+      },
+      profile: {
+        ...base.profile,
+        ...pProfile,
+        location: { ...base.profile.location, ...(pProfile.location && typeof pProfile.location === "object" ? pProfile.location : {}) },
+        models: { ...base.profile.models, ...(pProfile.models && typeof pProfile.models === "object" ? pProfile.models : {}) },
+        prefs: { ...base.profile.prefs, ...(pProfile.prefs && typeof pProfile.prefs === "object" ? pProfile.prefs : {}) }
+      },
+      memory_core: {
+        ...base.memory_core,
+        ...pMem,
+        nodes: Array.isArray(pMem.nodes) ? pMem.nodes : [],
+        edges: Array.isArray(pMem.edges) ? pMem.edges : [],
+        standing_rules: Array.isArray(pMem.standing_rules) ? pMem.standing_rules : []
+      },
+      workspace: {
+        ...base.workspace,
+        ...pWork,
+        tasks: Array.isArray(pWork.tasks) ? pWork.tasks : [],
+        pending_decisions: Array.isArray(pWork.pending_decisions) ? pWork.pending_decisions : [],
+        journal_entries: Array.isArray(pWork.journal_entries) ? pWork.journal_entries : []
+      },
+      extended_brains: {
+        ...base.extended_brains,
+        ...pExt
+      }
+    };
   }
 
   let ramKey = null;
