@@ -1,4 +1,4 @@
-name: Build Cali Android APK
+name: Build Cali Standalone APK
 
 on:
   push:
@@ -28,10 +28,12 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
-      - name: Verify web assets
+      - name: Verify standalone web assets
         run: |
           ls -la www
           test -f www/index.html
+          test -f www/vault.js
+          test -f www/brain.js
 
       - name: Install npm dependencies
         run: npm install
@@ -61,8 +63,8 @@ jobs:
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: cali-android-apk
+          name: cali-v0.9.0-standalone-apk
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
-# Last synced: 2026-11-28T05:44:34.882Z
+# Last synced: 2026-11-28T12:01:15.452Z
