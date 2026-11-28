@@ -28,6 +28,20 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
+      - name: Verify web assets
+        run: |
+          ls -la www
+          test -f www/index.html
+
+      - name: Install npm dependencies
+        run: npm install
+
+      - name: Generate official Capacitor Android project
+        run: |
+          rm -rf android
+          npx cap add android
+          node scripts/patch-android.mjs
+
       - name: Prepare Android SDK licenses & local.properties
         run: |
           mkdir -p "$ANDROID_HOME/licenses"
@@ -35,20 +49,14 @@ jobs:
           printf "84831b9409646a918e30573bab4c9c91346d8abd\n" > "$ANDROID_HOME/licenses/android-sdk-preview-license"
           printf "sdk.dir=%s\n" "$ANDROID_HOME" > android/local.properties
 
-      - name: Install npm dependencies
-        run: npm install
-
       - name: Sync Capacitor Android project
         run: npx cap sync android
 
       - name: Build Debug APK
         run: |
           cd android
-          if [ ! -f gradlew ]; then
-            gradle wrapper --gradle-version 8.2.1
-          fi
           chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
+          ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
@@ -57,4 +65,4 @@ jobs:
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
-# Last synced: 2026-11-28T05:34:35.118Z
+# Last synced: 2026-11-28T05:44:34.882Z

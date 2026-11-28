@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
+  <meta name="theme-color" content="#121215" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>Cali - Cleverly Automated Local Intelligence</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    if (window.tailwind) {
+      tailwind.config = { theme: { extend: { fontFamily: { sans: ['"Poppins"', "system-ui", "sans-serif"] } } } };
+    }
+  </script>
+  <style>
+    @keyframes calmBreathe { 0%, 100% { transform: scale(1); opacity: 0.35; } 50% { transform: scale(1.1); opacity: 0.65; } }
+    @keyframes hudOrbit { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes hudOrbitRev { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+    @keyframes synthActive { 0%, 100% { height: 6px; opacity: 0.45; } 50% { height: 42px; opacity: 1; } }
+    @keyframes ringHold { from { stroke-dashoffset: 176; } to { stroke-dashoffset: 0; } }
+    @keyframes caretBlink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+    html, body { height: 100%; overflow: hidden; margin: 0; }
+    .animate-breathe { animation: calmBreathe 4.2s ease-in-out infinite; }
+    .hud-spin { animation: hudOrbit 28s linear infinite; transform-origin: center; }
+    .hud-spin-rev { animation: hudOrbitRev 19s linear infinite; transform-origin: center; }
+    .tabular-clock { font-variant-numeric: tabular-nums; }
+    .synth-bar { height: 4px; opacity: 0.4; transition: height 120ms ease, opacity 120ms ease; }
+    .synth-active .synth-bar { animation: synthActive 0.72s ease-in-out infinite; }
+    .ring-holding { animation: ringHold 450ms linear forwards; }
+    .typing-caret::after { content: ""; display: inline-block; width: 2px; height: 0.92em; margin-left: 3px; vertical-align: -0.1em; background-color: currentColor; opacity: 0.72; animation: caretBlink 0.85s steps(1) infinite; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .text-accent { color: var(--text-accent, #FFB732); }
+    .chat-box:empty::before { content: attr(data-placeholder); opacity: 0.48; pointer-events: none; }
+  </style>
+</head>
+<body class="bg-[#09090B] text-[#F4F4F5] font-sans antialiased flex justify-center selection:bg-violet-500/30 select-none">
+  <div id="toast-container" class="fixed top-16 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-xs w-[calc(100%-2rem)]"></div>
+
+  <div id="app-shell" class="w-full max-w-2xl flex flex-col overflow-hidden relative transition-colors duration-300" style="height: 100vh;">
+    <div id="ambient-glow" class="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[360px] h-[220px] rounded-full blur-3xl opacity-25 transition-colors duration-500"></div>
+
+    <header id="app-header" class="shrink-0 z-20 px-5 pt-3.5 pb-2.5 flex items-center justify-between gap-2 bg-[#121215]/85 backdrop-blur-md border-b border-current/10">
+      <div class="min-w-0 flex items-baseline gap-2.5">
+        <span class="text-[28px] sm:text-3xl font-semibold tracking-tight leading-none">Cali</span>
+        <span id="header-context" class="text-[11px] font-medium text-accent truncate">Private</span>
+      </div>
+      <div class="flex items-center gap-0.5 sm:gap-1 shrink-0">
+        <button id="open-sim-btn" type="button" title="Background Simulations" class="relative p-2 rounded-full transition cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M2 12h3M19 12h3M4.93 19.07l2.12-2.12M16.95 7.05l2.12-2.12"/></svg><span id="sim-active-dot" class="hidden absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping"></span></button>
+        <button id="open-hud-btn" type="button" title="JARVIS Desk HUD" class="p-2 rounded-full transition cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="14" rx="2.5"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="18" x2="12" y2="21"/><circle cx="12" cy="11" r="2"/></svg></button>
+        <button id="toggle-env-btn" type="button" title="Toggle Private / Shared Room" class="p-2 rounded-full transition cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></button>
+        <button id="toggle-quiet-btn" type="button" title="Toggle Quiet Hours" class="p-2 rounded-full transition cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button>
+        <button id="open-journal-btn" type="button" title="Private Journal & Diary" class="p-2 rounded-full transition cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="9" y1="7" x2="16" y2="7"/><line x1="9" y1="11" x2="14" y2="11"/></svg></button>
+        <button id="open-memory-btn" type="button" title="Memory Core" class="p-2 rounded-full transition cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg></button>
+        <button id="open-settings-btn" type="button" title="Bridge, Install & Appearance" class="relative p-2 rounded-full transition cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg><span id="bridge-status-dot" class="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-amber-400"></span></button>
+      </div>
+    </header>
+
+    <div id="transition-banner" class="hidden shrink-0 z-20 h-7 px-4 flex items-center justify-center border-b text-[11px] font-medium transition-opacity duration-300"><span id="transition-banner-text" class="truncate"></span></div>
+
+    <div id="dashboard-scroll" class="relative z-10 flex-1 min-h-0 overflow-y-auto px-5 pt-4 pb-28 space-y-5">
+      <section class="space-y-2.5">
+        <div class="flex items-start justify-between gap-2">
+          <div class="space-y-1 min-w-0">
+            <div id="today-date" class="text-xl sm:text-2xl font-semibold tracking-tight leading-tight"></div>
+            <div id="weather-line" class="inline-flex items-center gap-1.5 text-xs font-medium text-accent">
+              <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+              <span id="weather-text">Checking local weather...</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="install-pwa-pill" type="button" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold border cursor-pointer">Install App</button>
+            <button id="biometric-lock-pill" type="button" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-medium border cursor-pointer"></button>
+            <button id="dock-hud-pill" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-medium border cursor-pointer"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span>Desk HUD</span></button>
+          </div>
+        </div>
+        <p id="hero-voice" class="text-[16px] sm:text-[17px] leading-[1.65] font-normal tracking-[-0.01em] min-h-[56px]"></p>
+      </section>
+
+      <section id="calamity-card" class="hidden rounded-3xl border border-amber-400/35 bg-amber-500/[0.08] p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span><h2 id="calamity-headline" class="text-xs font-semibold text-amber-300">Weather &amp; Safety Advisory</h2></div>
+          <button id="toggle-calamity-plan-btn" type="button" class="text-[11px] font-medium underline text-amber-200 cursor-pointer">Safety &amp; Hotlines</button>
+        </div>
+        <div id="calamity-details" class="hidden space-y-2.5 pt-1 border-t border-amber-400/20 text-xs">
+          <ul id="calamity-guidelines" class="space-y-1.5 list-disc pl-4 opacity-90"></ul>
+          <div class="rounded-2xl bg-black/25 p-3 space-y-1"><div class="text-[10px] font-semibold uppercase tracking-wider text-amber-300">Emergency Hotlines</div><div id="calamity-hotlines" class="text-[11px] opacity-85 space-y-0.5"></div></div>
+        </div>
+      </section>
+
+      <section id="burnout-banner" class="hidden rounded-3xl border border-amber-400/35 bg-amber-500/[0.08] p-4 space-y-2">
+        <div class="flex items-center justify-between gap-2"><span class="text-xs font-semibold text-amber-300">Pacing &amp; Energy Check</span><button id="hold-alerts-btn" type="button" class="px-3 py-1 rounded-full text-[11px] font-medium bg-amber-400/20 text-amber-200 border border-amber-400/40 cursor-pointer">Hold Non-Urgent Alerts</button></div>
+        <p id="burnout-banner-text" class="text-xs opacity-85 leading-relaxed"></p>
+      </section>
+
+      <section>
+        <button id="pending-decisions-bar" type="button" class="w-full rounded-2xl border px-4 py-3.5 flex items-center justify-between gap-3 text-left transition cursor-pointer">
+          <div class="flex items-center gap-3 min-w-0"><span id="pending-dot" class="w-2.5 h-2.5 rounded-full shrink-0"></span><div class="min-w-0"><div id="pending-title" class="text-xs font-semibold truncate">All caught up</div><div id="pending-sub" class="text-[11px] opacity-60 truncate mt-0.5">No approvals waiting right now</div></div></div>
+          <div class="flex items-center gap-2 shrink-0"><span id="pending-count-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold">0</span><svg class="w-4 h-4 opacity-55" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></div>
+        </button>
+      </section>
+
+      <section id="sim-dashboard-card" class="rounded-3xl border p-4 space-y-2.5">
+        <div class="flex items-center justify-between gap-2"><span class="text-[11px] font-semibold uppercase tracking-widest opacity-55">Background Simulations</span><button id="open-sim-link" type="button" class="text-[11px] font-medium text-accent hover:opacity-80 cursor-pointer">+ Run Simulation</button></div>
+        <p id="sim-dashboard-summary" class="text-xs opacity-80 leading-relaxed">Ask Cali to research a topic or monitor an update asynchronously in the background.</p>
+      </section>
+
+      <section id="ambient-ribbon" class="rounded-3xl border p-4 space-y-3 transition-colors">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div id="media-kind-icon" class="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 border border-current/15 opacity-90"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5"><span id="media-kind-badge" class="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-md border border-current/15 text-accent">Music</span><span id="media-title" class="text-xs font-semibold truncate">Late Afternoon Lo-Fi</span></div>
+              <div id="media-sub" class="text-[11px] opacity-60 truncate mt-0.5">Spotify • This Phone</div>
+            </div>
+          </div>
+          <button id="media-handoff-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-medium border shrink-0 transition cursor-pointer"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 16.1A5 5 0 0 1 5.9 20M2 12.05A9 9 0 0 1 9.95 20M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><line x1="2" y1="20" x2="2.01" y2="20"/></svg><span id="handoff-btn-label">Speaker</span></button>
+        </div>
+        <div class="space-y-1">
+          <div class="w-full h-1 rounded-full bg-current/10 overflow-hidden"><div id="media-progress-fill" class="h-full rounded-full transition-all duration-300" style="width:48%"></div></div>
+          <div class="flex items-center justify-between text-[10px] opacity-50 tabular-clock"><span id="media-elapsed">1:42</span><span id="media-duration">3:28</span></div>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5">
+            <button id="media-prev-btn" type="button" aria-label="Previous" class="p-2 rounded-full transition cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><polygon points="19 20 9 12 19 4 19 20"/><rect x="5" y="5" width="2" height="14" rx="0.5"/></svg></button>
+            <button id="media-toggle-btn" type="button" aria-label="Play or pause" class="w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition cursor-pointer"><svg class="w-4 h-4 translate-x-[1px]" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg></button>
+            <button id="media-next-btn" type="button" aria-label="Next" class="p-2 rounded-full transition cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 4 15 12 5 20 5 4"/><rect x="17" y="5" width="2" height="14" rx="0.5"/></svg></button>
+            <button id="media-mute-btn" type="button" aria-label="Mute" class="p-2 rounded-full transition cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></button>
+          </div>
+          <span class="text-[10px] uppercase tracking-wider opacity-45">Live Media</span>
+        </div>
+      </section>
+
+      <section class="space-y-2.5">
+        <div class="flex items-baseline justify-between"><h2 class="text-[11px] font-semibold uppercase tracking-widest opacity-55">Comms &amp; Notes</h2><span id="privacy-whisper" class="text-[11px] opacity-50">Live SQLite</span></div>
+        <div id="comms-card" class="rounded-3xl border p-4 space-y-3.5"><div id="comms-tabs" class="grid grid-cols-4 gap-1 p-1 rounded-2xl"></div><div id="comms-body" class="space-y-2.5"></div></div>
+      </section>
+
+      <section class="space-y-2.5">
+        <div class="flex items-center justify-between"><h2 class="text-[11px] font-semibold uppercase tracking-widest opacity-55">Today's Flow</h2><div class="flex items-center gap-2.5"><button id="clear-completed-btn" type="button" class="hidden text-[11px] font-medium text-accent hover:opacity-80 cursor-pointer">Clear done</button><span id="tasks-remaining-label" class="text-[11px] opacity-50">0 remaining</span></div></div>
+        <div id="agenda-card" class="rounded-3xl border overflow-hidden divide-y"><div id="task-list" class="divide-y"></div></div>
+      </section>
+
+      <section id="memory-card" class="rounded-3xl border p-4 space-y-2">
+        <div class="flex items-center justify-between"><span class="text-[11px] font-semibold uppercase tracking-widest opacity-55">Memory Core</span><button id="manage-mem-link" type="button" class="text-[11px] font-medium text-accent hover:opacity-80 transition cursor-pointer">Open Core</button></div>
+        <p id="memory-narrative" class="text-xs leading-relaxed opacity-80"></p>
+      </section>
+    </div>
+
+    <div id="fab-wrapper" class="fixed bottom-5 right-5 z-40 flex flex-col items-end select-none">
+      <button id="cali-fab" type="button" aria-label="Tap for chat, long-press for Gemini Live voice" title="Tap for Chat | Long-press for Voice" class="relative w-16 h-16 rounded-full flex items-center justify-center cursor-pointer touch-none active:scale-95 transition-transform">
+        <span id="fab-halo" class="absolute inset-0 rounded-full animate-breathe pointer-events-none"></span>
+        <svg class="absolute -inset-1.5 w-[76px] h-[76px] -rotate-90 pointer-events-none" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" stroke-opacity="0.14" stroke-width="2"/><circle id="fab-progress-ring" cx="32" cy="32" r="28" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="176" stroke-dashoffset="176"/></svg>
+        <div id="fab-core" class="relative w-14 h-14 rounded-full flex items-center justify-center shadow-2xl border"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.15 6.85L21 12l-6.85 2.15L12 21l-2.15-6.85L3 12l6.85-2.15L12 3z"/><circle cx="18.75" cy="5.25" r="1.1" fill="currentColor" stroke="none"/></svg></div>
+      </button>
+    </div>
+
+    <div id="sim-drawer" class="absolute inset-0 z-50 hidden flex-col backdrop-blur-2xl p-5">
+      <div class="flex items-center justify-between pb-4 border-b border-current/10"><div><h3 class="text-lg font-semibold leading-none">Background Simulations</h3><p class="text-[11px] opacity-60 mt-1">Isolated read-only research workers</p></div><button id="close-sim-btn" type="button" class="p-2.5 rounded-full border border-current/15 cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+      <form id="sim-form" class="py-3.5 flex items-center gap-2"><input id="sim-topic-input" type="text" required autocomplete="off" placeholder="e.g. Compare Capacitor SQLite vs IndexedDB sync..." class="flex-1 px-4 py-2.5 rounded-full text-xs border focus:outline-none select-text" /><button id="sim-run-btn" type="submit" class="px-4 py-2.5 rounded-full text-xs font-semibold shrink-0 cursor-pointer">Simulate</button></form>
+      <div id="sim-jobs-list" class="flex-1 overflow-y-auto space-y-3 py-2 select-text"></div>
+    </div>
+
+    <div id="biometric-modal" class="absolute inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-xl">
+      <div id="biometric-modal-card" class="w-full max-w-sm rounded-3xl border p-5 space-y-4 shadow-2xl">
+        <div class="flex items-start justify-between gap-2"><div><span class="text-[10px] font-semibold uppercase tracking-widest text-accent">Owner Biometric Gate</span><h3 class="text-base font-semibold mt-0.5">Unlock Private Mode</h3><p id="biometric-gate-reason" class="text-[11px] opacity-65 mt-0.5">Verify via Face scan or local PIN.</p></div><button id="close-biometric-modal-btn" type="button" class="p-2 rounded-full border border-current/15 cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+        <div id="biometric-face-box" class="hidden space-y-2.5"><div class="relative w-full h-44 rounded-2xl overflow-hidden border border-white/15 bg-black flex items-center justify-center"><video id="biometric-video" autoplay playsinline muted class="w-full h-full object-cover scale-x-[-1]"></video><div class="pointer-events-none absolute inset-0 flex items-center justify-center"><div class="w-28 h-36 rounded-full border-2 border-dashed border-amber-400/75"></div></div></div><button id="biometric-scan-face-btn" type="button" class="w-full py-2.5 rounded-full text-xs font-semibold cursor-pointer">Verify Face Now</button></div>
+        <form id="biometric-pin-form" class="space-y-2.5"><label class="text-[11px] opacity-70 block">PIN Fallback (4-8 digits)</label><input id="biometric-pin-input" type="password" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" autocomplete="off" placeholder="Enter PIN" class="w-full px-4 py-2.5 rounded-2xl text-center tracking-[0.35em] text-sm font-mono border focus:outline-none select-text" /><button id="biometric-pin-submit-btn" type="submit" class="w-full py-2.5 rounded-full text-xs font-semibold cursor-pointer">Unlock with PIN</button></form>
+        <p id="biometric-error-text" class="hidden text-[11px] text-rose-400 text-center"></p>
+      </div>
+    </div>
+
+    <div id="desk-hud-overlay" class="absolute inset-0 z-30 hidden flex-col justify-between p-6 bg-[#070709] text-[#F4F4F5]">
+      <div class="flex items-center justify-between gap-3"><div class="flex items-center gap-2.5 min-w-0"><span id="hud-wake-dot" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span><div class="min-w-0"><div class="text-xs font-semibold tracking-widest uppercase text-accent">C.A.L.I. DESK HUD</div><div class="text-[10px] opacity-55 truncate">Cleverly Automated Local Intelligence</div></div></div><div class="flex items-center gap-2 shrink-0"><span id="hud-battery-pill" class="px-2.5 py-1 rounded-full text-[10px] font-mono border border-white/15 bg-white/[0.04] opacity-80">STANDBY</span><button id="close-hud-btn" type="button" class="px-3.5 py-1.5 rounded-full text-xs font-medium border border-white/20 bg-white/[0.06] cursor-pointer">Exit HUD</button></div></div>
+      <div class="my-auto flex flex-col items-center text-center gap-5 py-2"><div class="relative w-36 h-36 sm:w-44 sm:h-44 flex items-center justify-center"><svg class="w-full h-full" viewBox="0 0 160 160"><circle cx="80" cy="80" r="72" fill="none" stroke="currentColor" stroke-opacity="0.14" stroke-width="1.2" /><circle class="hud-spin" cx="80" cy="80" r="64" fill="none" stroke="var(--text-accent, #FFB732)" stroke-opacity="0.55" stroke-width="2" stroke-dasharray="28 16 8 16" /><circle class="hud-spin-rev" cx="80" cy="80" r="52" fill="none" stroke="#8B5CF6" stroke-opacity="0.65" stroke-width="1.5" stroke-dasharray="40 22" /><circle cx="80" cy="80" r="24" fill="var(--text-accent, #FFB732)" fill-opacity="0.12" stroke="var(--text-accent, #FFB732)" stroke-opacity="0.45" stroke-width="1.2" /></svg><div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none"><span class="text-[10px] font-semibold tracking-[0.22em] uppercase opacity-65">CORE</span><span id="hud-env-tag" class="text-[11px] font-medium text-accent mt-0.5">PRIVATE</span></div></div><div class="space-y-1"><div id="hud-clock" class="text-5xl sm:text-6xl font-semibold tracking-tight tabular-clock leading-none">12:00</div><div id="hud-date-weather" class="text-xs sm:text-sm opacity-70 pt-1">Checking weather...</div></div><p id="hud-briefing-line" class="max-w-md text-xs sm:text-sm leading-relaxed opacity-85 px-2"></p></div>
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pr-20"><div class="rounded-2xl border border-white/12 bg-white/[0.04] px-3.5 py-2.5 flex items-center justify-between gap-3 min-w-0 flex-1"><div class="min-w-0"><div id="hud-media-title" class="text-xs font-medium truncate">Late Afternoon Lo-Fi</div><div id="hud-media-sub" class="text-[10px] opacity-55 truncate">Spotify • This Phone</div></div><div class="flex items-center gap-1 shrink-0"><button id="hud-media-prev" type="button" class="p-2 rounded-full hover:bg-white/10 cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><polygon points="19 20 9 12 19 4 19 20"/><rect x="5" y="5" width="2" height="14" rx="0.5"/></svg></button><button id="hud-media-toggle" type="button" class="w-9 h-9 rounded-full bg-white/15 flex items-center justify-center cursor-pointer"></button><button id="hud-media-next" type="button" class="p-2 rounded-full hover:bg-white/10 cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 4 15 12 5 20 5 4"/><rect x="17" y="5" width="2" height="14" rx="0.5"/></svg></button></div></div></div>
+    </div>
+
+    <div id="onboarding-overlay" class="absolute inset-0 z-50 hidden flex-col justify-between p-6 backdrop-blur-2xl">
+      <div class="flex items-start justify-between gap-2"><div class="space-y-1"><span class="text-[11px] font-semibold uppercase tracking-widest text-accent">Getting To Know You</span><h2 class="text-xl font-semibold">Let's set up Cali properly</h2></div><button id="skip-onboarding-btn" type="button" class="px-3 py-1.5 rounded-full text-[11px] font-medium border border-current/20 cursor-pointer shrink-0">Skip</button></div>
+      <form id="onboarding-form" class="space-y-4 my-auto"><input id="onboard-name-input" type="text" required placeholder="What should Cali call you?" class="w-full px-4 py-2.5 rounded-2xl text-xs border focus:outline-none select-text" /><input id="onboard-focus-input" type="text" placeholder="What are you usually focused on? (Optional)" class="w-full px-4 py-2.5 rounded-2xl text-xs border focus:outline-none select-text" /><button id="onboarding-submit-btn" type="submit" class="w-full py-3 rounded-full text-xs font-semibold cursor-pointer">Save &amp; Continue</button></form>
+      <div class="text-[11px] opacity-50 text-center">C.A.L.I. — Cleverly Automated Local Intelligence</div>
+    </div>
+
+    <div id="decisions-modal" class="absolute inset-0 z-40 hidden items-center justify-center p-4 bg-black/65 backdrop-blur-md">
+      <div id="decisions-modal-card" class="w-full max-w-md rounded-3xl border p-5 space-y-4 shadow-2xl max-h-[82%] flex flex-col">
+        <div class="flex items-center justify-between gap-2 pb-3 border-b border-current/10"><div><h3 class="text-base font-semibold leading-tight">Pending Decisions</h3><p class="text-[11px] opacity-60 mt-0.5">Review before approving</p></div><button id="close-decisions-btn" type="button" class="p-2 rounded-full border border-current/15 cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+        <div id="decisions-modal-list" class="flex-1 overflow-y-auto space-y-3"></div>
+      </div>
+    </div>
+
+    <div id="chat-sheet" class="absolute inset-0 z-30 hidden flex-col overflow-hidden backdrop-blur-2xl">
+      <div class="shrink-0 px-5 py-3.5 border-b border-current/10 flex items-center justify-between gap-2"><div><h3 class="text-base font-semibold leading-none">Cali Chat</h3><p id="chat-subtitle" class="text-[11px] opacity-55 mt-1">Pure chat</p></div><button id="close-chat-btn" type="button" class="p-2.5 rounded-full border border-current/15 cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+      <div id="chat-feed" class="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-3.5 select-text"></div>
+      <div id="chat-attachment-strip" class="hidden shrink-0 px-4 pb-2 flex items-center justify-between gap-2"><div id="chat-attachment-preview" class="flex items-center gap-2 min-w-0 text-xs"></div><button id="clear-attachment-btn" type="button" class="px-2.5 py-1 rounded-full text-[10px] border border-current/20 cursor-pointer shrink-0">Remove</button></div>
+      <div id="chat-composer-wrap" class="shrink-0 px-4 pt-2.5 pb-3.5 border-t border-current/10 bg-inherit">
+        <div class="flex items-end gap-2">
+          <label title="Attach photo" class="w-10 h-10 rounded-full border border-current/15 flex items-center justify-center shrink-0 cursor-pointer opacity-80 hover:opacity-100"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg><input id="chat-photo-input" type="file" accept="image/*" class="hidden" /></label>
+          <div id="chat-input" contenteditable="true" role="textbox" aria-multiline="true" enterkeyhint="send" spellcheck="true" data-placeholder="Message Cali..." class="chat-box flex-1 min-h-[42px] max-h-28 overflow-y-auto px-4 py-2.5 rounded-3xl text-xs sm:text-sm border focus:outline-none select-text leading-snug"></div>
+          <button id="send-btn" type="button" aria-label="Send" class="w-10 h-10 rounded-full flex items-center justify-center shrink-0 cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg></button>
+        </div>
+      </div>
+    </div>
+
+    <div id="voice-overlay" class="absolute inset-0 z-30 hidden flex-col justify-between p-6 backdrop-blur-2xl text-center">
+      <div class="w-full flex items-center justify-between"><span id="voice-mode-badge" class="text-xs font-medium tracking-wider uppercase text-accent">Cali Voice | Live Audio</span><button id="close-voice-btn" type="button" class="p-2.5 rounded-full border border-current/15 cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+      <div class="flex flex-col items-center justify-center gap-6 my-auto w-full max-w-sm mx-auto"><div id="gemini-synth" class="w-full h-14 flex items-center justify-center gap-1.5 px-4"><span class="synth-bar w-1.5 rounded-full bg-current" style="animation-delay:0ms"></span><span class="synth-bar w-1.5 rounded-full bg-current" style="animation-delay:90ms"></span><span class="synth-bar w-1.5 rounded-full bg-current" style="animation-delay:180ms"></span><span class="synth-bar w-1.5 rounded-full bg-current" style="animation-delay:270ms"></span><span class="synth-bar w-1.5 rounded-full bg-current" style="animation-delay:360ms"></span><span class="synth-bar w-1.5 rounded-full bg-current" style="animation-delay:270ms"></span><span class="synth-bar w-1.5 rounded-full bg-current" style="animation-delay:180ms"></span><span class="synth-bar w-1.5 rounded-full bg-current" style="animation-delay:90ms"></span><span class="synth-bar w-1.5 rounded-full bg-current" style="animation-delay:0ms"></span></div><div class="space-y-1.5"><h3 id="voice-status-title" class="text-lg font-medium">Muted</h3><p id="voice-transcript" class="text-xs opacity-65 min-h-[34px]">Press the button below to speak.</p></div></div>
+      <div class="w-full flex items-center justify-end pr-20"><span id="voice-fab-hint" class="text-xs text-accent font-medium">Press to talk</span></div>
+    </div>
+
+    <div id="memory-drawer" class="absolute inset-0 z-50 hidden flex-col overflow-hidden backdrop-blur-2xl p-4 sm:p-5">
+      <div class="shrink-0 flex items-start justify-between gap-3 pb-3 border-b border-current/10"><div class="min-w-0"><h3 id="memory-core-title" class="text-lg font-semibold leading-tight truncate">Memory Core</h3><p class="text-[11px] opacity-65 mt-0.5">Hybrid FTS5 + Temporal Graph Core</p></div><button id="close-memory-btn" type="button" class="p-2.5 rounded-full border border-current/15 cursor-pointer shrink-0"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+      <div class="shrink-0 py-3 flex items-center gap-2"><input id="memory-search-input" type="text" autocomplete="off" placeholder="Search memories..." class="flex-1 px-3.5 py-2 rounded-2xl text-xs border focus:outline-none select-text" /><button id="mem-view-toggle-btn" type="button" class="px-3 py-2 rounded-2xl text-[11px] font-medium border shrink-0 cursor-pointer">List</button><button id="mem-add-open-btn" type="button" class="px-3 py-2 rounded-2xl text-[11px] font-semibold shrink-0 cursor-pointer">+ Add</button></div>
+      <div id="memory-graph-wrap" class="relative flex-1 min-h-0 rounded-3xl border border-current/15 bg-[#060509] overflow-hidden"><canvas id="memory-core-canvas" class="block w-full h-full touch-none cursor-grab active:cursor-grabbing"></canvas><div class="absolute bottom-3 right-3 flex items-center gap-1.5"><button id="mem-zoom-out-btn" type="button" class="w-8 h-8 rounded-full bg-black/65 border border-white/20 text-sm font-semibold cursor-pointer">-</button><button id="mem-zoom-reset-btn" type="button" class="px-2.5 h-8 rounded-full bg-black/65 border border-white/20 text-[10px] font-medium cursor-pointer">Reset</button><button id="mem-zoom-in-btn" type="button" class="w-8 h-8 rounded-full bg-black/65 border border-white/20 text-sm font-semibold cursor-pointer">+</button></div></div>
+      <div id="memory-full-list" class="hidden flex-1 min-h-0 overflow-y-auto space-y-2.5 py-2"></div>
+      <div id="memory-node-modal" class="absolute inset-0 z-20 hidden items-end sm:items-center justify-center p-4 bg-black/70 backdrop-blur-md"><div class="w-full max-w-md rounded-3xl border border-white/15 bg-[#141319] p-5 space-y-3.5 max-h-[86%] overflow-y-auto shadow-2xl"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><span id="node-cluster-badge" class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-white/10 text-accent border border-white/15"></span><h4 id="node-title" class="text-sm font-semibold mt-1.5 break-words"></h4></div><button id="close-node-modal-btn" type="button" class="p-1.5 rounded-full border border-white/15 cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div><div id="node-view-mode" class="space-y-3"><div class="rounded-2xl bg-white/[0.04] border border-white/[0.07] p-3.5 space-y-1.5"><div class="text-[10px] font-semibold uppercase tracking-wider text-accent">Elaborated Context</div><p id="node-details-text" class="text-xs leading-relaxed opacity-90 select-text"></p></div><div id="node-media-wrap" class="hidden space-y-1.5"><div id="node-media-grid" class="grid grid-cols-2 gap-2"></div></div><div class="flex flex-wrap items-center gap-2 pt-1"><label class="px-3 py-2 rounded-full text-[11px] font-medium border border-white/15 bg-white/5 cursor-pointer">+ Photo<input id="node-photo-input" type="file" accept="image/*" class="hidden" /></label><button id="node-edit-btn" type="button" class="flex-1 py-2 rounded-full text-xs font-semibold cursor-pointer">Edit Memory</button><button id="node-delete-btn" type="button" class="px-3.5 py-2 rounded-full text-xs font-medium border border-rose-500/40 bg-rose-500/15 text-rose-200 cursor-pointer">Delete</button></div></div><form id="node-edit-form" class="hidden space-y-3"><input id="node-edit-value" type="text" required placeholder="Memory summary" class="w-full px-3.5 py-2 rounded-2xl text-xs border focus:outline-none select-text" /><textarea id="node-edit-details" rows="3" placeholder="Details" class="w-full px-3.5 py-2 rounded-2xl text-xs border focus:outline-none select-text"></textarea><div id="node-edit-cat-pills" class="flex flex-wrap gap-1"></div><input id="node-edit-sub" type="text" placeholder="Sub-category" class="w-full px-3.5 py-2 rounded-2xl text-xs border focus:outline-none select-text" /><div class="flex gap-2"><button id="node-save-btn" type="submit" class="flex-1 py-2.5 rounded-full text-xs font-semibold cursor-pointer">Save</button><button id="node-cancel-edit-btn" type="button" class="px-4 py-2.5 rounded-full text-xs border border-white/15 cursor-pointer">Cancel</button></div></form></div></div>
+    </div>
+
+    <div id="journal-drawer" class="absolute inset-0 z-50 hidden flex-col backdrop-blur-2xl p-5">
+      <div class="flex items-center justify-between pb-4 border-b border-current/10"><div><h3 class="text-lg font-semibold leading-none">Journal &amp; Diary</h3><p class="text-[11px] opacity-60 mt-1">AES-256-GCM encrypted in SQLite</p></div><button id="close-journal-btn" type="button" class="p-2.5 rounded-full border border-current/15 cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+      <div id="journal-sparkline-card" class="mt-3 rounded-3xl border p-3.5 space-y-2"><div class="flex items-center justify-between"><span class="text-[10px] font-semibold uppercase tracking-widest opacity-60">14-Day Mood &amp; Energy</span><span id="sparkline-avg-badge" class="text-[11px] font-semibold text-accent">Steady</span></div><div id="journal-sparkline-svg" class="w-full h-14 flex items-center justify-center"></div><p id="journal-sparkline-note" class="text-[11px] opacity-70"></p></div>
+      <div id="journal-list" class="flex-1 overflow-y-auto space-y-3 py-4 select-text"></div>
+      <form id="journal-form" class="pt-3 border-t border-current/10 flex items-center gap-2"><input id="journal-input" type="text" autocomplete="off" placeholder="Write a quick reflection..." class="flex-1 px-4 py-2.5 rounded-full text-xs border focus:outline-none select-text" /><button id="journal-save-btn" type="submit" class="px-4 py-2.5 rounded-full text-xs font-semibold shrink-0 cursor-pointer">Log</button></form>
+    </div>
+
+    <div id="settings-drawer" class="absolute inset-0 z-50 hidden flex-col backdrop-blur-2xl p-5">
+      <div class="flex items-center justify-between pb-4 border-b border-current/10"><div><h3 class="text-lg font-semibold leading-none">Bridge, Install &amp; Appearance</h3><p class="text-[11px] opacity-60 mt-1">v0.10.3 | C.A.L.I.</p></div><button id="close-settings-btn" type="button" class="p-2.5 rounded-full border border-current/15 cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+      <div class="flex-1 overflow-y-auto space-y-4 py-4">
+        <div id="bridge-status-card" class="rounded-3xl border p-4 space-y-2.5"><div class="flex items-center justify-between gap-2"><div class="flex items-center gap-2"><span id="bridge-card-dot" class="w-2.5 h-2.5 rounded-full bg-rose-400"></span><span id="bridge-status-label" class="text-xs font-semibold">Bridge Offline</span></div><div class="flex items-center gap-1.5"><button id="test-senses-btn" type="button" class="px-3 py-1 rounded-full text-[11px] font-medium border cursor-pointer">Test Senses</button><button id="bridge-reconnect-btn" type="button" class="px-3 py-1 rounded-full text-[11px] font-medium border cursor-pointer">Sync Now</button></div></div><p id="bridge-status-detail" class="text-[11px] opacity-65"></p><p id="bridge-telemetry-line" class="text-[10px] font-mono text-accent"></p><p id="device-senses-line" class="text-[10px] font-mono opacity-80"></p></div>
+        <div class="rounded-3xl border p-4 space-y-2.5" data-surface-card><div class="flex items-center justify-between"><span class="text-[11px] font-semibold uppercase tracking-widest opacity-55">1. Install Cali PWA</span><span id="pwa-install-badge" class="text-[10px] font-medium text-accent">PWA Ready</span></div><button id="settings-install-pwa-btn" type="button" class="w-full py-2.5 rounded-full text-xs font-semibold cursor-pointer">Install Cali App to Home Screen</button></div>
+        <div class="rounded-3xl border p-4 space-y-3" data-surface-card><div class="flex items-center justify-between"><span class="text-[11px] font-semibold uppercase tracking-widest opacity-55">2. Owner Biometric Lock</span><span id="bio-enroll-badge" class="text-[10px] font-medium text-accent">Not Enrolled</span></div><div id="bio-wizard-box" class="hidden space-y-2"><video id="enroll-video" autoplay playsinline muted class="w-full h-36 rounded-2xl object-cover scale-x-[-1] bg-black"></video><button id="enroll-capture-btn" type="button" class="w-full py-2 rounded-full text-xs font-semibold cursor-pointer">Capture Face Sample</button></div><div class="flex items-center gap-2"><input id="enroll-pin-input" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="Set 4-8 digit PIN" class="flex-1 px-3.5 py-2 rounded-2xl text-xs border focus:outline-none select-text" /><button id="toggle-enroll-cam-btn" type="button" class="px-3 py-2 rounded-2xl text-[11px] font-medium border shrink-0 cursor-pointer">+ Face</button></div><div class="flex gap-2"><button id="save-biometrics-btn" type="button" class="flex-1 py-2.5 rounded-full text-xs font-semibold cursor-pointer">Save Lock &amp; PIN</button><button id="lock-now-btn" type="button" class="hidden px-3.5 py-2.5 rounded-full text-xs font-medium border cursor-pointer">Lock</button><button id="reset-biometrics-btn" type="button" class="hidden px-3 py-2.5 rounded-full text-xs font-medium border border-rose-500/40 text-rose-300 cursor-pointer">Reset</button></div></div>
+        <form id="bridge-connect-form" class="rounded-3xl border p-4 space-y-3" data-surface-card><div class="text-[11px] font-semibold uppercase tracking-widest opacity-55">3. Pair Localhost Bridge</div><input id="bridge-url-input" type="url" required placeholder="http://127.0.0.1:4141" class="w-full px-3.5 py-2.5 rounded-2xl text-xs border focus:outline-none select-text" /><input id="bridge-token-input" type="password" autocomplete="off" placeholder="X-Cali-Bridge-Token" class="w-full px-3.5 py-2.5 rounded-2xl text-xs border focus:outline-none select-text" /><button id="bridge-connect-btn" type="submit" class="w-full py-2.5 rounded-full text-xs font-semibold cursor-pointer">Connect &amp; Sync Bridge</button></form>
+        <form id="bridge-key-form" class="rounded-3xl border p-4 space-y-3" data-surface-card><div class="flex items-center justify-between"><span class="text-[11px] font-semibold uppercase tracking-widest opacity-55">4. LLM Provider &amp; Local GGUF</span><span id="bridge-key-preview" class="text-[10px] font-medium text-accent">Not synced</span></div><div class="grid grid-cols-2 gap-1.5"><button type="button" data-provider="gemini" class="provider-btn py-2 rounded-2xl text-xs font-medium border cursor-pointer">Gemini API</button><button type="button" data-provider="ollama" class="provider-btn py-2 rounded-2xl text-xs font-medium border cursor-pointer">Local LLM</button></div><div class="space-y-2"><div class="flex items-center justify-between text-[10px] opacity-65"><span>Local GGUF Files</span><span id="local-engine-status">Checking...</span></div><div id="local-model-pills" class="flex flex-col gap-1.5"></div><button id="start-local-btn" type="button" class="w-full py-2 rounded-2xl text-[11px] font-medium border cursor-pointer">Start Local GGUF Server (:8080)</button></div><input id="bridge-llm-key-input" type="password" autocomplete="off" placeholder="Google AI Studio key (AIza...)" class="w-full px-3.5 py-2.5 rounded-2xl text-xs border focus:outline-none select-text" /><button id="bridge-key-btn" type="submit" class="w-full py-2.5 rounded-full text-xs font-semibold cursor-pointer">Save to Bridge</button></form>
+        <div class="rounded-3xl border p-4 space-y-3" data-surface-card><div class="text-[11px] font-semibold uppercase tracking-widest opacity-55">5. Theme, Accent &amp; Haptics</div><div class="grid grid-cols-3 gap-1.5"><button data-theme="monolith" type="button" class="theme-btn py-2 rounded-2xl text-xs font-medium cursor-pointer">Monolith</button><button data-theme="nocturne" type="button" class="theme-btn py-2 rounded-2xl text-xs font-medium cursor-pointer">Nocturne</button><button data-theme="alabaster" type="button" class="theme-btn py-2 rounded-2xl text-xs font-medium cursor-pointer">Alabaster</button></div><div class="grid grid-cols-2 gap-1.5"><button data-accent="marigold" type="button" class="accent-btn py-1.5 rounded-2xl text-[11px] font-medium cursor-pointer">Marigold</button><button data-accent="lavender" type="button" class="accent-btn py-1.5 rounded-2xl text-[11px] font-medium cursor-pointer">Lavender</button><button data-accent="champagne" type="button" class="accent-btn py-1.5 rounded-2xl text-[11px] font-medium cursor-pointer">Champagne</button><button data-accent="silverblue" type="button" class="accent-btn py-1.5 rounded-2xl text-[11px] font-medium cursor-pointer">Silver-Blue</button></div><button id="toggle-haptics-btn" type="button" class="w-full py-2 rounded-2xl text-xs font-medium border cursor-pointer">Tactile Haptics: Enabled</button></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+      if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }
+      const $ = (id) => document.getElementById(id);
+      const CaliNative = window.CaliNative || {
+        vibrate(p) { if (localStorage.getItem("cali_haptics") !== "off" && navigator.vibrate) { try { navigator.vibrate(p); } catch (_) {} } },
+        async requestWakeLock() { if (!("wakeLock" in navigator)) return null; try { return await navigator.wakeLock.request("screen"); } catch (_) { return null; } }
+      };
+      window.CaliNative = CaliNative;
+
+      let deferredInstallPrompt = null;
+      const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+      window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstallPrompt = e; render(); });
+      window.addEventListener("appinstalled", () => { deferredInstallPrompt = null; showToast("Cali installed"); render(); });
+      async function triggerPwaInstall() { if (isStandalone) { showToast("Already installed"); return; } if (deferredInstallPrompt) { deferredInstallPrompt.prompt(); await deferredInstallPrompt.userChoice.catch(() => null); deferredInstallPrompt = null; render(); return; } showToast("In Chrome menu (⋮), tap Add to Home screen"); }
+
+      const shellEl = $("app-shell");
+      function adaptShell() { const vv = window.visualViewport; shellEl.style.height = Math.round(vv ? vv.height : window.innerHeight) + "px"; shellEl.style.top = vv ? Math.max(0, Math.round(vv.offsetTop)) + "px" : "0px"; }
+      adaptShell();
+      if (window.visualViewport) { window.visualViewport.addEventListener("resize", adaptShell); window.visualViewport.addEventListener("scroll", adaptShell); }
+      window.addEventListener("resize", adaptShell);
+
+      function esc(str) { return String(str ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+      function sanitizeUiPrompt(raw) { const s = String(raw || "").trim(); return (!s || /Approve\s+[a-z0-9_-]+|^[a-z]+_[a-z_]+$/i.test(s)) ? "Confirm this action?" : s; }
+      function fmtClockSec(sec) { const s = Math.max(0, Math.floor(sec)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+
+      const CLUSTERS = { identity: { label: "Identity", color: "#FFB732" }, preferences: { label: "Preferences", color: "#F59E0B" }, goals: { label: "Goals", color: "#A78BFA" }, routines: { label: "Routines", color: "#34D399" }, people: { label: "People", color: "#FB7185" }, rules: { label: "Rules", color: "#38BDF8" } };
+      const TEXT_ACCENTS = { marigold: { dark: "#FFB732", light: "#C2610C" }, lavender: { dark: "#C4B5FD", light: "#6D28D9" }, champagne: { dark: "#E7D5B8", light: "#85643A" }, silverblue: { dark: "#A5B4FC", light: "#4338CA" } };
+      const THEMES = {
+        monolith: { shell: "bg-[#121215] text-[#F4F4F5]", glow: "bg-[#6C4CD1]", dot: "bg-[#6C4CD1]", iconBtn: "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06]", iconBtnActive: "bg-[#6C4CD1]/25 text-[#C4B5FD]", primaryBtn: "bg-[#6C4CD1] hover:bg-[#5B3CC0] text-white", secondaryBtn: "bg-white/[0.05] hover:bg-white/[0.09] text-zinc-200 border-white/[0.1]", surface: "bg-[#18181D]/90 border-white/[0.08]", accentCard: "bg-[#6C4CD1]/[0.12] border-[#6C4CD1]/35", tabWrap: "bg-black/30", tabActive: "bg-white/[0.11] text-white shadow-sm", tabIdle: "text-zinc-400 hover:text-zinc-200", divider: "divide-white/[0.07]", fabHalo: "bg-[#6C4CD1]/35", fabCore: "bg-[#6C4CD1] text-white border-violet-300/30", fabRing: "text-[#C4B5FD]", overlay: "bg-[#121215]/95 text-[#F4F4F5]", input: "bg-white/[0.05] border-white/[0.12] text-zinc-100 placeholder-zinc-500 focus:border-[#6C4CD1]", userBubble: "bg-[#6C4CD1] text-white border-transparent", caliBubble: "bg-white/[0.05] text-zinc-100 border-white/[0.08]" },
+        nocturne: { shell: "bg-[#0C0B0E] text-[#F5F2EB]", glow: "bg-[#D4B88C]", dot: "bg-[#E7D5B8]", iconBtn: "text-stone-400 hover:text-stone-100 hover:bg-white/[0.06]", iconBtnActive: "bg-[#E7D5B8]/20 text-[#E7D5B8]", primaryBtn: "bg-[#E7D5B8] hover:bg-[#DEC6A1] text-[#141210]", secondaryBtn: "bg-white/[0.04] hover:bg-white/[0.08] text-stone-200 border-white/[0.1]", surface: "bg-[#151318]/90 border-white/[0.08]", accentCard: "bg-[#E7D5B8]/[0.08] border-[#E7D5B8]/25", tabWrap: "bg-black/35", tabActive: "bg-white/[0.11] text-stone-100 shadow-sm", tabIdle: "text-stone-400 hover:text-stone-200", divider: "divide-white/[0.07]", fabHalo: "bg-[#E7D5B8]/30", fabCore: "bg-[#E7D5B8] text-[#141210] border-white/25", fabRing: "text-[#E7D5B8]", overlay: "bg-[#0C0B0E]/95 text-[#F5F2EB]", input: "bg-white/[0.05] border-white/[0.12] text-stone-100 placeholder-stone-500 focus:border-[#E7D5B8]", userBubble: "bg-[#E7D5B8] text-[#141210] border-transparent", caliBubble: "bg-white/[0.05] text-stone-100 border-white/[0.08]" },
+        alabaster: { shell: "bg-[#F7F5F0] text-[#18181B]", glow: "bg-[#6C4CD1]", dot: "bg-[#6C4CD1]", iconBtn: "text-zinc-500 hover:text-zinc-900 hover:bg-zinc-900/[0.06]", iconBtnActive: "bg-[#6C4CD1]/15 text-[#5B3CC0]", primaryBtn: "bg-[#6C4CD1] hover:bg-[#5B3CC0] text-white", secondaryBtn: "bg-zinc-900/[0.04] hover:bg-zinc-900/[0.08] text-zinc-800 border-zinc-900/[0.1]", surface: "bg-white/85 border-zinc-900/[0.08]", accentCard: "bg-[#6C4CD1]/[0.08] border-[#6C4CD1]/25", tabWrap: "bg-zinc-900/[0.05]", tabActive: "bg-white text-zinc-900 shadow-sm", tabIdle: "text-zinc-500 hover:text-zinc-800", divider: "divide-zinc-900/[0.07]", fabHalo: "bg-[#6C4CD1]/25", fabCore: "bg-[#6C4CD1] text-white border-violet-400/30", fabRing: "text-[#6C4CD1]", overlay: "bg-[#F7F5F0]/95 text-[#18181B]", input: "bg-white border-zinc-900/[0.12] text-zinc-900 placeholder-zinc-400 focus:border-[#6C4CD1]", userBubble: "bg-[#6C4CD1] text-white border-transparent", caliBubble: "bg-white text-zinc-800 border-zinc-900/[0.08]" }
+      };
+      const ICONS = {
+        lock: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+        users: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+        moon: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
+        mail: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>',
+        msg: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+        phone: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>',
+        note: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>',
+        music: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
+        video: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>',
+        play: '<svg class="w-4 h-4 translate-x-[1px]" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>',
+        pause: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>',
+        volOn: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>',
+        volOff: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>',
+        check: '<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"/></svg>',
+        trash: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>',
+        spark: '<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.15 6.85L21 12l-6.85 2.15L12 21l-2.15-6.85L3 12l6.85-2.15L12 3z"/><circle cx="18.75" cy="5.25" r="1.1" fill="currentColor" stroke="none"/></svg>',
+        micOn: '<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>',
+        micMuted: '<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/></svg>'
+      };
+
+      $("today-date").textContent = new Date().toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
+      const state = {
+        theme: localStorage.getItem("cali_theme") || "monolith",
+        textAccent: localStorage.getItem("cali_accent") || "marigold",
+        hapticsEnabled: localStorage.getItem("cali_haptics") !== "off",
+        biometrics: { enrolled: false, hasPin: false, hasFace: false, unlocked: true, leaseExpiresAt: null },
+        privateLeaseToken: "", pendingUnlockCallback: null, enrollCamActive: false, enrollSamples: [],
+        simulationJobs: [], burnoutInsights: null, hudActive: false, wakeLockActive: false,
+        mediaIndex: 0, mediaPlaying: false, mediaMuted: false, mediaOutput: "This Phone",
+        mediaQueue: [
+          { kind: "music", title: "Late Afternoon Lo-Fi", source: "Spotify", elapsedSec: 102, durationSec: 208 },
+          { kind: "music", title: "Midnight Focus Synth", source: "Spotify", elapsedSec: 44, durationSec: 195 },
+          { kind: "video", title: "Local AI Architecture Notes", source: "YouTube", elapsedSec: 374, durationSec: 860 }
+        ],
+        userName: null, onboardingComplete: true, onboardLang: "en", selectedLocalModel: "",
+        weather: null, calamity: { active: false }, calamityExpanded: false, briefingText: "",
+        attachedImageDataUrl: null, attachedImageName: "", sharedContextText: "",
+        voiceActive: false, voiceMicOpen: false, memViewMode: "graph", memSearch: "",
+        selectedMemId: null, memEditing: false, memEditCat: "preferences", memIsCreating: false,
+        deviceTelemetry: null, environment: "private", quietHours: false, language: "en", commsTab: "notes",
+        bridge: { url: localStorage.getItem("cali_bridge_url") || "http://127.0.0.1:4141", token: localStorage.getItem("cali_bridge_token") || "", connected: false, provider: "gemini", keyPreview: null, routing: null, configuredModels: null, localEngine: null, loading: false },
+        decisions: [], tasks: [], notes: [], memories: [], memoryEdges: [], journalEntries: [], messages: []
+      };
+      let typingTimer = null, lastTypedText = "", sseSource = null, wakeLockSentinel = null, hudClockTimer = null, bioStream = null, enrollStream = null;
+
+      function showToast(msg) { const box = $("toast-container"), el = document.createElement("div"); el.className = "pointer-events-auto px-4 py-2.5 rounded-2xl border border-white/15 bg-[#16161C]/95 text-zinc-100 text-xs font-medium shadow-2xl"; el.textContent = msg; box.appendChild(el); setTimeout(() => el.remove(), 2800); }
+      function isOnline() { return navigator.onLine !== false && state.bridge.connected; }
+      function getChatInputText() { const b = $("chat-input"); return b ? (b.innerText || b.textContent || "").replace(/\u00A0/g, " ") : ""; }
+      function clearChatInput() { const b = $("chat-input"); if (b) b.textContent = ""; }
+      function resolveOnboardingFlag(raw) { if (localStorage.getItem("cali_onboarded") === "1" || state.memories.length || state.journalEntries.length || state.tasks.length) return true; return typeof raw === "boolean" ? raw : true; }
+      function hasValidPrivateLease() { if (!state.biometrics.enrolled) return true; if (!state.privateLeaseToken || !state.biometrics.leaseExpiresAt) return false; if (Date.now() >= state.biometrics.leaseExpiresAt) { state.privateLeaseToken = ""; state.biometrics.unlocked = false; return false; } return true; }
+
+      function getLiveBriefing() {
+        if (!state.bridge.connected) return "Bridge is offline. Pair in Settings or start ~/start-cali-gemini.sh.";
+        if (state.environment === "shared") return "Shared Room mode is active. Personal reminders and journal are tucked away.";
+        if (state.biometrics.enrolled && !hasValidPrivateLease()) return "Owner Biometric Lock is active. Tap Locked to unlock Private Mode.";
+        return state.briefingText || (state.userName ? `Welcome back, ${state.userName}. Everything is standing by.` : "Hey! How is your day going so far?");
+      }
+      function typeBriefing(force) { const text = getLiveBriefing(), el = $("hero-voice"); if (!force && text === lastTypedText) return; lastTypedText = text; if (typingTimer) clearInterval(typingTimer); el.textContent = ""; el.classList.add("typing-caret"); let i = 0; typingTimer = setInterval(() => { i++; el.textContent = text.slice(0, i); if (i >= text.length) { clearInterval(typingTimer); el.classList.remove("typing-caret"); } }, 20); }
+
+      async function bridgeFetch(ep, opts = {}) {
+        const ctrl = new AbortController(), tm = setTimeout(() => ctrl.abort(new Error("Request timed out")), 45000);
+        try {
+          const res = await fetch(state.bridge.url.replace(/\/$/, "") + ep, {
+            ...opts,
+            headers: { "Content-Type": "application/json", ...(state.bridge.token ? { "X-Cali-Bridge-Token": state.bridge.token } : {}), ...(state.privateLeaseToken ? { "X-Cali-Private-Lease": state.privateLeaseToken } : {}), ...(opts.headers || {}) },
+            signal: ctrl.signal
+          });
+          const d = await res.json().catch(() => ({}));
+          if (res.status === 423) { state.privateLeaseToken = ""; state.biometrics.unlocked = false; render(); throw new Error(d.error || "Biometric lock active"); }
+          if (!res.ok) throw new Error(d.message || d.error || "HTTP " + res.status);
+          return d;
+        } finally { clearTimeout(tm); }
+      }
+
+      function openSseStream() {
+        if (sseSource) { try { sseSource.close(); } catch (_) {} sseSource = null; }
+        if (!state.bridge.connected || !state.bridge.token) return;
+        sseSource = new EventSource(state.bridge.url.replace(/\/$/, "") + "/api/events?token=" + encodeURIComponent(state.bridge.token));
+        sseSource.addEventListener("sync_required", () => syncBridgeData());
+        sseSource.addEventListener("telemetry_update", (ev) => { try { const d = JSON.parse(ev.data); if (d.telemetry) { state.deviceTelemetry = d.telemetry; render(); } } catch (_) {} });
+        sseSource.addEventListener("simulation_complete", (ev) => { try { const d = JSON.parse(ev.data); showToast(`Simulation ready: ${d.topic}`); syncBridgeData(); } catch (_) {} });
+      }
+
+      async function syncBridgeData() {
+        if (!state.bridge.connected) return;
+        try {
+          const bioRes = await bridgeFetch("/api/biometrics/status").catch(() => null);
+          if (bioRes) state.biometrics = { ...state.biometrics, ...bioRes };
+          const canRead = state.environment === "private" && hasValidPrivateLease();
+          const [gRes, tRes, dRes, bRes, sRes] = await Promise.all([
+            canRead ? bridgeFetch("/api/memories/graph").catch(() => ({ nodes: [], edges: [] })) : Promise.resolve({ nodes: [], edges: [] }),
+            bridgeFetch("/api/tasks").catch(() => ({ tasks: [] })),
+            bridgeFetch("/api/decisions").catch(() => ({ decisions: [] })),
+            bridgeFetch("/api/briefing").catch(() => null),
+            bridgeFetch("/api/simulations").catch(() => ({ jobs: [] }))
+          ]);
+          if (canRead && Array.isArray(gRes.nodes)) state.memories = gRes.nodes.map((x) => ({ id: x.id, key: x.key, category: x.category || "preferences", subcategory: x.subcategory || "general", value: typeof x.value === "string" ? x.value : JSON.stringify(x.value), details: x.details || String(x.value), media_urls: Array.isArray(x.media_urls) ? x.media_urls : [] }));
+          else if (!canRead) state.memories = [];
+          state.memoryEdges = Array.isArray(gRes.edges) ? gRes.edges : [];
+          if (Array.isArray(tRes.tasks)) { state.notes = tRes.tasks.filter((x) => x.kind === "note" && !x.done); state.tasks = tRes.tasks.filter((x) => x.kind !== "note"); }
+          if (Array.isArray(dRes.decisions)) state.decisions = dRes.decisions.map((d) => ({ id: d.id, title: sanitizeUiPrompt(d.confirmation_prompt), summary: d.confirmation_prompt, approveLabel: "Confirm", declineLabel: "Decline" }));
+          if (Array.isArray(sRes.jobs)) state.simulationJobs = sRes.jobs;
+          if (bRes) { if (bRes.userName) state.userName = bRes.userName; state.onboardingComplete = resolveOnboardingFlag(bRes.onboardingComplete); if (bRes.weather) state.weather = bRes.weather; if (bRes.calamity) state.calamity = bRes.calamity; if (bRes.proactivity && bRes.proactivity.telemetry) state.deviceTelemetry = bRes.proactivity.telemetry; if (bRes.burnout) state.burnoutInsights = bRes.burnout; }
+          if (canRead) { const jRes = await bridgeFetch("/api/journal?environment=private").catch(() => ({ entries: [] })); if (Array.isArray(jRes.entries)) state.journalEntries = jRes.entries.map((e) => ({ id: e.id, date: new Date(e.timestamp).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }), title: e.title, mood: e.mood || "Reflective", body: e.raw_text, advice: e.advice_given || "" })); }
+          else state.journalEntries = [];
+          rebuildCore3DLayout(); render();
+        } catch (_) {}
+      }
+
+      async function connectBridge(silent) {
+        try {
+          await bridgeFetch("/api/health");
+          if (!state.bridge.token) { state.bridge.connected = false; render(); return false; }
+          const cfg = await bridgeFetch("/api/config/status");
+          state.bridge.connected = true; state.bridge.provider = cfg.provider || "gemini"; state.bridge.keyPreview = cfg.key_preview || null; state.bridge.routing = cfg.routing || null; state.bridge.configuredModels = cfg.configuredModels || null; state.bridge.localEngine = cfg.localEngine || null; state.quietHours = Boolean(cfg.quietHours);
+          if (cfg.userName) state.userName = cfg.userName;
+          state.onboardingComplete = resolveOnboardingFlag(cfg.onboardingComplete);
+          if (cfg.biometrics) state.biometrics = { ...state.biometrics, ...cfg.biometrics };
+          if (cfg.proactivity && cfg.proactivity.telemetry) state.deviceTelemetry = cfg.proactivity.telemetry;
+          if (cfg.localEngine && cfg.localEngine.activeModel) state.selectedLocalModel = cfg.localEngine.activeModel;
+          openSseStream(); await syncBridgeData();
+          if (!silent) showToast("Connected to Cali v0.10.3");
+          render(); return true;
+        } catch (_) { state.bridge.connected = false; if (!silent) showToast("Bridge offline"); render(); return false; }
+      }
+
+      function renderMoodSparkline(ins) {
+        const box = $("journal-sparkline-svg"), badge = $("sparkline-avg-badge"), note = $("journal-sparkline-note");
+        if (!ins || !Array.isArray(ins.points) || !ins.points.length) { badge.textContent = "No entries"; note.textContent = "Log reflections to track mood."; box.innerHTML = '<div class="text-[11px] opacity-45">Awaiting first reflection</div>'; return; }
+        badge.textContent = `Energy ${ins.averageEnergy}%`; note.textContent = ins.recommendation || "";
+        const pts = ins.points, w = 280, h = 48, pad = 6;
+        const coords = pts.map((p, idx) => ({ x: Number((pts.length === 1 ? w * 0.5 : pad + (idx / (pts.length - 1)) * (w - pad * 2)).toFixed(1)), y: Number((h - pad - ((p.score / 100) * (h - pad * 2))).toFixed(1)) }));
+        box.innerHTML = `<svg viewBox="0 0 ${w} ${h}" class="w-full h-12 overflow-visible"><polyline fill="none" stroke="var(--text-accent, #FFB732)" stroke-width="2" points="${coords.map((c) => `${c.x},${c.y}`).join(" ")}" />${coords.map((c) => `<circle cx="${c.x}" cy="${c.y}" r="2.6" fill="var(--text-accent, #FFB732)" />`).join("")}</svg>`;
+      }
+
+      const coreCanvas = $("memory-core-canvas"), coreCtx = coreCanvas.getContext("2d");
+      let coreNodes3D = [], coreProjected = [], coreRotX = 0.24, coreRotY = 0.45, coreZoom = 1.0, coreRaf = null, coreDragging = false, coreDragMoved = false, coreLastX = 0, coreLastY = 0;
+      const GEO_PTS = Array.from({ length: 120 }, (_, i) => { const phi = Math.acos(1 - (2 * (i + 0.5)) / 120), th = Math.PI * (1 + Math.sqrt(5)) * i, r = i % 7 === 0 ? 78 : 56; return { x: r * Math.sin(phi) * Math.cos(th), y: r * Math.cos(phi), z: r * Math.sin(phi) * Math.sin(th) }; });
+      function rebuildCore3DLayout() { coreNodes3D = state.memories.map((m, i) => { const th = (i / Math.max(1, state.memories.length)) * Math.PI * 2, ph = ((i % 3) - 1) * 0.45, r = 108; return { mem: m, x: r * Math.cos(ph) * Math.cos(th), y: r * Math.sin(ph), z: r * Math.cos(ph) * Math.sin(th), color: (CLUSTERS[m.category] || CLUSTERS.preferences).color }; }); }
+      function projectPoint(x, y, z, cx, cy) { const cY = Math.cos(coreRotY), sY = Math.sin(coreRotY), cX = Math.cos(coreRotX), sX = Math.sin(coreRotX), x1 = x * cY - z * sY, z1 = z * cY + x * sY, y2 = y * cX - z1 * sX, z2 = z1 * cX + y * sX, sc = (340 * coreZoom) / (600 + z2); return { sx: cx + x1 * sc, sy: cy + y2 * sc, scale: sc, z: z2 }; }
+      function drawCoreFrame() { if ($("memory-drawer").classList.contains("hidden") || state.memViewMode !== "graph") { coreRaf = null; return; } const r = $("memory-graph-wrap").getBoundingClientRect(); if (r.width < 40) { coreRaf = requestAnimationFrame(drawCoreFrame); return; } const dpr = Math.min(window.devicePixelRatio || 1, 2); coreCanvas.width = Math.round(r.width * dpr); coreCanvas.height = Math.round(r.height * dpr); coreCtx.setTransform(dpr, 0, 0, dpr, 0, 0); if (!coreDragging) coreRotY += 0.003; coreCtx.clearRect(0, 0, r.width, r.height); const cx = r.width * 0.5, cy = r.height * 0.5, bs = Math.min(r.width, r.height) / 360; for (const pt of GEO_PTS) { const p = projectPoint(pt.x * bs, pt.y * bs, pt.z * bs, cx, cy); coreCtx.fillStyle = "rgba(255,183,50,0.4)"; coreCtx.beginPath(); coreCtx.arc(p.sx, p.sy, 1.3, 0, Math.PI * 2); coreCtx.fill(); } coreProjected = coreNodes3D.map((n) => ({ ...n, ...projectPoint(n.x * bs, n.y * bs, n.z * bs, cx, cy) })); for (const p of coreProjected) { coreCtx.fillStyle = p.color; coreCtx.beginPath(); coreCtx.arc(p.sx, p.sy, Math.max(4, 6 * p.scale), 0, Math.PI * 2); coreCtx.fill(); coreCtx.font = "500 10px Poppins, sans-serif"; coreCtx.fillStyle = "rgba(255,255,255,0.85)"; coreCtx.fillText(String(p.mem.value).slice(0, 20), p.sx + 8, p.sy + 3); } coreRaf = requestAnimationFrame(drawCoreFrame); }
+      function startMemoryCoreLoop() { if (!coreRaf) coreRaf = requestAnimationFrame(drawCoreFrame); }
+      function stopMemoryCoreLoop() { if (coreRaf) { cancelAnimationFrame(coreRaf); coreRaf = null; } }
+      coreCanvas.addEventListener("mousedown", (e) => { coreDragging = true; coreDragMoved = false; coreLastX = e.clientX; coreLastY = e.clientY; });
+      window.addEventListener("mousemove", (e) => { if (!coreDragging) return; const dx = e.clientX - coreLastX, dy = e.clientY - coreLastY; if (Math.abs(dx) > 2 || Math.abs(dy) > 2) coreDragMoved = true; coreRotY += dx * 0.008; coreRotX = Math.max(-1.3, Math.min(1.3, coreRotX + dy * 0.008)); coreLastX = e.clientX; coreLastY = e.clientY; });
+      window.addEventListener("mouseup", (e) => { if (!coreDragging) return; coreDragging = false; if (!coreDragMoved) { const rect = coreCanvas.getBoundingClientRect(), x = e.clientX - rect.left, y = e.clientY - rect.top; const hit = coreProjected.find((p) => Math.hypot(p.sx - x, p.sy - y) < 22); if (hit) openNodeInspector(hit.mem.id); } });
+
+      function openNodeInspector(id) { const m = state.memories.find((x) => x.id === id); if (!m) return; state.selectedMemId = m.id; state.memEditing = false; state.memIsCreating = false; state.memEditCat = m.category || "preferences"; renderNodeInspector(); $("memory-node-modal").classList.replace("hidden", "flex"); }
+      function openCreateMemoryModal() { state.selectedMemId = null; state.memEditing = true; state.memIsCreating = true; state.memEditCat = "preferences"; $("node-edit-value").value = ""; $("node-edit-details").value = ""; $("node-edit-sub").value = "general"; renderNodeInspector(); $("memory-node-modal").classList.replace("hidden", "flex"); }
+      function renderNodeInspector() { const t = THEMES[state.theme] || THEMES.monolith, m = state.memories.find((x) => x.id === state.selectedMemId); if (state.memIsCreating) { $("node-cluster-badge").textContent = "New Memory"; $("node-title").textContent = "Add Memory"; $("node-view-mode").classList.add("hidden"); $("node-edit-form").classList.remove("hidden"); } else if (m) { $("node-cluster-badge").textContent = `${m.category} • ${m.subcategory}`; $("node-title").textContent = m.value; $("node-details-text").textContent = m.details || m.value; if (state.memEditing) { $("node-view-mode").classList.add("hidden"); $("node-edit-form").classList.remove("hidden"); $("node-edit-value").value = m.value; $("node-edit-details").value = m.details || m.value; $("node-edit-sub").value = m.subcategory || "general"; } else { $("node-view-mode").classList.remove("hidden"); $("node-edit-form").classList.add("hidden"); } } $("node-edit-btn").className = "flex-1 py-2 rounded-full text-xs font-semibold cursor-pointer " + t.primaryBtn; $("node-save-btn").className = "flex-1 py-2.5 rounded-full text-xs font-semibold cursor-pointer " + t.primaryBtn; $("node-edit-cat-pills").innerHTML = Object.entries(CLUSTERS).map(([k, v]) => '<button type="button" data-edit-cat="' + k + '" class="px-2 py-1 rounded-xl text-[10px] border cursor-pointer ' + (state.memEditCat === k ? t.primaryBtn : t.secondaryBtn) + '">' + esc(v.label) + '</button>').join(""); }
+
+      function render() {
+        const t = THEMES[state.theme] || THEMES.monolith, isShared = state.environment === "shared", live = isOnline(), unlocked = hasValidPrivateLease();
+        const acc = TEXT_ACCENTS[state.textAccent] || TEXT_ACCENTS.marigold;
+        shellEl.style.setProperty("--text-accent", state.theme === "alabaster" ? acc.light : acc.dark);
+        shellEl.className = "w-full max-w-2xl flex flex-col overflow-hidden relative transition-colors duration-300 " + t.shell;
+        $("ambient-glow").className = "pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[360px] h-[220px] rounded-full blur-3xl opacity-25 " + t.glow;
+        $("header-context").textContent = isShared ? "Shared Room" : (state.biometrics.enrolled && !unlocked ? "Locked" : (state.quietHours ? "Quiet Hours" : "Private"));
+        ["open-sim-btn", "open-hud-btn", "open-journal-btn", "open-memory-btn", "open-settings-btn"].forEach((id) => { $(id).className = "relative p-2 rounded-full cursor-pointer " + t.iconBtn; });
+        $("toggle-env-btn").innerHTML = isShared ? ICONS.users : ICONS.lock; $("toggle-env-btn").className = "p-2 rounded-full cursor-pointer " + (isShared ? t.iconBtnActive : t.iconBtn);
+        $("toggle-quiet-btn").innerHTML = ICONS.moon; $("toggle-quiet-btn").className = "p-2 rounded-full cursor-pointer " + (state.quietHours ? t.iconBtnActive : t.iconBtn);
+        $("bridge-status-dot").className = "absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full " + (live ? "bg-emerald-400" : "bg-amber-400");
+        $("dock-hud-pill").className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-medium border cursor-pointer " + t.secondaryBtn;
+
+        $("weather-text").textContent = state.weather ? `${state.weather.status}, ${state.weather.temperature_c}°C | ${state.weather.location}` : (live ? "Quezon City • Local Loopback" : "Offline | Chat active");
+        typeBriefing(false);
+
+        const am = state.mediaQueue[state.mediaIndex] || state.mediaQueue[0], pct = Math.min(100, Math.round((am.elapsedSec / am.durationSec) * 100));
+        $("ambient-ribbon").className = "rounded-3xl border p-4 space-y-3 transition-colors " + t.surface;
+        $("media-kind-icon").innerHTML = am.kind === "video" ? ICONS.video : ICONS.music;
+        $("media-kind-badge").textContent = am.kind === "video" ? "Video" : "Music";
+        $("media-title").textContent = am.title; $("media-sub").textContent = am.source + " • " + state.mediaOutput;
+        $("media-progress-fill").style.width = pct + "%"; $("media-progress-fill").className = "h-full rounded-full transition-all duration-300 " + t.dot;
+        $("media-elapsed").textContent = fmtClockSec(am.elapsedSec); $("media-duration").textContent = fmtClockSec(am.durationSec);
+        $("media-toggle-btn").innerHTML = state.mediaPlaying ? ICONS.pause : ICONS.play; $("media-toggle-btn").className = "w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition cursor-pointer " + t.primaryBtn;
+        $("media-prev-btn").className = "p-2 rounded-full transition cursor-pointer " + t.iconBtn; $("media-next-btn").className = "p-2 rounded-full transition cursor-pointer " + t.iconBtn;
+        $("media-mute-btn").innerHTML = state.mediaMuted ? ICONS.volOff : ICONS.volOn; $("media-mute-btn").className = "p-2 rounded-full transition cursor-pointer " + (state.mediaMuted ? t.iconBtnActive : t.iconBtn);
+        $("media-handoff-btn").className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-medium border shrink-0 transition cursor-pointer " + t.secondaryBtn;
+        $("handoff-btn-label").textContent = state.mediaOutput === "This Phone" ? "Speaker" : "Phone";
+        $("hud-media-title").textContent = am.title; $("hud-media-sub").textContent = am.source + " • " + state.mediaOutput; $("hud-media-toggle").innerHTML = state.mediaPlaying ? ICONS.pause : ICONS.play;
+
+        const pCount = isShared ? 0 : state.decisions.length;
+        $("pending-decisions-bar").className = "w-full rounded-2xl border px-4 py-3.5 flex items-center justify-between gap-3 text-left " + (pCount > 0 ? t.accentCard + " cursor-pointer" : t.surface + " opacity-75");
+        $("pending-dot").className = "w-2.5 h-2.5 rounded-full shrink-0 " + (pCount > 0 ? t.dot : "bg-current opacity-25");
+        $("pending-title").textContent = pCount > 0 ? `${pCount} Pending Decisions` : "All caught up";
+        $("pending-sub").textContent = pCount > 0 ? state.decisions[0].title : "No approvals waiting right now";
+        $("pending-count-badge").textContent = String(pCount); $("pending-count-badge").className = "px-2.5 py-0.5 rounded-full text-[11px] font-semibold " + (pCount > 0 ? t.primaryBtn : t.secondaryBtn);
+
+        $("sim-dashboard-card").className = "rounded-3xl border p-4 space-y-2.5 " + t.surface;
+        const latestSim = state.simulationJobs[0];
+        $("sim-dashboard-summary").textContent = latestSim ? `[${latestSim.status.toUpperCase()}] ${latestSim.topic} — ${latestSim.executive_answer || "Running..."}` : "Ask Cali to research a topic asynchronously in the background.";
+        $("sim-jobs-list").innerHTML = state.simulationJobs.length ? state.simulationJobs.map((j) => `<div class="rounded-3xl border p-4 space-y-2 ${t.surface}"><div class="flex justify-between"><span class="text-[10px] font-semibold uppercase text-accent">${esc(j.status)}</span><button type="button" data-del-sim="${esc(j.id)}" class="text-[11px] underline cursor-pointer">Dismiss</button></div><div class="text-xs font-semibold">${esc(j.topic)}</div><p class="text-xs opacity-90">${esc(j.executive_answer || "Working...")}</p></div>`).join("") : '<p class="text-xs opacity-55 text-center py-8">No simulations yet.</p>';
+
+        $("comms-card").className = "rounded-3xl border p-4 space-y-3.5 " + t.surface;
+        const tabsWrap = $("comms-tabs"); tabsWrap.className = "grid grid-cols-4 gap-1 p-1 rounded-2xl " + t.tabWrap; tabsWrap.innerHTML = "";
+        [["notes", "Notes", ICONS.note], ["emails", "Emails", ICONS.mail], ["messages", "Msgs", ICONS.msg], ["calls", "Calls", ICONS.phone]].forEach(([id, lbl, ic]) => { const b = document.createElement("button"); b.type = "button"; b.dataset.commsTab = id; b.className = "py-1.5 px-1 rounded-xl text-[11px] font-medium flex items-center justify-center gap-1 cursor-pointer " + (state.commsTab === id ? t.tabActive : t.tabIdle); b.innerHTML = ic + "<span>" + lbl + "</span>"; tabsWrap.appendChild(b); });
+        const cb = $("comms-body");
+        if (state.commsTab === "notes") cb.innerHTML = state.notes.length ? state.notes.map((n) => '<div class="flex justify-between items-center gap-3 py-1"><div class="text-xs font-semibold truncate">' + esc(n.text) + '</div><button type="button" data-task-delete="' + esc(n.id) + '" class="p-1.5 rounded-full opacity-55 hover:opacity-100 cursor-pointer">' + ICONS.trash + '</button></div>').join("") : '<p class="text-xs opacity-55 py-4 text-center">No active notes. Ask Cali to add a note.</p>';
+        else cb.innerHTML = '<p class="text-xs opacity-55 py-4 text-center">Google OAuth2 connector arrives in v0.11.0.</p>';
+
+        $("agenda-card").className = "rounded-3xl border overflow-hidden divide-y " + t.surface + " " + t.divider;
+        $("tasks-remaining-label").textContent = state.tasks.filter((x) => !x.done).length + " remaining";
+        $("task-list").innerHTML = state.tasks.length ? state.tasks.map((tk) => '<div class="w-full px-4 py-3.5 flex items-center justify-between gap-2"><button type="button" data-task-toggle="' + esc(tk.id) + '" class="flex-1 min-w-0 flex items-center gap-3 text-left cursor-pointer"><span class="w-5 h-5 rounded-full border shrink-0 flex items-center justify-center ' + (tk.done ? t.primaryBtn : "border-current/30") + '">' + (tk.done ? ICONS.check : "") + '</span><div class="min-w-0"><div class="text-xs font-medium truncate ' + (tk.done ? "line-through opacity-45" : "") + '">' + esc(tk.text) + '</div></div></button><button type="button" data-task-delete="' + esc(tk.id) + '" class="p-1.5 rounded-full opacity-45 hover:opacity-100 cursor-pointer shrink-0">' + ICONS.trash + '</button></div>').join("") : '<p class="text-xs opacity-55 py-6 text-center">No reminders yet.</p>';
+
+        $("memory-card").className = "rounded-3xl border p-4 space-y-2 " + t.surface;
+        $("memory-narrative").textContent = state.memories.length ? `${state.memories.length} connected memory nodes in SQLite. Tap Open Core to explore.` : "Your Memory Core is ready.";
+
+        const chatOpen = !$("chat-sheet").classList.contains("hidden");
+        if (chatOpen) $("fab-wrapper").classList.add("hidden");
+        else { $("fab-wrapper").classList.remove("hidden"); $("fab-core").innerHTML = state.voiceActive ? (state.voiceMicOpen ? ICONS.micOn : ICONS.micMuted) : ICONS.spark; $("fab-core").className = "relative w-14 h-14 rounded-full flex items-center justify-center shadow-2xl border " + (state.voiceActive ? (state.voiceMicOpen ? "bg-emerald-500 text-black border-emerald-200" : "bg-zinc-800 text-zinc-200 border-white/25") : t.fabCore); }
+        $("fab-halo").className = "absolute inset-0 rounded-full animate-breathe pointer-events-none " + t.fabHalo;
+        $("fab-progress-ring").setAttribute("class", t.fabRing);
+
+        ["decisions-modal-card", "biometric-modal-card", "chat-sheet", "voice-overlay", "sim-drawer", "memory-drawer", "journal-drawer", "settings-drawer"].forEach((id) => {
+          const el = $(id);
+          if (id === "decisions-modal-card" || id === "biometric-modal-card") el.className = "w-full max-w-md rounded-3xl border p-5 space-y-4 shadow-2xl flex flex-col border-current/15 " + t.overlay;
+          else { const open = !el.classList.contains("hidden"); const z = (id === "sim-drawer" || id === "memory-drawer" || id === "journal-drawer" || id === "settings-drawer") ? "z-50" : "z-30"; el.className = "absolute inset-0 " + z + " " + (open ? "flex" : "hidden") + " flex-col overflow-hidden backdrop-blur-2xl " + (id === "chat-sheet" ? "" : "p-4 sm:p-5 ") + t.overlay; }
+        });
+        $("chat-input").className = "chat-box flex-1 min-h-[42px] max-h-28 overflow-y-auto px-4 py-2.5 rounded-3xl text-xs sm:text-sm border focus:outline-none select-text leading-snug " + t.input;
+        ["sim-topic-input", "memory-search-input", "onboard-name-input", "onboard-focus-input", "journal-input", "bridge-url-input", "bridge-token-input", "bridge-llm-key-input", "enroll-pin-input", "biometric-pin-input"].forEach((id) => { $(id).className = "w-full px-3.5 py-2.5 rounded-2xl text-xs border focus:outline-none select-text " + t.input; });
+        ["send-btn", "sim-run-btn", "mem-add-open-btn", "onboarding-submit-btn", "journal-save-btn", "bridge-connect-btn", "save-biometrics-btn", "biometric-scan-face-btn", "biometric-pin-submit-btn", "enroll-capture-btn"].forEach((id) => { $(id).className = (id === "send-btn" ? "w-10 h-10 rounded-full flex items-center justify-center shrink-0 cursor-pointer " : "py-2.5 px-4 rounded-full text-xs font-semibold cursor-pointer ") + t.primaryBtn; });
+        ["test-senses-btn", "bridge-key-btn", "start-local-btn", "toggle-haptics-btn", "toggle-enroll-cam-btn", "lock-now-btn", "settings-install-pwa-btn"].forEach((id) => { $(id).className = "px-3.5 py-2 rounded-full text-xs font-medium border cursor-pointer " + t.secondaryBtn; });
+
+        const activeModel = state.bridge.provider === "ollama" ? (state.selectedLocalModel || "local-gguf") : ((state.bridge.configuredModels && state.bridge.configuredModels.standard) || (state.bridge.routing && state.bridge.routing.last_model) || "gemini-3.1-flash-lite");
+        $("chat-subtitle").textContent = live ? (`Pure chat | ${state.bridge.provider.toUpperCase()} | ${activeModel}`) : "Pure chat | Offline";
+        $("bridge-status-card").className = "rounded-3xl border p-4 space-y-2.5 " + (live ? t.accentCard : t.surface);
+        $("bridge-card-dot").className = "w-2.5 h-2.5 rounded-full " + (live ? "bg-emerald-400" : "bg-amber-400");
+        $("bridge-status-label").textContent = live ? "Connected to Localhost Bridge" : "Bridge Offline";
+        $("bridge-telemetry-line").textContent = live ? `Active Model: ${activeModel}` : "";
+        $("bridge-key-preview").textContent = live ? (state.bridge.keyPreview ? "Key: " + state.bridge.keyPreview : "Not set") : "Not synced";
+        $("journal-sparkline-card").className = "mt-3 rounded-3xl border p-3.5 space-y-2 " + t.surface;
+        renderMoodSparkline(state.burnoutInsights);
+        document.querySelectorAll("[data-surface-card]").forEach((el) => { el.className = "rounded-3xl border p-4 space-y-3 " + t.surface; });
+        document.querySelectorAll(".provider-btn").forEach((b) => { b.className = "provider-btn py-2 rounded-2xl text-xs font-medium border cursor-pointer " + (b.dataset.provider === state.bridge.provider ? t.primaryBtn : t.secondaryBtn); });
+        document.querySelectorAll(".theme-btn").forEach((b) => { b.className = "theme-btn py-2 rounded-2xl text-xs font-medium cursor-pointer " + (b.dataset.theme === state.theme ? t.primaryBtn : t.secondaryBtn); });
+        document.querySelectorAll(".accent-btn").forEach((b) => { b.className = "accent-btn py-1.5 rounded-2xl text-[11px] font-medium cursor-pointer " + (b.dataset.accent === state.textAccent ? t.primaryBtn : t.secondaryBtn); });
+
+        $("chat-feed").innerHTML = state.messages.length ? state.messages.map((m) => '<div class="flex flex-col ' + (m.role === "user" ? "items-end" : "items-start") + '"><div class="max-w-[85%] rounded-3xl border px-4 py-3 text-[13px] leading-relaxed ' + (m.role === "user" ? t.userBubble : t.caliBubble) + '">' + (m.image ? '<img src="' + esc(m.image) + '" class="w-40 h-28 object-cover rounded-2xl mb-2" />' : "") + esc(m.text) + '</div>' + (m.meta ? '<span class="text-[10px] opacity-45 mt-1 px-2">' + esc(m.meta) + '</span>' : "") + '</div>').join("") : '<div class="text-center py-10 space-y-1.5"><p class="text-xs font-medium opacity-75">Cali Chat</p><p class="text-[11px] opacity-50">Tap FAB to chat • Long-press FAB for Live Voice</p></div>';
+        $("decisions-modal-list").innerHTML = state.decisions.length ? state.decisions.map((d) => `<div class="rounded-2xl border p-4 space-y-2.5 ${t.accentCard}"><div class="text-xs font-semibold">${esc(d.title)}</div><div class="flex gap-2"><button type="button" data-approve="${esc(d.id)}" class="flex-1 py-2 rounded-full text-xs font-semibold cursor-pointer ${t.primaryBtn}">Confirm</button><button type="button" data-decline="${esc(d.id)}" class="px-4 py-2 rounded-full text-xs cursor-pointer ${t.secondaryBtn}">Decline</button></div></div>`).join("") : '<p class="text-xs opacity-60 text-center py-6">No pending decisions.</p>';
+        $("journal-list").innerHTML = state.journalEntries.length ? state.journalEntries.map((e) => '<div class="rounded-3xl border p-4 space-y-2 ' + t.surface + '"><div class="flex justify-between text-[10px] opacity-55"><span>' + esc(e.date) + '</span><span>' + esc(e.mood) + '</span></div><div class="text-xs font-semibold">' + esc(e.title) + '</div><p class="text-xs opacity-85">' + esc(e.body) + '</p><div class="flex justify-end"><button type="button" data-delete-journal="' + esc(e.id) + '" class="text-[11px] underline cursor-pointer">Delete</button></div></div>').join("") : '<p class="text-xs opacity-55 text-center py-8">No journal entries yet.</p>';
+        $("memory-full-list").innerHTML = state.memories.map((m) => '<button type="button" data-open-node="' + esc(m.id) + '" class="w-full text-left rounded-3xl border p-4 space-y-1 cursor-pointer ' + t.surface + '"><div class="text-[10px] uppercase font-semibold text-accent">' + esc(m.category) + '</div><p class="text-xs font-medium">' + esc(m.value) + '</p></button>').join("");
+      }
+
+      async function handleUserMessage(raw) {
+        const text = String(raw || "").trim(), img = state.attachedImageDataUrl;
+        if ((!text && !img) || state.bridge.loading) return;
+        state.attachedImageDataUrl = null; $("chat-attachment-strip").classList.add("hidden");
+        state.messages.push({ role: "user", text: text || "Image attached", image: img || undefined }); state.bridge.loading = true;
+        const tid = "t_" + Date.now(); state.messages.push({ id: tid, role: "cali", text: "Thinking..." }); render();
+        try {
+          const p = await bridgeFetch("/api/turn", { method: "POST", body: JSON.stringify({ user_message: text, image_data_url: img || undefined, environment: state.environment, language_pref: state.language }) });
+          state.messages = state.messages.filter((m) => m.id !== tid);
+          if (p.routing) state.bridge.routing = p.routing;
+          state.messages.push({ role: "cali", text: p.response?.message || "Done.", meta: p.routing?.last_model || "Live" });
+          await syncBridgeData();
+        } catch (err) { state.messages = state.messages.filter((m) => m.id !== tid); state.messages.push({ role: "cali", text: "Bridge error: " + err.message }); }
+        finally { state.bridge.loading = false; render(); $("chat-feed").scrollTop = $("chat-feed").scrollHeight; }
+      }
+
+      // FAB Tap (Chat) / Long-Press (Live Voice)
+      let holdTimer = null, longPress = false;
+      function startHold() { longPress = false; $("fab-progress-ring").classList.add("ring-holding"); holdTimer = setTimeout(() => { longPress = true; $("fab-progress-ring").classList.remove("ring-holding"); state.voiceActive = true; $("voice-overlay").classList.replace("hidden", "flex"); render(); }, 420); }
+      function endHold() { if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } $("fab-progress-ring").classList.remove("ring-holding"); if (!longPress && !state.voiceActive) { $("chat-sheet").classList.replace("hidden", "flex"); render(); setTimeout(() => $("chat-input").focus(), 60); } }
+      $("cali-fab").addEventListener("mousedown", startHold); $("cali-fab").addEventListener("mouseup", endHold);
+      $("cali-fab").addEventListener("touchstart", (e) => { e.preventDefault(); startHold(); }, { passive: false });
+      $("cali-fab").addEventListener("touchend", (e) => { e.preventDefault(); endHold(); }, { passive: false });
+
+      $("send-btn").addEventListener("click", () => { const v = getChatInputText(); clearChatInput(); handleUserMessage(v); });
+      $("chat-input").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); const v = getChatInputText(); clearChatInput(); handleUserMessage(v); } });
+      $("close-chat-btn").addEventListener("click", () => { $("chat-sheet").classList.replace("flex", "hidden"); render(); });
+      $("close-voice-btn").addEventListener("click", () => { state.voiceActive = false; $("voice-overlay").classList.replace("flex", "hidden"); render(); });
+      $("open-sim-btn").addEventListener("click", () => { $("sim-drawer").classList.replace("hidden", "flex"); syncBridgeData(); render(); });
+      $("open-sim-link").addEventListener("click", () => { $("sim-drawer").classList.replace("hidden", "flex"); syncBridgeData(); render(); });
+      $("close-sim-btn").addEventListener("click", () => $("sim-drawer").classList.replace("flex", "hidden"));
+      $("sim-form").addEventListener("submit", async (e) => { e.preventDefault(); const topic = $("sim-topic-input").value.trim(); if (!topic) return; $("sim-topic-input").value = ""; await bridgeFetch("/api/simulations", { method: "POST", body: JSON.stringify({ topic }) }).catch(() => {}); showToast("Simulation started"); syncBridgeData(); });
+      $("open-hud-btn").addEventListener("click", async () => { $("desk-hud-overlay").classList.replace("hidden", "flex"); wakeLockSentinel = await CaliNative.requestWakeLock(); if (!hudClockTimer) hudClockTimer = setInterval(() => { const n = new Date(); $("hud-clock").textContent = `${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}`; }, 1000); render(); });
+      $("dock-hud-pill").addEventListener("click", () => $("open-hud-btn").click());
+      $("close-hud-btn").addEventListener("click", () => { $("desk-hud-overlay").classList.replace("flex", "hidden"); if (hudClockTimer) { clearInterval(hudClockTimer); hudClockTimer = null; } if (wakeLockSentinel) { wakeLockSentinel.release().catch(() => {}); wakeLockSentinel = null; } });
+      $("media-toggle-btn").addEventListener("click", () => { state.mediaPlaying = !state.mediaPlaying; render(); });
+      $("hud-media-toggle").addEventListener("click", () => { state.mediaPlaying = !state.mediaPlaying; render(); });
+      $("media-prev-btn").addEventListener("click", () => { state.mediaIndex = (state.mediaIndex - 1 + state.mediaQueue.length) % state.mediaQueue.length; render(); });
+      $("media-next-btn").addEventListener("click", () => { state.mediaIndex = (state.mediaIndex + 1) % state.mediaQueue.length; render(); });
+      $("media-mute-btn").addEventListener("click", () => { state.mediaMuted = !state.mediaMuted; render(); });
+      $("media-handoff-btn").addEventListener("click", () => { state.mediaOutput = state.mediaOutput === "This Phone" ? "Living Room Speaker" : "This Phone"; showToast("Output: " + state.mediaOutput); render(); });
+      $("open-memory-btn").addEventListener("click", () => { $("memory-drawer").classList.replace("hidden", "flex"); syncBridgeData(); render(); startMemoryCoreLoop(); });
+      $("manage-mem-link").addEventListener("click", () => $("open-memory-btn").click());
+      $("close-memory-btn").addEventListener("click", () => { stopMemoryCoreLoop(); $("memory-drawer").classList.replace("flex", "hidden"); });
+      $("mem-view-toggle-btn").addEventListener("click", () => { state.memViewMode = state.memViewMode === "graph" ? "list" : "graph"; $("memory-graph-wrap").classList.toggle("hidden", state.memViewMode !== "graph"); $("memory-full-list").classList.toggle("hidden", state.memViewMode === "graph"); $("mem-view-toggle-btn").textContent = state.memViewMode === "graph" ? "List" : "Core"; if (state.memViewMode === "graph") startMemoryCoreLoop(); else stopMemoryCoreLoop(); });
+      $("mem-add-open-btn").addEventListener("click", openCreateMemoryModal);
+      $("close-node-modal-btn").addEventListener("click", () => $("memory-node-modal").classList.replace("flex", "hidden"));
+      $("node-edit-btn").addEventListener("click", () => { state.memEditing = true; renderNodeInspector(); });
+      $("node-cancel-edit-btn").addEventListener("click", () => $("memory-node-modal").classList.replace("flex", "hidden"));
+      $("node-edit-form").addEventListener("submit", async (e) => { e.preventDefault(); const value = $("node-edit-value").value.trim(), details = $("node-edit-details").value.trim() || value, subcategory = $("node-edit-sub").value.trim() || "general"; if (!value) return; if (state.memIsCreating) await bridgeFetch("/api/memories", { method: "POST", body: JSON.stringify({ value, details, category: state.memEditCat, subcategory }) }).catch(() => {}); else await bridgeFetch("/api/memories/" + encodeURIComponent(state.selectedMemId), { method: "PUT", body: JSON.stringify({ value, details, category: state.memEditCat, subcategory }) }).catch(() => {}); $("memory-node-modal").classList.replace("flex", "hidden"); syncBridgeData(); });
+      $("node-delete-btn").addEventListener("click", async () => { await bridgeFetch("/api/memories/" + encodeURIComponent(state.selectedMemId), { method: "DELETE", body: "{}" }).catch(() => {}); $("memory-node-modal").classList.replace("flex", "hidden"); syncBridgeData(); });
+      $("open-journal-btn").addEventListener("click", () => { $("journal-drawer").classList.replace("hidden", "flex"); syncBridgeData(); render(); });
+      $("close-journal-btn").addEventListener("click", () => $("journal-drawer").classList.replace("flex", "hidden"));
+      $("journal-form").addEventListener("submit", (e) => { e.preventDefault(); const v = $("journal-input").value.trim(); if (!v) return; $("journal-input").value = ""; $("journal-drawer").classList.replace("flex", "hidden"); $("chat-sheet").classList.replace("hidden", "flex"); render(); handleUserMessage("Journal this: " + v); });
+      $("open-settings-btn").addEventListener("click", () => { $("bridge-url-input").value = state.bridge.url; $("bridge-token-input").value = state.bridge.token; $("settings-drawer").classList.replace("hidden", "flex"); render(); });
+      $("close-settings-btn").addEventListener("click", () => $("settings-drawer").classList.replace("flex", "hidden"));
+      $("toggle-env-btn").addEventListener("click", () => { state.environment = state.environment === "private" ? "shared" : "private"; syncBridgeData(); render(); });
+      $("toggle-quiet-btn").addEventListener("click", () => { state.quietHours = !state.quietHours; bridgeFetch("/api/quiet-hours", { method: "POST", body: JSON.stringify({ quietHours: state.quietHours }) }).catch(() => {}); render(); });
+      $("bridge-reconnect-btn").addEventListener("click", () => connectBridge(false));
+      $("test-senses-btn").addEventListener("click", async () => { const r = await bridgeFetch("/api/telemetry/test", { method: "POST", body: "{}" }).catch((e) => ({ summary: e.message })); if (r.telemetry) state.deviceTelemetry = r.telemetry; showToast(r.summary || "Senses checked"); render(); });
+      $("bridge-connect-form").addEventListener("submit", (e) => { e.preventDefault(); state.bridge.url = $("bridge-url-input").value.trim() || "http://127.0.0.1:4141"; state.bridge.token = $("bridge-token-input").value.trim(); localStorage.setItem("cali_bridge_url", state.bridge.url); localStorage.setItem("cali_bridge_token", state.bridge.token); connectBridge(false); });
+      $("bridge-key-form").addEventListener("submit", async (e) => { e.preventDefault(); const r = await bridgeFetch("/api/config/llm-key", { method: "POST", body: JSON.stringify({ provider: state.bridge.provider, api_key: $("bridge-llm-key-input").value.trim() }) }).catch((err) => { showToast(err.message); return null; }); if (r) { $("bridge-llm-key-input").value = ""; state.bridge.keyPreview = r.key_preview; showToast("Saved"); render(); } });
+      $("settings-install-pwa-btn").addEventListener("click", triggerPwaInstall);
+      $("install-pwa-pill").addEventListener("click", triggerPwaInstall);
+      $("pending-decisions-bar").addEventListener("click", () => { if (state.decisions.length) { $("decisions-modal").classList.replace("hidden", "flex"); render(); } });
+      $("close-decisions-btn").addEventListener("click", () => $("decisions-modal").classList.replace("flex", "hidden"));
+      document.querySelectorAll(".theme-btn").forEach((b) => b.addEventListener("click", () => { state.theme = b.dataset.theme; localStorage.setItem("cali_theme", state.theme); render(); }));
+      document.querySelectorAll(".accent-btn").forEach((b) => b.addEventListener("click", () => { state.textAccent = b.dataset.accent; localStorage.setItem("cali_accent", state.textAccent); render(); }));
+      document.querySelectorAll(".provider-btn").forEach((b) => b.addEventListener("click", () => { state.bridge.provider = b.dataset.provider; render(); }));
+      document.addEventListener("click", async (e) => {
+        const tab = e.target.closest("[data-comms-tab]"); if (tab) { state.commsTab = tab.dataset.commsTab; render(); return; }
+        const on = e.target.closest("[data-open-node]"); if (on) { openNodeInspector(on.dataset.openNode); return; }
+        const ec = e.target.closest("[data-edit-cat]"); if (ec) { state.memEditCat = ec.dataset.editCat; renderNodeInspector(); return; }
+        const ds = e.target.getAttribute("data-del-sim"); if (ds) { await bridgeFetch("/api/simulations/" + encodeURIComponent(ds), { method: "DELETE", body: "{}" }).catch(() => {}); syncBridgeData(); return; }
+        const tk = e.target.closest("[data-task-toggle]"); if (tk) { await bridgeFetch("/api/tasks/" + encodeURIComponent(tk.dataset.taskToggle) + "/toggle", { method: "POST", body: "{}" }).catch(() => {}); syncBridgeData(); return; }
+        const del = e.target.closest("[data-task-delete]"); if (del) { await bridgeFetch("/api/tasks/" + encodeURIComponent(del.dataset.taskDelete), { method: "DELETE", body: "{}" }).catch(() => {}); syncBridgeData(); return; }
+        const ap = e.target.getAttribute("data-approve"); if (ap) { await bridgeFetch("/api/decisions/" + encodeURIComponent(ap) + "/approve", { method: "POST", body: "{}" }).catch(() => {}); $("decisions-modal").classList.replace("flex", "hidden"); syncBridgeData(); return; }
+        const dc = e.target.getAttribute("data-decline"); if (dc) { await bridgeFetch("/api/decisions/" + encodeURIComponent(dc) + "/decline", { method: "POST", body: "{}" }).catch(() => {}); $("decisions-modal").classList.replace("flex", "hidden"); syncBridgeData(); return; }
+        const dj = e.target.getAttribute("data-delete-journal"); if (dj) { await bridgeFetch("/api/journal/" + encodeURIComponent(dj), { method: "DELETE", body: "{}" }).catch(() => {}); syncBridgeData(); }
+      });
+
+      render();
+      if (state.bridge.token) connectBridge(true);
+    })();
+  </script>
+</body>
+</html>
