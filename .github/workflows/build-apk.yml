@@ -31,12 +31,9 @@ jobs:
       - name: Prepare Android SDK licenses & local.properties
         run: |
           mkdir -p "$ANDROID_HOME/licenses"
-          printf "24333f8a63b6825ea9c5514f83c2829b004d1fee
-" > "$ANDROID_HOME/licenses/android-sdk-license"
-          printf "84831b9409646a918e30573bab4c9c91346d8abd
-" > "$ANDROID_HOME/licenses/android-sdk-preview-license"
-          printf "sdk.dir=%s
-" "$ANDROID_HOME" > android/local.properties
+          printf "24333f8a63b6825ea9c5514f83c2829b004d1fee\n" > "$ANDROID_HOME/licenses/android-sdk-license"
+          printf "84831b9409646a918e30573bab4c9c91346d8abd\n" > "$ANDROID_HOME/licenses/android-sdk-preview-license"
+          printf "sdk.dir=%s\n" "$ANDROID_HOME" > android/local.properties
 
       - name: Install npm dependencies
         run: npm install
@@ -60,4 +57,4 @@ jobs:
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
-# Last synced: 2026-11-28T02:29:29.222Z
+# Last synced: 2026-11-28T02:37:40.203Z
