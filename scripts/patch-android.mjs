@@ -15,6 +15,10 @@ if (fs.existsSync(gradlePath)) {
   gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`);
   gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${versionName}"`);
   if (!gradle.includes("signingConfigs")) {
+    gradle = gradle.replace(
+      /(buildTypes\s*\{\s*release\s*\{)/,
+      '$1\n            if (System.getenv("CALI_KEYSTORE_PATH")) {\n                signingConfig signingConfigs.release\n            }'
+    );
     const signingBlock = [
       "    signingConfigs {",
       "        release {",
@@ -28,8 +32,7 @@ if (fs.existsSync(gradlePath)) {
       "    }",
       "    buildTypes {"
     ].join("\n");
-    gradle = gradle.replace("    buildTypes {", signingBlock);
-    gradle = gradle.replace("        release {", "        release {\n            signingConfig signingConfigs.release");
+    gradle = gradle.replace(/^[ \t]*buildTypes\s*\{/m, signingBlock);
   }
   fs.writeFileSync(gradlePath, gradle, "utf8");
   console.log(`==> Patched build.gradle -> v${versionName} (code ${versionCode}) + Release Signing`);
