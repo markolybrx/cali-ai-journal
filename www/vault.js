@@ -3,12 +3,18 @@
   const DB_NAME = "cali_vault_store";
   const STORE_NAME = "vaults";
   const RECORD_KEY = "primary";
+  const BACKUP_PATH = "Cali/cali-vault.enc.json";
   const ITERATIONS = 600000;
   const AAD_TEXT = "cali-vault-v1";
 
   let ramKey = null;
   let ramSaltB64 = null;
   let ramBrain = null;
+  let lastBackupStatus = { ok: false, path: "Documents/Cali/cali-vault.enc.json", at: null, error: null };
+
+  function getPlugins() {
+    return (window.Capacitor && window.Capacitor.Plugins) ? window.Capacitor.Plugins : {};
+  }
 
   function openDb() {
     return new Promise((resolve, reject) => {
@@ -67,6 +73,38 @@
     );
   }
 
+  async function syncBackupToAndroidStorage(env) {
+    const { Filesystem } = getPlugins();
+    if (!Filesystem || !Filesystem.writeFile) return lastBackupStatus;
+    const jsonText = JSON.stringify(env, null, 2) + "\n";
+    try {
+      const res = await Filesystem.writeFile({
+        path: BACKUP_PATH,
+        data: jsonText,
+        directory: "DOCUMENTS",
+        encoding: "utf8",
+        recursive: true
+      });
+      lastBackupStatus = { ok: true, path: "Documents/Cali/cali-vault.enc.json", uri: res && res.uri ? res.uri : null, at: new Date().toISOString(), error: null };
+      return lastBackupStatus;
+    } catch (err) {
+      try {
+        const fallback = await Filesystem.writeFile({
+          path: BACKUP_PATH,
+          data: jsonText,
+          directory: "DATA",
+          encoding: "utf8",
+          recursive: true
+        });
+        lastBackupStatus = { ok: true, path: "AppData/Cali/cali-vault.enc.json", uri: fallback && fallback.uri ? fallback.uri : null, at: new Date().toISOString(), error: null };
+        return lastBackupStatus;
+      } catch (err2) {
+        lastBackupStatus = { ok: false, path: "Documents/Cali/cali-vault.enc.json", uri: null, at: new Date().toISOString(), error: err2 && err2.message ? err2.message : String(err) };
+        return lastBackupStatus;
+      }
+    }
+  }
+
   function createDefaultBrain(seed) {
     const s = seed && typeof seed === "object" ? seed : {};
     return {
@@ -77,10 +115,18 @@
         onboardingComplete: Boolean(s.userName),
         location: { lat: 14.6760, lon: 121.0437, label: "Quezon City", exact_address: "", accuracy_m: null, source: "default", updated_at: null },
         models: { chat: "gemini-3.1-flash", liveVoice: "gemini-3.8-live" },
-        prefs: { theme: "monolith", accent: "marigold", quietHours: false, autoLockSec: 0, haptics: true, wakeLock: false }
+        prefs: { theme: "monolith", accent: "marigold", quietHours: false, autoLockSec: 0, haptics: true, wakeLock: false, autoBackup: true }
+      },
+      self_model: {
+        style_notes: "Warm, concise, observant, grounded, zero fluff.",
+        active_focus: [],
+        lessons_learned: [],
+        last_reflection: "",
+        total_learned_count: 0,
+        updated_at: null
       },
       memory_core: { nodes: [], edges: [], standing_rules: [] },
-      workspace: { tasks: [], pending_decisions: [], journal_entries: [] },
+      workspace: { tasks: [], pending_decisions: [], journal_entries: [], artifacts: [] },
       extended_brains: { coo_brain: {}, agent_brains: {}, projects: [] }
     };
   }
@@ -93,6 +139,7 @@
     const loc = p.location && typeof p.location === "object" ? p.location : {};
     const mod = p.models && typeof p.models === "object" ? p.models : {};
     const pref = p.prefs && typeof p.prefs === "object" ? p.prefs : {};
+    const sm = src.self_model && typeof src.self_model === "object" ? src.self_model : {};
     const mc = src.memory_core && typeof src.memory_core === "object" ? src.memory_core : {};
     const ws = src.workspace && typeof src.workspace === "object" ? src.workspace : {};
     const ext = src.extended_brains && typeof src.extended_brains === "object" ? src.extended_brains : {};
@@ -125,8 +172,17 @@
           quietHours: Boolean(pref.quietHours),
           autoLockSec: Number.isFinite(Number(pref.autoLockSec)) ? Number(pref.autoLockSec) : 0,
           haptics: pref.haptics !== false,
-          wakeLock: Boolean(pref.wakeLock)
+          wakeLock: Boolean(pref.wakeLock),
+          autoBackup: pref.autoBackup !== false
         }
+      },
+      self_model: {
+        style_notes: typeof sm.style_notes === "string" && sm.style_notes.trim() ? sm.style_notes : def.self_model.style_notes,
+        active_focus: Array.isArray(sm.active_focus) ? sm.active_focus.map(String).slice(0, 8) : [],
+        lessons_learned: Array.isArray(sm.lessons_learned) ? sm.lessons_learned.slice(0, 24) : [],
+        last_reflection: typeof sm.last_reflection === "string" ? sm.last_reflection : "",
+        total_learned_count: Number.isFinite(Number(sm.total_learned_count)) ? Number(sm.total_learned_count) : 0,
+        updated_at: typeof sm.updated_at === "string" ? sm.updated_at : null
       },
       memory_core: {
         nodes: Array.isArray(mc.nodes) ? mc.nodes : [],
@@ -136,7 +192,8 @@
       workspace: {
         tasks: Array.isArray(ws.tasks) ? ws.tasks : [],
         pending_decisions: Array.isArray(ws.pending_decisions) ? ws.pending_decisions : [],
-        journal_entries: Array.isArray(ws.journal_entries) ? ws.journal_entries : []
+        journal_entries: Array.isArray(ws.journal_entries) ? ws.journal_entries : [],
+        artifacts: Array.isArray(ws.artifacts) ? ws.artifacts : []
       },
       extended_brains: {
         coo_brain: ext.coo_brain && typeof ext.coo_brain === "object" ? ext.coo_brain : {},
@@ -169,6 +226,7 @@
     },
     isUnlocked() { return Boolean(ramKey && ramBrain); },
     getBrain() { return ramBrain; },
+    getLastBackupInfo() { return { ...lastBackupStatus }; },
     async initialize(passphrase, seed) {
       const salt = crypto.getRandomValues(new Uint8Array(16));
       const saltB64 = toB64(salt);
@@ -179,6 +237,7 @@
       ramKey = key;
       ramSaltB64 = saltB64;
       ramBrain = brain;
+      if (brain.profile.prefs.autoBackup !== false) await syncBackupToAndroidStorage(env);
       return ramBrain;
     },
     async unlock(passphrase, importedEnv) {
@@ -201,12 +260,15 @@
       ramBrain = normalized;
       const reSealed = await encryptEnvelope(ramKey, ramSaltB64, ramBrain);
       await idbPut(RECORD_KEY, reSealed);
+      if (ramBrain.profile.prefs.autoBackup !== false) await syncBackupToAndroidStorage(reSealed);
       return ramBrain;
     },
-    async seal() {
+    async seal(opts) {
       if (!ramKey || !ramSaltB64 || !ramBrain) return null;
       const env = await encryptEnvelope(ramKey, ramSaltB64, ramBrain);
       await idbPut(RECORD_KEY, env);
+      const shouldSync = !(opts && opts.skipDiskSync) && ramBrain.profile.prefs.autoBackup !== false;
+      if (shouldSync) await syncBackupToAndroidStorage(env);
       return env;
     },
     async rotatePassphrase(newPassphrase) {
@@ -218,11 +280,38 @@
       await idbPut(RECORD_KEY, env);
       ramKey = key;
       ramSaltB64 = saltB64;
+      if (ramBrain.profile.prefs.autoBackup !== false) await syncBackupToAndroidStorage(env);
       return env;
     },
     async exportEnvelope() {
       if (ramKey && ramBrain) return await this.seal();
       return await idbGet(RECORD_KEY);
+    },
+    async exportToDeviceAndShare() {
+      const env = await this.exportEnvelope();
+      if (!env) throw new Error("No vault available to export.");
+      const jsonText = JSON.stringify(env, null, 2) + "\n";
+      const { Filesystem, Share } = getPlugins();
+      if (Filesystem && Filesystem.writeFile) {
+        const status = await syncBackupToAndroidStorage(env);
+        let shareUrl = status.uri;
+        if (!shareUrl) {
+          const tmp = await Filesystem.writeFile({ path: "cali-vault.enc.json", data: jsonText, directory: "CACHE", encoding: "utf8" });
+          shareUrl = tmp && tmp.uri ? tmp.uri : null;
+        }
+        if (Share && Share.share && shareUrl) {
+          try {
+            await Share.share({ title: "Cali Encrypted Vault", text: "cali-vault.enc.json (AES-256-GCM)", url: shareUrl, dialogTitle: "Save or Share Vault Backup" });
+          } catch {}
+        }
+        return { ok: true, path: status.path, shared: Boolean(Share && Share.share && shareUrl) };
+      }
+      const blob = new Blob([jsonText], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "cali-vault.enc.json";
+      a.click();
+      return { ok: true, path: "Browser Downloads/cali-vault.enc.json", shared: false };
     },
     lock() {
       ramKey = null;
