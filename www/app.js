@@ -4,7 +4,7 @@
   const capPlugins = (window.Capacitor && window.Capacitor.Plugins) ? window.Capacitor.Plugins : {};
 
   const state = {
-    version: '0.11.0',
+    version: '0.11.1',
     activeScreen: 'lock-screen',
     screenHistory: [],
     hasVault: false,
