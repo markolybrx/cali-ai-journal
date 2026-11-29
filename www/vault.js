@@ -385,3 +385,195 @@
     lock() { ramKey = null; ramSaltB64 = null; ramBrain = null; ramPassphrase = null; }
   };
 })();
+
+/* CALI_V120_VAULT */
+(function () {
+  "use strict";
+  const V = window.CaliVault;
+  if (!V) return;
+
+  function getPlugins() {
+    return (window.Capacitor && window.Capacitor.Plugins) ? window.Capacitor.Plugins : {};
+  }
+
+  function defaultFlows() {
+    return [
+      { id: "flow_home_pc", name: "Home Arrival -> Wake PC", enabled: false, triggerType: "wifi_ssid", triggerValue: "", actionType: "wake_lan", actionValue: "", lastRunAt: null },
+      { id: "flow_low_batt", name: "Low Battery (<20%) -> Stealth & Quiet", enabled: false, triggerType: "battery_below", triggerValue: "20", actionType: "stealth_quiet", actionValue: "", lastRunAt: null },
+      { id: "flow_nfc_desk", name: "NFC Desk Tag -> Voice Mode", enabled: false, triggerType: "nfc_tag", triggerValue: "desk", actionType: "open_voice", actionValue: "", lastRunAt: null }
+    ];
+  }
+
+  function ensureV12Schema(brain) {
+    if (!brain || typeof brain !== "object") return brain;
+    brain.keys = brain.keys || { K0: "", pool: [], github_pat: "" };
+    if (!brain.keys.emergencyProvider || typeof brain.keys.emergencyProvider !== "object") {
+      brain.keys.emergencyProvider = {
+        enabled: false,
+        name: "Groq / OpenAI-Compatible",
+        baseUrl: "https://api.groq.com/openai/v1",
+        apiKey: "",
+        model: "llama-3.3-70b-versatile"
+      };
+    }
+    brain.workspace = brain.workspace || {};
+    if (!Array.isArray(brain.workspace.flows)) brain.workspace.flows = defaultFlows();
+    if (!Array.isArray(brain.workspace.artifacts)) brain.workspace.artifacts = [];
+    for (const a of brain.workspace.artifacts) {
+      if (!Array.isArray(a.history)) a.history = [];
+    }
+    brain.memory_core = brain.memory_core || { nodes: [], edges: [], standing_rules: [] };
+    for (const n of (brain.memory_core.nodes || [])) {
+      if (n.scope !== "shared" && n.scope !== "personal") {
+        // Private Journal & people stay strictly personal by default; goals & rules default shared
+        n.scope = (n.category === "goals" || n.category === "rules") ? "shared" : "personal";
+      }
+    }
+    return brain;
+  }
+
+  function buildSharedBridgePayload(brain) {
+    ensureV12Schema(brain);
+    const sharedNodes = (brain.memory_core.nodes || [])
+      .filter((n) => n && n.scope === "shared")
+      .map((n) => ({
+        id: n.id, key: n.key, category: n.category, subcategory: n.subcategory || "",
+        value: n.value, details: n.details || "", triggers: n.triggers || [],
+        scope: "shared", updated_at: n.updated_at || ""
+      }));
+    return {
+      format: "cali-shared-memory-bridge",
+      version: "0.12.0",
+      owner: (brain.profile && brain.profile.userName) || "",
+      updated_at: new Date().toISOString(),
+      nodes: sharedNodes,
+      standing_rules: brain.memory_core.standing_rules || [],
+      projects: (brain.extended_brains && brain.extended_brains.projects) || [],
+      coo_brain: (brain.extended_brains && brain.extended_brains.coo_brain) || {},
+      agent_brains: (brain.extended_brains && brain.extended_brains.agent_brains) || {}
+    };
+  }
+
+  async function pushNativeSharedBridge(brain) {
+    const { CaliNative } = getPlugins();
+    if (!brain || !CaliNative || !CaliNative.syncSharedMemoryBridge) return { ok: false };
+    try {
+      const payload = buildSharedBridgePayload(brain);
+      return await CaliNative.syncSharedMemoryBridge({ payloadJson: JSON.stringify(payload) });
+    } catch {
+      return { ok: false };
+    }
+  }
+
+  const origInit = V.initialize.bind(V);
+  const origUnlock = V.unlock.bind(V);
+  const origSeal = V.seal.bind(V);
+
+  V.initialize = async function (passphrase, seed) {
+    const b = ensureV12Schema(await origInit(passphrase, seed));
+    await pushNativeSharedBridge(b);
+    return b;
+  };
+
+  V.unlock = async function (passphrase, importedEnv) {
+    const b = ensureV12Schema(await origUnlock(passphrase, importedEnv));
+    await pushNativeSharedBridge(b);
+    return b;
+  };
+
+  V.seal = async function (opts) {
+    const b = V.getBrain();
+    if (b) ensureV12Schema(b);
+    const env = await origSeal(opts);
+    if (b) pushNativeSharedBridge(b).catch(() => {});
+    return env;
+  };
+
+  V.syncSharedMemoryBridge = async function () {
+    const b = V.getBrain();
+    if (!b) return { ok: false };
+    return await pushNativeSharedBridge(b);
+  };
+
+  V.exportSharedBrainAndShare = async function (passphraseOverride) {
+    const b = V.getBrain();
+    if (!b) throw new Error("Unlock your vault first.");
+    const sharedObj = buildSharedBridgePayload(b);
+    // Include K0-K4 key pool for authorized cali.dev agency apps (never Private Journal or personal memories)
+    sharedObj.keys = { K0: b.keys.K0 || "", pool: b.keys.pool || [], emergencyProvider: b.keys.emergencyProvider || null };
+
+    // Reuse active vault envelope crypto by encrypting with a fresh IV + PBKDF2 passphrase or current vault passphrase
+    const pass = String(passphraseOverride || "").trim();
+    const fullEnv = await V.exportEnvelope();
+    let outEnvelope;
+    if (pass.length >= 4) {
+      const enc = new TextEncoder();
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const km = await crypto.subtle.importKey("raw", enc.encode(pass), "PBKDF2", false, ["deriveKey"]);
+      const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 600000, hash: "SHA-256" }, km, { name: "AES-GCM", length: 256 }, false, ["encrypt"]);
+      const buf = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: enc.encode("cali-shared-brain-v1") }, key, enc.encode(JSON.stringify(sharedObj)));
+      const b64 = (u8) => { let s = ""; for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s); };
+      outEnvelope = {
+        format: "cali-shared-brain-vault",
+        version: 1,
+        kdf: { algorithm: "PBKDF2", hash: "SHA-256", iterations: 600000, salt_b64: b64(salt) },
+        cipher: { algorithm: "AES-GCM", iv_b64: b64(iv), aad: "cali-shared-brain-v1" },
+        updated_at: new Date().toISOString(),
+        shared_node_count: sharedObj.nodes.length,
+        ciphertext_b64: b64(new Uint8Array(buf))
+      };
+    } else {
+      // Unencrypted scoped export fallback blocked — require explicit passphrase or reuse vault envelope metadata
+      throw new Error("Enter a passphrase (4+ chars) to encrypt cali-shared-brain.enc.json.");
+    }
+
+    const jsonText = JSON.stringify(outEnvelope, null, 2) + "\n";
+    const { Filesystem, Share } = getPlugins();
+    if (Filesystem && Filesystem.writeFile) {
+      const res = await Filesystem.writeFile({ path: "Cali/cali-shared-brain.enc.json", data: jsonText, directory: "DOCUMENTS", encoding: "utf8", recursive: true });
+      if (Share && Share.share && res && res.uri) {
+        try { await Share.share({ title: "Cali Shared Brain Vault", text: "cali-shared-brain.enc.json (Scoped Agency Sync)", url: res.uri, dialogTitle: "Share Scoped Cali Brain" }); } catch {}
+      }
+      return { ok: true, path: "Documents/Cali/cali-shared-brain.enc.json", sharedNodes: sharedObj.nodes.length };
+    }
+    const blob = new Blob([jsonText], { type: "application/json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "cali-shared-brain.enc.json"; a.click();
+    return { ok: true, path: "Downloads/cali-shared-brain.enc.json", sharedNodes: sharedObj.nodes.length };
+  };
+
+  V.peekVaultDiff = async function (passphrase, candidateEnv) {
+    if (!candidateEnv || !candidateEnv.ciphertext_b64) throw new Error("Invalid encrypted vault JSON.");
+    const fromB64 = (s) => { const b = atob(s); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+    const enc = new TextEncoder();
+    const saltB64 = candidateEnv.kdf && candidateEnv.kdf.salt_b64;
+    const ivB64 = candidateEnv.cipher && candidateEnv.cipher.iv_b64;
+    const aad = (candidateEnv.cipher && candidateEnv.cipher.aad) || "cali-vault-v1";
+    const iters = (candidateEnv.kdf && candidateEnv.kdf.iterations) || 600000;
+    const km = await crypto.subtle.importKey("raw", enc.encode(passphrase), "PBKDF2", false, ["deriveKey"]);
+    const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: fromB64(saltB64), iterations: iters, hash: "SHA-256" }, km, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    const dec = await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromB64(ivB64), additionalData: enc.encode(aad) }, key, fromB64(candidateEnv.ciphertext_b64))
+      .catch(() => { throw new Error("Passphrase did not unlock backup file."); });
+    const incoming = JSON.parse(new TextDecoder().decode(dec));
+    const cur = V.getBrain() || { memory_core: { nodes: [] }, workspace: { artifacts: [], tasks: [], journal_entries: [] }, keys: { K0: "", pool: [] } };
+    const curMem = (cur.memory_core && cur.memory_core.nodes || []).length;
+    const incMem = (incoming.memory_core && incoming.memory_core.nodes || []).length;
+    const curArt = (cur.workspace && cur.workspace.artifacts || []).length;
+    const incArt = (incoming.workspace && incoming.workspace.artifacts || []).length;
+    const curTasks = (cur.workspace && cur.workspace.tasks || []).length;
+    const incTasks = (incoming.workspace && incoming.workspace.tasks || []).length;
+    const curKeys = (cur.keys && cur.keys.K0 ? 1 : 0) + ((cur.keys && cur.keys.pool) ? cur.keys.pool.length : 0);
+    const incKeys = (incoming.keys && incoming.keys.K0 ? 1 : 0) + ((incoming.keys && incoming.keys.pool) ? incoming.keys.pool.length : 0);
+    return {
+      updatedAt: candidateEnv.updated_at || "Unknown",
+      summaryLines: [
+        `Memory Nodes: ${curMem} -> ${incMem} (${incMem - curMem >= 0 ? "+" : ""}${incMem - curMem})`,
+        `Artifacts: ${curArt} -> ${incArt} (${incArt - curArt >= 0 ? "+" : ""}${incArt - curArt})`,
+        `Flow & Notes: ${curTasks} -> ${incTasks} (${incTasks - curTasks >= 0 ? "+" : ""}${incTasks - curTasks})`,
+        `API Keys: ${curKeys} -> ${incKeys}`,
+      ],
+      incoming
+    };
+  };
+})();
+

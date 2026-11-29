@@ -179,6 +179,27 @@
         } catch (err) { clearTimeout(tm); lastErrorMsg = `${model}: ${err && err.message ? err.message : "Network/Timeout"}`; await sleep(180); }
       }
     }
+    if (!imgDataUrl && brain && brain.keys && brain.keys.emergencyProvider && brain.keys.emergencyProvider.enabled && brain.keys.emergencyProvider.apiKey) {
+      try {
+        const ep = brain.keys.emergencyProvider;
+        const base = String(ep.baseUrl || "https://api.groq.com/openai/v1").replace(/\/+$/, "");
+        const epModel = String(ep.model || "llama-3.3-70b-versatile").trim();
+        const msgs = [];
+        if (sysPrompt) msgs.push({ role: "system", content: sysPrompt });
+        msgs.push({ role: "user", content: typeof payloadObj === "string" ? payloadObj : JSON.stringify(payloadObj) });
+        const epBody = { model: epModel, messages: msgs, temperature: o.temperature ?? 0.42, max_tokens: o.maxTokens || 2048 };
+        if (!o.plainText) epBody.response_format = { type: "json_object" };
+        const epRes = await fetch(base + "/chat/completions", { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + ep.apiKey.trim() }, body: JSON.stringify(epBody) });
+        if (epRes.ok) {
+          const epJson = await epRes.json();
+          const rawEp = String(epJson?.choices?.[0]?.message?.content || "").trim();
+          if (rawEp) {
+            const parsedEp = o.plainText ? rawEp : JSON.parse(rawEp.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim());
+            return { data: parsedEp, model: epModel + " (Emergency)", usedFailover: true, keySlot: "BACKUP" };
+          }
+        }
+      } catch {}
+    }
     const outErr = new Error(`All configured models & keys paused (${lastErrorMsg})`);
     outErr.isQuotaOrCapacity = quotaExhausted;
     throw outErr;
@@ -387,6 +408,10 @@
     const safeDelay = Math.max(15000, Math.min(delayMs || 65000, 15 * 60 * 1000));
     if (activeWakeTimers.has(jobId)) clearTimeout(activeWakeTimers.get(jobId));
     activeWakeTimers.set(jobId, setTimeout(() => { activeWakeTimers.delete(jobId); if (window.CaliVault.isUnlocked()) runDeepResearchJob(jobId).catch(() => {}); }, safeDelay));
+    const { CaliNative } = getPlugins();
+    const bNow = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    const jNow = bNow && bNow.workspace && bNow.workspace.research_jobs ? bNow.workspace.research_jobs.find((x) => x.id === jobId) : null;
+    if (CaliNative && CaliNative.scheduleResearchWake) { try { CaliNative.scheduleResearchWake({ delayMs: safeDelay, jobId, topic: jNow ? jNow.topic : "Deep Research", active: true }); } catch {} }
   }
 
   async function runDeepResearchJob(jobId) {
@@ -553,7 +578,7 @@
     const mime = String(input.mime || (format === "json" ? "application/json" : format === "csv" ? "text/csv" : format === "html" ? "text/html" : format === "md" ? "text/markdown" : format.startsWith("image") ? format : "text/plain"));
     const isImage = mime.startsWith("image/") || String(input.content || "").startsWith("data:image/"), content = String(input.content ?? "");
     let art = input.id ? list.find((a) => a.id === input.id) : list.find((a) => a.title.toLowerCase() === title.toLowerCase());
-    if (art) { art.title = title; art.format = format; art.mime = mime; art.is_image = isImage; art.content = content; art.updated_at = now; if (input.filename) art.filename = input.filename; }
+    if (art) { if (art.content && art.content !== content && !art.is_image) { art.history = Array.isArray(art.history) ? art.history : []; art.history.unshift({ title: art.title, content: art.content, at: art.updated_at || now, by: "snapshot" }); art.history = art.history.slice(0, 5); } art.title = title; art.format = format; art.mime = mime; art.is_image = isImage; art.content = content; art.updated_at = now; if (input.filename) art.filename = input.filename; }
     else { art = { id: uid("art"), title, filename: input.filename || sanitizeFilename(title, isImage ? "jpg" : format), format, mime, is_image: isImage, content, created_at: now, updated_at: now }; list.unshift(art); }
     await window.CaliVault.seal(); return art;
   }
@@ -579,7 +604,7 @@
     const sysPrompt = "You are Cali acting as a live co-editor inside Artifacts Studio. Return ONLY valid JSON: {\"reply\":\"short explanation\",\"updated\":true,\"title\":\"...\",\"content\":\"FULL complete updated file content — never truncate\",\"lesson\":\"optional short takeaway\"}. If the user only asks a question without edits, set updated:false.";
     const out = await callGeminiWithFailover(brain, sysPrompt, { artifact: { title: art.title, format: art.format, is_image: art.is_image, content: art.is_image ? "[Image artifact]" : art.content }, self_model: brain.self_model, web_results: webResults, local_clock: getLocalTimeContext(), instruction: cleanInst }, art.is_image ? art.content : null, { maxTokens: 4096 });
     const res = out.data || {};
-    if (res.updated && !art.is_image && typeof res.content === "string" && res.content.trim()) { art.content = res.content; if (typeof res.title === "string" && res.title.trim()) art.title = res.title.trim(); art.updated_at = new Date().toISOString(); }
+    if (res.updated && !art.is_image && typeof res.content === "string" && res.content.trim()) { art.history = Array.isArray(art.history) ? art.history : []; art.history.unshift({ title: art.title, content: art.content, at: art.updated_at || new Date().toISOString(), by: "Before Co-Pilot edit" }); art.history = art.history.slice(0, 5); art.content = res.content; if (typeof res.title === "string" && res.title.trim()) art.title = res.title.trim(); art.updated_at = new Date().toISOString(); }
     if (typeof res.lesson === "string" && res.lesson.trim()) applySelfLearning(brain, { lesson: res.lesson.trim() });
     await window.CaliVault.seal();
     return { artifact: art, reply: res.reply || (res.updated ? "Artifact updated." : "Reviewed."), updated: Boolean(res.updated), model: out.model, usedFailover: out.usedFailover };
@@ -723,7 +748,23 @@
     return { result: { ok: false, error: "Unknown tool" }, mutated: false };
   }
 
+  function getKeyHealthSnapshot(brain) {
+    if (!brain || !brain.keys) return [];
+    const list = [];
+    if (brain.keys.K0) list.push({ slot: "K0", key: brain.keys.K0.trim() });
+    (brain.keys.pool || []).forEach((k, i) => { if (k && k.trim()) list.push({ slot: "K" + (i + 1), key: k.trim() }); });
+    const now = Date.now();
+    return list.map(({ slot, key }) => {
+      const e = getKeyEntry(key);
+      const rpm = e.timestamps.filter((t) => now - t < 60000).length;
+      const cdSec = Math.ceil(Math.max(0, e.cooldownUntil - now) / 1000);
+      const masked = key.length > 10 ? (key.slice(0, 5) + "..." + key.slice(-4)) : "****";
+      return { slot, masked, rpm, cooldownSec: cdSec, lastStatus: e.lastStatus, status: cdSec > 0 ? ("Cooling " + cdSec + "s") : (e.lastStatus === 429 ? "Rate-limited" : "Ready") };
+    });
+  }
+
   window.CaliBrain = {
+    getKeyHealthSnapshot,
     LIVE_VOICE_TOOLS,
     setResearchListener(fn) { researchListener = fn; },
     setUiActionListener(fn) { uiActionListener = fn; },
@@ -829,3 +870,255 @@
     }
   };
 })();
+
+/* CALI_V120_BRAIN */
+(function () {
+  "use strict";
+  const B = window.CaliBrain;
+  if (!B) return;
+
+  function getPlugins() {
+    return (window.Capacitor && window.Capacitor.Plugins) ? window.Capacitor.Plugins : {};
+  }
+
+  // Track B: Clean Line Diff Engine for Artifact & Vault Snapshot Diff Viewer
+  B.computeLineDiff = function (oldText, newText) {
+    const a = String(oldText || "").split(/\r?\n/);
+    const b = String(newText || "").split(/\r?\n/);
+    const out = [];
+    const maxLen = Math.max(a.length, b.length);
+    let i = 0, j = 0;
+    while (i < a.length || j < b.length) {
+      if (i < a.length && j < b.length && a[i] === b[j]) {
+        out.push({ type: "same", text: a[i] }); i++; j++;
+      } else if (j < b.length && (i >= a.length || a.slice(i, i + 4).indexOf(b[j]) === -1)) {
+        out.push({ type: "add", text: b[j] }); j++;
+      } else if (i < a.length) {
+        out.push({ type: "del", text: a[i] }); i++;
+      }
+      if (out.length > maxLen * 2 + 40) break;
+    }
+    return out;
+  };
+
+  B.restoreArtifactSnapshot = async function (artifactId, snapIndex) {
+    const brain = window.CaliVault.getBrain();
+    if (!brain) throw new Error("Vault locked.");
+    const art = (brain.workspace.artifacts || []).find((a) => a.id === artifactId);
+    if (!art || !Array.isArray(art.history) || !art.history[snapIndex]) throw new Error("Snapshot not found.");
+    const snap = art.history[snapIndex];
+    const currentCopy = { title: art.title, content: art.content, at: art.updated_at || new Date().toISOString(), by: "Before restore" };
+    art.title = snap.title || art.title;
+    art.content = snap.content;
+    art.updated_at = new Date().toISOString();
+    art.history.splice(snapIndex, 1);
+    art.history.unshift(currentCopy);
+    art.history = art.history.slice(0, 5);
+    await window.CaliVault.seal();
+    return art;
+  };
+
+  // Track A: Consume Scoped Updates pushed by Cali Agency via Signature ContentProvider
+  B.consumeAgencyMemoryUpdates = async function () {
+    const { CaliNative } = getPlugins();
+    const brain = window.CaliVault.getBrain();
+    if (!brain || !CaliNative || !CaliNative.consumeAgencyUpdates) return { ok: false, count: 0 };
+    try {
+      const res = await CaliNative.consumeAgencyUpdates();
+      const updates = (res && Array.isArray(res.updates)) ? res.updates : [];
+      let added = 0;
+      for (const u of updates) {
+        if (!u || !u.value) continue;
+        const node = B.upsertMemoryInBrain(brain, {
+          key: u.key || ("agency." + Date.now()),
+          category: u.category || "goals",
+          subcategory: u.source_app || "cali_agency",
+          value: String(u.value),
+          details: String(u.details || u.value)
+        });
+        if (node) { node.scope = "shared"; added++; }
+      }
+      if (added > 0) await window.CaliVault.seal();
+      return { ok: true, count: added };
+    } catch {
+      return { ok: false, count: 0 };
+    }
+  };
+
+  // Track B: Play-Protect-Safe GitHub Releases Self-Updater
+  B.checkGithubReleaseUpdate = async function (currentVer) {
+    const cur = String(currentVer || "0.12.0").replace(/^v/i, "");
+    const url = "https://api.github.com/repos/markolybrx/cali-ai-journal/releases/latest";
+    const res = await fetch(url, { headers: { Accept: "application/vnd.github+json" } });
+    if (res.status === 404) {
+      return { ok: true, hasUpdate: false, currentVersion: cur, latestVersion: cur, note: "No GitHub Release published yet. Builds are in Actions Artifacts." };
+    }
+    if (!res.ok) throw new Error("GitHub Releases API HTTP " + res.status);
+    const rel = await res.json();
+    const latest = String(rel.tag_name || rel.name || cur).replace(/^v/i, "");
+    const apkAsset = Array.isArray(rel.assets) ? rel.assets.find((a) => /\.apk$/i.test(a.name || "")) : null;
+    const toNums = (v) => v.split(".").map((n) => parseInt(n, 10) || 0);
+    const a = toNums(cur), b = toNums(latest);
+    let newer = false;
+    for (let i = 0; i < 3; i++) {
+      if ((b[i] || 0) > (a[i] || 0)) { newer = true; break; }
+      if ((b[i] || 0) < (a[i] || 0)) break;
+    }
+    return {
+      ok: true,
+      hasUpdate: newer,
+      currentVersion: cur,
+      latestVersion: latest,
+      releaseUrl: (apkAsset && apkAsset.browser_download_url) || rel.html_url || "https://github.com/markolybrx/cali-ai-journal/releases",
+      notes: String(rel.body || "").slice(0, 320),
+      apkName: apkAsset ? apkAsset.name : ""
+    };
+  };
+
+  // Track C: On-Device Calendar, Contacts, Alarms, Dial/SMS & Media Controller
+  B.getCalendarEvents = async function (days, requestPerm) {
+    const { CaliAndroidData } = getPlugins();
+    if (!CaliAndroidData || !CaliAndroidData.getUpcomingEvents) return { ok: false, events: [], error: "Requires Android APK" };
+    return await CaliAndroidData.getUpcomingEvents({ days: days || 7, requestPerm: Boolean(requestPerm) });
+  };
+  B.addCalendarEvent = async function (evt) {
+    const { CaliAndroidData } = getPlugins();
+    if (!CaliAndroidData || !CaliAndroidData.addCalendarEvent) return { ok: false, error: "Requires Android APK" };
+    return await CaliAndroidData.addCalendarEvent(evt || {});
+  };
+  B.searchContactsNative = async function (query, requestPerm) {
+    const { CaliAndroidData } = getPlugins();
+    if (!CaliAndroidData || !CaliAndroidData.searchContacts) return { ok: false, contacts: [], error: "Requires Android APK" };
+    return await CaliAndroidData.searchContacts({ query: String(query || ""), requestPerm: Boolean(requestPerm) });
+  };
+  B.setSystemAlarmNative = async function (hour, minute, message) {
+    const { CaliAndroidData } = getPlugins();
+    if (!CaliAndroidData || !CaliAndroidData.setSystemAlarm) return { ok: false, error: "Requires Android APK" };
+    return await CaliAndroidData.setSystemAlarm({ hour, minute, message: message || "Cali Alarm" });
+  };
+  B.dialContactNative = async function (phone) {
+    const { CaliAndroidData } = getPlugins();
+    if (!CaliAndroidData || !CaliAndroidData.dialNumber) return { ok: false };
+    return await CaliAndroidData.dialNumber({ phone });
+  };
+  B.draftSmsNative = async function (phone, body) {
+    const { CaliAndroidData } = getPlugins();
+    if (!CaliAndroidData || !CaliAndroidData.draftSms) return { ok: false };
+    return await CaliAndroidData.draftSms({ phone, body: body || "" });
+  };
+  B.controlMediaNative = async function (action) {
+    const { CaliAndroidData } = getPlugins();
+    if (!CaliAndroidData || !CaliAndroidData.controlMedia) return { ok: false };
+    return await CaliAndroidData.controlMedia({ action: action || "play_pause" });
+  };
+
+  // Track C: "Cali Flows" Local Deterministic Automation Engine (0 LLM Tokens)
+  B.runCaliFlow = async function (flowId) {
+    const brain = window.CaliVault.getBrain();
+    if (!brain || !Array.isArray(brain.workspace.flows)) return { ok: false, error: "No flows found" };
+    const flow = brain.workspace.flows.find((f) => f.id === flowId);
+    if (!flow) return { ok: false, error: "Flow not found" };
+    const act = flow.actionType;
+    const val = String(flow.actionValue || "").trim();
+    let detail = "Executed";
+    if (act === "wake_lan") {
+      const r = await B.wakeLanDevice(val);
+      detail = r && r.ok ? ("Wake packet sent to " + val) : (r.error || "Enter a MAC address in Flow");
+    } else if (act === "stealth_quiet") {
+      brain.profile.prefs.quietHours = true;
+      document.body.classList.add("cinema-stealth");
+      await B.syncHomeWidget(brain);
+      detail = "Quiet Hours & Cinema Stealth enabled";
+    } else if (act === "open_voice") {
+      if (window.__caliV11Launch) window.__caliV11Launch("voice", false);
+      else if (typeof launchVoiceHud === "function") launchVoiceHud(null);
+      detail = "Launched Live Voice";
+    } else if (act === "open_sight") {
+      if (window.CaliSightUI && window.CaliSightUI.open) window.CaliSightUI.open("guide");
+      detail = "Launched Cali Sight";
+    } else if (act === "media_play_pause") {
+      await B.controlMediaNative("play_pause");
+      detail = "Toggled Media Play/Pause";
+    } else if (act === "start_research" && val) {
+      await B.startDeepResearch(val);
+      detail = "Started Deep Research: " + val;
+    } else if (act === "set_alarm") {
+      const m = val.match(/^(\d{1,2}):(\d{2})/);
+      await B.setSystemAlarmNative(m ? parseInt(m[1], 10) : 7, m ? parseInt(m[2], 10) : 0, flow.name);
+      detail = "Alarm dialog opened";
+    }
+    flow.lastRunAt = new Date().toISOString();
+    await window.CaliVault.seal();
+    return { ok: true, flow: flow.name, detail };
+  };
+
+  B.evaluateCaliFlows = async function (triggerType, triggerValue) {
+    const brain = window.CaliVault.getBrain();
+    if (!brain || !Array.isArray(brain.workspace.flows)) return [];
+    const results = [];
+    const now = Date.now();
+    for (const f of brain.workspace.flows) {
+      if (!f.enabled || f.triggerType !== triggerType) continue;
+      if (f.lastRunAt && (now - new Date(f.lastRunAt).getTime()) < 5 * 60 * 1000) continue;
+      let matched = false;
+      if (triggerType === "wifi_ssid" && f.triggerValue && String(triggerValue || "").toLowerCase().includes(f.triggerValue.toLowerCase())) matched = true;
+      else if (triggerType === "battery_below" && Number(triggerValue) > 0 && Number(triggerValue) <= Number(f.triggerValue || 20)) matched = true;
+      else if (triggerType === "nfc_tag" && (!f.triggerValue || String(triggerValue || "").toLowerCase().includes(f.triggerValue.toLowerCase()))) matched = true;
+      else if (triggerType === "charging" && Boolean(triggerValue) === (String(f.triggerValue || "true") === "true")) matched = true;
+      if (matched) results.push(await B.runCaliFlow(f.id));
+    }
+    return results;
+  };
+
+  // Register new Track C Voice Tools & extend executeVoiceTool
+  if (Array.isArray(B.LIVE_VOICE_TOOLS) && B.LIVE_VOICE_TOOLS[0] && Array.isArray(B.LIVE_VOICE_TOOLS[0].functionDeclarations)) {
+    const decls = B.LIVE_VOICE_TOOLS[0].functionDeclarations;
+    const extras = [
+      { name: "get_calendar_events", description: "Read upcoming events from the user's on-device Android Calendar.", parameters: { type: "OBJECT", properties: { days: { type: "INTEGER" } } } },
+      { name: "add_calendar_event", description: "Open native Android Calendar to save an event.", parameters: { type: "OBJECT", properties: { title: { type: "STRING" }, location: { type: "STRING" } }, required: ["title"] } },
+      { name: "find_contact", description: "Search on-device Android Contacts by name.", parameters: { type: "OBJECT", properties: { query: { type: "STRING" } }, required: ["query"] } },
+      { name: "set_system_alarm", description: "Set a native Android system clock alarm.", parameters: { type: "OBJECT", properties: { hour: { type: "INTEGER" }, minute: { type: "INTEGER" }, message: { type: "STRING" } }, required: ["hour", "minute"] } },
+      { name: "control_media", description: "Control phone music playback (play_pause, next, previous, volume_up, volume_down).", parameters: { type: "OBJECT", properties: { action: { type: "STRING" } }, required: ["action"] } }
+    ];
+    for (const ex of extras) {
+      if (!decls.some((d) => d.name === ex.name)) decls.push(ex);
+    }
+  }
+
+  const origExecVoice = B.executeVoiceTool;
+  B.executeVoiceTool = async function (name, args) {
+    const a = args || {};
+    if (name === "get_calendar_events") return { result: await B.getCalendarEvents(a.days || 7, true), mutated: false, label: "Calendar checked" };
+    if (name === "add_calendar_event") return { result: await B.addCalendarEvent(a), mutated: false, label: "Calendar opened" };
+    if (name === "find_contact") return { result: await B.searchContactsNative(a.query || "", true), mutated: false, label: "Contacts checked" };
+    if (name === "set_system_alarm") return { result: await B.setSystemAlarmNative(a.hour, a.minute, a.message), mutated: false, label: "Alarm set" };
+    if (name === "control_media") return { result: await B.controlMediaNative(a.action || "play_pause"), mutated: false, label: "Media controlled" };
+    return await origExecVoice(name, args);
+  };
+
+  // Tier-0 Fast-Path extension for Calendar, Media & Alarms inside runChatTurn
+  const origChatTurn = B.runChatTurn.bind(B);
+  B.runChatTurn = async function (userMessage, opts) {
+    const clean = String(userMessage || "").toLowerCase().trim().replace(/[.!?]+$/g, "");
+    if (/^(pause|play|resume)\s+(my\s+)?(music|spotify|media|audio|song)$/i.test(clean)) {
+      await B.controlMediaNative("play_pause");
+      return { response: { status: "ok", message: "Toggled your media playback.", suggested_replies: [] }, model: "Tier-0 Native (0 tokens)", usedFailover: false, keySlot: "LOCAL", executed: ["Media toggled"], stagedCount: 0 };
+    }
+    if (/^(next|skip)\s+(track|song|music)$/i.test(clean)) {
+      await B.controlMediaNative("next");
+      return { response: { status: "ok", message: "Skipped to the next track.", suggested_replies: [] }, model: "Tier-0 Native (0 tokens)", usedFailover: false, keySlot: "LOCAL", executed: ["Next track"], stagedCount: 0 };
+    }
+    const alarmMatch = clean.match(/^set\s+(?:an?\s+)?alarm\s+(?:for\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i);
+    if (alarmMatch) {
+      let hr = parseInt(alarmMatch[1], 10);
+      const mn = parseInt(alarmMatch[2] || "0", 10);
+      const ap = (alarmMatch[3] || "").toLowerCase();
+      if (ap === "pm" && hr < 12) hr += 12;
+      if (ap === "am" && hr === 12) hr = 0;
+      await B.setSystemAlarmNative(hr, mn, "Cali Alarm");
+      return { response: { status: "ok", message: `Opened Android Clock to set your ${String(hr).padStart(2, "0")}:${String(mn).padStart(2, "0")} alarm.`, suggested_replies: [] }, model: "Tier-0 Native (0 tokens)", usedFailover: false, keySlot: "LOCAL", executed: ["Alarm opened"], stagedCount: 0 };
+    }
+    return await origChatTurn(userMessage, opts);
+  };
+})();
+

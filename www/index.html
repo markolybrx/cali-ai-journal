@@ -22,7 +22,7 @@
     .text-accent { color: var(--text-accent, #FFB732); }
     .chat-box:empty::before { content: attr(data-placeholder); opacity: 0.48; pointer-events: none; }
   
-/* === Cali v0.11.4 Addon Styles === */
+/* === Cali v0.12.0 Addon Styles === */
 body.cinema-stealth, body.cinema-stealth #app-shell {
   background-color: #000000 !important;
   color: #8E8C88 !important;
@@ -98,6 +98,62 @@ body.popup-mode #app-shell {
   background: rgba(229, 207, 168, 0.16);
 }
 
+
+/* === Cali v0.12.0 Tracks A+B+C Styles === */
+.v12-media-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  border-radius: 16px;
+  border: 1px solid rgba(155, 150, 164, 0.2);
+  background: rgba(155, 150, 164, 0.06);
+}
+.v12-media-btns { display: flex; align-items: center; gap: 6px; }
+.v12-mini-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  padding: 6px 10px; border-radius: 999px; font-size: 11px; font-weight: 600;
+  border: 1px solid rgba(155, 150, 164, 0.24); background: rgba(155, 150, 164, 0.08);
+  color: inherit; cursor: pointer;
+}
+.v12-screen {
+  position: absolute; inset: 0; z-index: 72;
+  display: flex; flex-direction: column;
+  background: #0E0D11; color: #F2EFE9;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.v12-screen.hidden { display: none !important; }
+.v12-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,0.09); flex-shrink: 0;
+}
+.v12-tabs {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+  padding: 10px 16px 0; flex-shrink: 0;
+}
+.v12-tab {
+  padding: 8px 6px; border-radius: 10px; font-size: 11.5px; font-weight: 600;
+  border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.04); color: #9B96A4; cursor: pointer;
+}
+.v12-tab.active { background: #E5CFA8; color: #17141C; border-color: transparent; }
+.v12-scroll { flex: 1; overflow-y: auto; padding: 14px 16px 32px; display: flex; flex-direction: column; gap: 10px; }
+.v12-card {
+  border-radius: 16px; border: 1px solid rgba(255,255,255,0.1);
+  background: rgba(255,255,255,0.035); padding: 13px; display: flex; flex-direction: column; gap: 8px;
+}
+.v12-diff-pre {
+  margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; line-height: 1.5;
+  border-radius: 14px; border: 1px solid rgba(255,255,255,0.1); background: #09080C; padding: 10px; overflow-x: auto;
+}
+.v12-diff-add { display: block; background: rgba(52, 211, 153, 0.14); color: #A7F3D0; padding: 1px 6px; border-radius: 4px; }
+.v12-diff-del { display: block; background: rgba(244, 63, 94, 0.16); color: #FECDD3; padding: 1px 6px; border-radius: 4px; }
+.v12-diff-same { display: block; color: #9B96A4; padding: 1px 6px; }
+.v12-pill-ok { color: #34D399; border-color: rgba(52,211,153,0.35); background: rgba(52,211,153,0.12); }
+.v12-pill-warn { color: #FBBF24; border-color: rgba(251,191,36,0.35); background: rgba(251,191,36,0.12); }
+
 </style>
 </head>
 <body class="bg-[#09090B] text-[#F5F2EB] font-sans antialiased flex justify-center select-none">
@@ -130,7 +186,7 @@ body.popup-mode #app-shell {
           <button id="vault-submit-btn" type="submit" class="w-full py-3 rounded-full bg-[#E7D5B8] text-[#141210] text-[13px] font-semibold cursor-pointer">Create &amp; Seal Vault</button>
           <div class="flex items-center justify-between pt-1">
             <label class="inline-flex items-center gap-1.5 text-[11px] text-amber-300 underline cursor-pointer"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span>Import cali-vault.enc.json</span><input id="vault-import-input" type="file" accept=".json" class="hidden" /></label>
-            <span class="text-[11px] opacity-55 font-mono">cali.dev • v0.11.4</span>
+            <span class="text-[11px] opacity-55 font-mono">cali.dev • v0.12.0</span>
           </div>
         </form>
       </div>
@@ -289,6 +345,36 @@ body.popup-mode #app-shell {
 
     <!-- FULL-SCREEN LIVE VOICE OVERLAY -->
     
+
+<!-- === CALI v0.12.0 FULL-SCREEN HUB (FLOWS / CALENDAR & CONTACTS / AGENCY BRIDGE) === -->
+<div id="v12-hub-screen" class="v12-screen hidden" aria-label="Cali Ecosystem Hub">
+  <div class="v12-bar">
+    <div>
+      <div style="font-size:15px;font-weight:700;">Cali Ecosystem Hub</div>
+      <div style="font-size:11px;opacity:0.6;">v0.12.0 • Flows, Android Data &amp; Agency Memory Bridge</div>
+    </div>
+    <button id="v12-hub-close" type="button" class="v12-mini-btn">Close</button>
+  </div>
+  <div class="v12-tabs">
+    <button class="v12-tab active" data-v12-tab="flows" type="button">Cali Flows</button>
+    <button class="v12-tab" data-v12-tab="android" type="button">Calendar</button>
+    <button class="v12-tab" data-v12-tab="bridge" type="button">Agency Bridge</button>
+  </div>
+  <div id="v12-hub-body" class="v12-scroll"></div>
+</div>
+
+<!-- === CALI v0.12.0 FULL-SCREEN SNAPSHOT DIFF VIEWER === -->
+<div id="v12-diff-screen" class="v12-screen hidden" aria-label="Snapshot Diff Viewer">
+  <div class="v12-bar">
+    <div>
+      <div id="v12-diff-title" style="font-size:15px;font-weight:700;">Snapshot Diff Viewer</div>
+      <div id="v12-diff-sub" style="font-size:11px;opacity:0.6;">Line-by-line comparison &amp; 1-tap restore</div>
+    </div>
+    <button id="v12-diff-close" type="button" class="v12-mini-btn">Close</button>
+  </div>
+  <div id="v12-diff-body" class="v12-scroll"></div>
+</div>
+
 <div id="sight-screen" class="hidden" aria-label="Cali Sight">
   <video id="sight-video" autoplay playsinline muted></video>
   <canvas id="sight-canvas" class="hidden"></canvas>
@@ -475,7 +561,7 @@ body.popup-mode #app-shell {
     <!-- FULL-SCREEN 4-TAB CONTROL CENTER -->
     <div id="settings-drawer" class="absolute inset-0 z-50 hidden flex-col backdrop-blur-2xl p-5">
       <div class="shrink-0 flex items-center justify-between pb-3 border-b border-current/10">
-        <div><h3 class="text-[17px] font-semibold leading-none">Control Center</h3><p class="text-[11px] opacity-60 mt-1">v0.11.4 Release • cali.dev</p></div>
+        <div><h3 class="text-[17px] font-semibold leading-none">Control Center</h3><p class="text-[11px] opacity-60 mt-1">v0.12.0 Release • cali.dev</p></div>
         <span class="text-[10px] opacity-45 font-mono">Back to return</span>
       </div>
       <div class="shrink-0 grid grid-cols-2 gap-2 py-3">
@@ -2032,6 +2118,536 @@ body.popup-mode #app-shell {
   window.CaliSightUI = { open: openSight, close: closeSight, triggerPeek: triggerOneTapScreenPeek };
   mountInAppControls();
   refreshOverlayState();
+})();
+</script>
+
+
+<script id="cali-v012-addon">
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const v12 = {
+    hubOpen: false,
+    hubTab: 'flows',
+    diffOpen: false,
+    calEvents: [],
+    contacts: [],
+    updateInfo: null,
+  };
+
+  function h() { return window.__caliHost || {}; }
+  function toast(msg) {
+    if (h().showToast) h().showToast(msg);
+    else if (typeof showToast === 'function') showToast(msg);
+  }
+  function escHtml(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  // === 1. DASHBOARD INLINE MEDIA + ECOSYSTEM HUB STRIP ===
+  function mountDashboardV12Strip() {
+    const parityBar = $('v11-parity-bar');
+    if (!parityBar || !parityBar.parentElement || $('v12-media-strip')) return;
+    const strip = document.createElement('div');
+    strip.id = 'v12-media-strip';
+    strip.className = 'v12-media-strip';
+    strip.innerHTML = [
+      '<div class="v12-media-btns">',
+      '  <button id="v12-med-prev" type="button" class="v12-mini-btn" title="Previous Track" aria-label="Previous">',
+      '    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>',
+      '  </button>',
+      '  <button id="v12-med-play" type="button" class="v12-mini-btn" title="Play or Pause" aria-label="Play Pause">',
+      '    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><polygon points="6 4 14 12 6 20 6 4"/><line x1="18" y1="5" x2="18" y2="19"/></svg>',
+      '  </button>',
+      '  <button id="v12-med-next" type="button" class="v12-mini-btn" title="Next Track" aria-label="Next">',
+      '    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>',
+      '  </button>',
+      '</div>',
+      '<div class="v12-media-btns">',
+      '  <button id="v12-open-flows" type="button" class="v12-mini-btn">Flows</button>',
+      '  <button id="v12-open-cal" type="button" class="v12-mini-btn">Calendar</button>',
+      '  <button id="v12-open-bridge" type="button" class="v12-mini-btn">Bridge</button>',
+      '</div>',
+    ].join('');
+    parityBar.parentElement.insertBefore(strip, parityBar.nextSibling);
+
+    $('v12-med-prev').addEventListener('click', () => window.CaliBrain.controlMediaNative('previous'));
+    $('v12-med-play').addEventListener('click', () => window.CaliBrain.controlMediaNative('play_pause'));
+    $('v12-med-next').addEventListener('click', () => window.CaliBrain.controlMediaNative('next'));
+    $('v12-open-flows').addEventListener('click', () => openHub('flows'));
+    $('v12-open-cal').addEventListener('click', () => openHub('android'));
+    $('v12-open-bridge').addEventListener('click', () => openHub('bridge'));
+  }
+
+  // === 2. CONTROL CENTER CARDS (KEY HEALTH + EMERGENCY PROVIDER + SELF-UPDATER + SHARED EXPORT) ===
+  function mountControlCenterCards() {
+    // A. Brain Panel: Live K0-K4 Quota Ledger + Cross-Provider Emergency Survival Lane
+    const brainPanel = $('cc-panel-brain');
+    if (brainPanel && !$('v12-brain-health-card')) {
+      const card = document.createElement('div');
+      card.id = 'v12-brain-health-card';
+      card.className = 'rounded-3xl border border-current/15 p-4 space-y-3 mt-3';
+      card.innerHTML = [
+        '<div class="flex items-center justify-between">',
+        '  <span class="text-[11px] font-semibold uppercase tracking-wider opacity-70">Live K0-K4 Quota Ledger</span>',
+        '  <button id="v12-refresh-keys" type="button" class="px-2.5 py-1 rounded-full text-[10px] border border-current/20">Refresh</button>',
+        '</div>',
+        '<div id="v12-key-health-list" class="flex flex-wrap gap-1.5 text-[11px]"></div>',
+        '<div class="pt-2 border-t border-current/10 space-y-2">',
+        '  <div class="flex items-center justify-between">',
+        '    <span class="text-[11px] font-semibold uppercase tracking-wider opacity-70">Emergency Survival Provider (OpenAI-Compat)</span>',
+        '    <label class="text-[11px] flex items-center gap-1.5"><input id="v12-ep-enabled" type="checkbox" /><span>Active</span></label>',
+        '  </div>',
+        '  <p class="text-[11px] opacity-65">Auto-activates only if all Gemini K0-K4 keys hit 429/503 (Groq, Cerebras, OpenRouter).</p>',
+        '  <input id="v12-ep-url" type="text" placeholder="Base URL (e.g. https://api.groq.com/openai/v1)" class="w-full px-3 py-2 rounded-xl text-[11.5px] bg-black/30 border border-current/15" />',
+        '  <div class="grid grid-cols-2 gap-2">',
+        '    <input id="v12-ep-key" type="password" placeholder="Backup API Key" class="px-3 py-2 rounded-xl text-[11.5px] bg-black/30 border border-current/15" />',
+        '    <input id="v12-ep-model" type="text" placeholder="Model ID" class="px-3 py-2 rounded-xl text-[11.5px] bg-black/30 border border-current/15" />',
+        '  </div>',
+        '  <button id="v12-ep-save" type="button" class="w-full py-2 rounded-full text-[11.5px] font-semibold border border-current/25">Save Emergency Lane</button>',
+        '</div>',
+      ].join('');
+      brainPanel.appendChild(card);
+      $('v12-refresh-keys').addEventListener('click', renderKeyHealthCard);
+      $('v12-ep-save').addEventListener('click', async () => {
+        const b = window.CaliVault.getBrain();
+        if (!b) return;
+        b.keys.emergencyProvider = {
+          enabled: $('v12-ep-enabled').checked,
+          name: 'OpenAI-Compatible',
+          baseUrl: $('v12-ep-url').value.trim() || 'https://api.groq.com/openai/v1',
+          apiKey: $('v12-ep-key').value.trim(),
+          model: $('v12-ep-model').value.trim() || 'llama-3.3-70b-versatile',
+        };
+        await window.CaliVault.seal();
+        toast('Emergency Survival Provider sealed in vault');
+      });
+    }
+
+    // B. Vault Panel: Partitioned Shared Brain Export + Backup Diff Inspector
+    const vaultPanel = $('cc-panel-vault');
+    if (vaultPanel && !$('v12-vault-bridge-card')) {
+      const card = document.createElement('div');
+      card.id = 'v12-vault-bridge-card';
+      card.className = 'rounded-3xl border border-current/15 p-4 space-y-2.5 mt-3';
+      card.innerHTML = [
+        '<div class="text-[11px] font-semibold uppercase tracking-wider opacity-70">Scoped Agency Export &amp; Backup Diff</div>',
+        '<p class="text-[11.5px] opacity-70">Export cali-shared-brain.enc.json (shared memories + rules + projects only — Private Journal excluded) or inspect any vault backup diff before restoring.</p>',
+        '<div class="flex flex-wrap gap-2">',
+        '  <button id="v12-open-bridge-cc" type="button" class="px-3 py-2 rounded-full text-[11.5px] font-semibold border border-current/25">Manage Shared Scopes</button>',
+        '  <label class="px-3 py-2 rounded-full text-[11.5px] border border-current/20 cursor-pointer">Inspect Backup Diff<input id="v12-vault-diff-file" type="file" accept=".json" class="hidden" /></label>',
+        '</div>',
+      ].join('');
+      vaultPanel.appendChild(card);
+      $('v12-open-bridge-cc').addEventListener('click', () => openHub('bridge'));
+      $('v12-vault-diff-file').addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const env = JSON.parse(await file.text());
+          openVaultDiffModal(env);
+        } catch {
+          toast('Invalid vault JSON file');
+        }
+        e.target.value = '';
+      });
+    }
+
+    // C. System Panel: In-App GitHub Releases Self-Updater
+    const sysPanel = $('cc-panel-system');
+    if (sysPanel && !$('v12-updater-card')) {
+      const card = document.createElement('div');
+      card.id = 'v12-updater-card';
+      card.className = 'rounded-3xl border border-current/15 p-4 space-y-2.5 mt-3';
+      card.innerHTML = [
+        '<div class="flex items-center justify-between">',
+        '  <span class="text-[11px] font-semibold uppercase tracking-wider opacity-70">In-App Self-Updater</span>',
+        '  <span id="v12-upd-badge" class="text-[11px] font-mono opacity-75">v0.12.0</span>',
+        '</div>',
+        '<p id="v12-upd-note" class="text-[11.5px] opacity-70">Check GitHub Releases (markolybrx/cali-ai-journal) for signed cali.dev updates.</p>',
+        '<div class="flex flex-wrap gap-2">',
+        '  <button id="v12-upd-check" type="button" class="px-3 py-2 rounded-full text-[11.5px] font-semibold border border-current/25">Check for Updates</button>',
+        '  <button id="v12-upd-download" type="button" class="hidden px-3 py-2 rounded-full text-[11.5px] font-semibold bg-[#E5CFA8] text-[#17141C]">Download &amp; Install APK</button>',
+        '</div>',
+      ].join('');
+      sysPanel.appendChild(card);
+      $('v12-upd-check').addEventListener('click', async () => {
+        $('v12-upd-note').textContent = 'Checking GitHub Releases...';
+        try {
+          const info = await window.CaliBrain.checkGithubReleaseUpdate('0.12.0');
+          v12.updateInfo = info;
+          $('v12-upd-badge').textContent = info.hasUpdate ? ('v' + info.latestVersion + ' Available') : ('v' + info.currentVersion + ' Current');
+          $('v12-upd-note').textContent = info.hasUpdate
+            ? ('New release v' + info.latestVersion + ' ready. ' + (info.notes || ''))
+            : (info.note || 'You are on the latest release.');
+          $('v12-upd-download').classList.toggle('hidden', !info.hasUpdate);
+        } catch (err) {
+          $('v12-upd-note').textContent = 'Update check failed: ' + err.message;
+        }
+      });
+      $('v12-upd-download').addEventListener('click', async () => {
+        if (v12.updateInfo && v12.updateInfo.releaseUrl) {
+          await window.CaliBrain.openUrlNative(v12.updateInfo.releaseUrl);
+        }
+      });
+    }
+
+    // D. Artifact Viewer Header: Add Diff / History button
+    const artScreen = $('artifact-screen');
+    if (artScreen && !$('v12-art-diff-btn')) {
+      const hdr = artScreen.querySelector('button');
+      if (hdr && hdr.parentElement) {
+        const diffBtn = document.createElement('button');
+        diffBtn.id = 'v12-art-diff-btn';
+        diffBtn.type = 'button';
+        diffBtn.textContent = 'Diff';
+        diffBtn.className = 'px-2.5 py-1 rounded-full text-[11px] font-medium border border-current/20';
+        diffBtn.addEventListener('click', openCurrentArtifactDiff);
+        hdr.parentElement.appendChild(diffBtn);
+      }
+    }
+  }
+
+  function renderKeyHealthCard() {
+    const b = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    if (!b) return;
+    const list = $('v12-key-health-list');
+    if (list && window.CaliBrain.getKeyHealthSnapshot) {
+      const items = window.CaliBrain.getKeyHealthSnapshot(b);
+      list.innerHTML = items.length
+        ? items.map((k) => `<span class="px-2.5 py-1 rounded-full border ${k.cooldownSec > 0 ? 'v12-pill-warn' : 'v12-pill-ok'}">${escHtml(k.slot)}: ${escHtml(k.status)} (${k.rpm}/m)</span>`).join('')
+        : '<span class="opacity-60">Add K0-K4 keys above to see live quota health.</span>';
+    }
+    const ep = b.keys && b.keys.emergencyProvider;
+    if (ep && $('v12-ep-url')) {
+      $('v12-ep-enabled').checked = Boolean(ep.enabled);
+      $('v12-ep-url').value = ep.baseUrl || '';
+      $('v12-ep-key').value = ep.apiKey || '';
+      $('v12-ep-model').value = ep.model || '';
+    }
+  }
+
+  // === 3. FULL-SCREEN ECOSYSTEM HUB (FLOWS / CALENDAR & CONTACTS / AGENCY BRIDGE) ===
+  function openHub(tab) {
+    v12.hubOpen = true;
+    v12.hubTab = tab || 'flows';
+    $('v12-hub-screen').classList.remove('hidden');
+    renderHub();
+  }
+  function closeHub() {
+    v12.hubOpen = false;
+    $('v12-hub-screen').classList.add('hidden');
+  }
+
+  async function renderHub() {
+    document.querySelectorAll('[data-v12-tab]').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-v12-tab') === v12.hubTab);
+    });
+    const body = $('v12-hub-body');
+    const brain = window.CaliVault.getBrain();
+    if (!brain) return;
+
+    if (v12.hubTab === 'flows') {
+      const flows = Array.isArray(brain.workspace.flows) ? brain.workspace.flows : [];
+      body.innerHTML = [
+        '<div class="v12-card">',
+        '  <div style="font-size:12px;font-weight:700;">Create Deterministic Flow (0 LLM Tokens)</div>',
+        '  <input id="v12-fl-name" type="text" placeholder="Flow name (e.g. Evening Quiet Mode)" style="padding:8px 10px;border-radius:10px;background:#09080C;border:1px solid rgba(255,255,255,0.14);color:#fff;font-size:12px;" />',
+        '  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">',
+        '    <select id="v12-fl-trig" style="padding:8px;border-radius:10px;background:#09080C;border:1px solid rgba(255,255,255,0.14);color:#fff;font-size:12px;"><option value="wifi_ssid">Wi-Fi SSID</option><option value="battery_below">Battery Below %</option><option value="nfc_tag">NFC Tag Text</option><option value="manual">Manual Scene</option></select>',
+        '    <input id="v12-fl-tval" type="text" placeholder="Trigger value (SSID / 20 / desk)" style="padding:8px 10px;border-radius:10px;background:#09080C;border:1px solid rgba(255,255,255,0.14);color:#fff;font-size:12px;" />',
+        '  </div>',
+        '  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">',
+        '    <select id="v12-fl-act" style="padding:8px;border-radius:10px;background:#09080C;border:1px solid rgba(255,255,255,0.14);color:#fff;font-size:12px;"><option value="stealth_quiet">Stealth &amp; Quiet Hours</option><option value="wake_lan">Wake-on-LAN (MAC)</option><option value="open_voice">Launch Voice</option><option value="open_sight">Launch Cali Sight</option><option value="media_play_pause">Media Play/Pause</option><option value="set_alarm">Set Alarm (HH:MM)</option><option value="start_research">Start Deep Research</option></select>',
+        '    <input id="v12-fl-aval" type="text" placeholder="Action value (MAC / 07:00 / topic)" style="padding:8px 10px;border-radius:10px;background:#09080C;border:1px solid rgba(255,255,255,0.14);color:#fff;font-size:12px;" />',
+        '  </div>',
+        '  <button id="v12-fl-add" type="button" style="padding:9px;border-radius:999px;background:#E5CFA8;color:#17141C;font-size:12px;font-weight:700;border:none;cursor:pointer;">Add Cali Flow</button>',
+        '</div>',
+        ...flows.map((f) => `
+          <div class="v12-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <div>
+                <div style="font-size:13px;font-weight:600;">${escHtml(f.name)}</div>
+                <div style="font-size:11px;opacity:0.65;">When ${escHtml(f.triggerType)} (${escHtml(f.triggerValue || 'any')}) -> ${escHtml(f.actionType)} ${escHtml(f.actionValue || '')}</div>
+              </div>
+              <label style="font-size:11px;display:flex;align-items:center;gap:5px;"><input type="checkbox" data-fl-toggle="${escHtml(f.id)}" ${f.enabled ? 'checked' : ''} />On</label>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button type="button" class="v12-mini-btn" data-fl-run="${escHtml(f.id)}">Run Now</button>
+              <button type="button" class="v12-mini-btn" data-fl-del="${escHtml(f.id)}">Remove</button>
+            </div>
+          </div>`),
+      ].join('');
+
+      $('v12-fl-add').addEventListener('click', async () => {
+        const name = $('v12-fl-name').value.trim();
+        if (!name) return toast('Enter a flow name');
+        brain.workspace.flows.unshift({
+          id: 'flow_' + Date.now(),
+          name,
+          enabled: true,
+          triggerType: $('v12-fl-trig').value,
+          triggerValue: $('v12-fl-tval').value.trim(),
+          actionType: $('v12-fl-act').value,
+          actionValue: $('v12-fl-aval').value.trim(),
+          lastRunAt: null,
+        });
+        await window.CaliVault.seal();
+        renderHub();
+        toast('Cali Flow saved');
+      });
+      body.querySelectorAll('[data-fl-toggle]').forEach((el) => {
+        el.addEventListener('change', async () => {
+          const hit = brain.workspace.flows.find((x) => x.id === el.getAttribute('data-fl-toggle'));
+          if (hit) { hit.enabled = el.checked; await window.CaliVault.seal(); }
+        });
+      });
+      body.querySelectorAll('[data-fl-run]').forEach((el) => {
+        el.addEventListener('click', async () => {
+          const res = await window.CaliBrain.runCaliFlow(el.getAttribute('data-fl-run'));
+          toast(res.detail || res.error || 'Flow executed');
+        });
+      });
+      body.querySelectorAll('[data-fl-del]').forEach((el) => {
+        el.addEventListener('click', async () => {
+          brain.workspace.flows = brain.workspace.flows.filter((x) => x.id !== el.getAttribute('data-fl-del'));
+          await window.CaliVault.seal();
+          renderHub();
+        });
+      });
+    } else if (v12.hubTab === 'android') {
+      body.innerHTML = [
+        '<div class="v12-card">',
+        '  <div style="display:flex;justify-content:space-between;align-items:center;">',
+        '    <div style="font-size:12px;font-weight:700;">On-Device Android Calendar (Next 7 Days)</div>',
+        '    <div style="display:flex;gap:6px;"><button id="v12-cal-sync" type="button" class="v12-mini-btn">Sync</button><button id="v12-cal-add" type="button" class="v12-mini-btn">+ Event</button></div>',
+        '  </div>',
+        '  <div id="v12-cal-list" style="display:flex;flex-direction:column;gap:6px;">' + (v12.calEvents.length ? v12.calEvents.map((e) => `<div style="padding:8px;border-radius:10px;background:rgba(255,255,255,0.04);"><div style="font-size:12.5px;font-weight:600;">${escHtml(e.title)}</div><div style="font-size:11px;opacity:0.65;">${new Date(e.startMs).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}${e.location ? ' • ' + escHtml(e.location) : ''}</div></div>`).join('') : '<div style="font-size:11.5px;opacity:0.65;">Tap Sync to read your on-device Calendar events (zero OAuth required).</div>') + '</div>',
+        '</div>',
+        '<div class="v12-card">',
+        '  <div style="font-size:12px;font-weight:700;">On-Device Contacts &amp; Quick Actions</div>',
+        '  <div style="display:flex;gap:6px;">',
+        '    <input id="v12-cnt-q" type="text" placeholder="Search contact name..." style="flex:1;padding:8px 10px;border-radius:10px;background:#09080C;border:1px solid rgba(255,255,255,0.14);color:#fff;font-size:12px;" />',
+        '    <button id="v12-cnt-go" type="button" class="v12-mini-btn">Find</button>',
+        '  </div>',
+        '  <div id="v12-cnt-list" style="display:flex;flex-direction:column;gap:6px;">' + v12.contacts.map((c) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:10px;background:rgba(255,255,255,0.04);"><div><div style="font-size:12.5px;font-weight:600;">${escHtml(c.name)}</div><div style="font-size:11px;opacity:0.65;">${escHtml(c.phone)}</div></div><div style="display:flex;gap:6px;"><button type="button" class="v12-mini-btn" data-dial="${escHtml(c.phone)}">Call</button><button type="button" class="v12-mini-btn" data-sms="${escHtml(c.phone)}">SMS</button></div></div>`).join('') + '</div>',
+        '</div>',
+      ].join('');
+
+      $('v12-cal-sync').addEventListener('click', async () => {
+        const res = await window.CaliBrain.getCalendarEvents(7, true);
+        if (res && res.ok) { v12.calEvents = res.events || []; renderHub(); toast('Loaded ' + v12.calEvents.length + ' calendar event(s)'); }
+        else toast(res && res.needsPermission ? 'Grant Calendar permission to read events' : (res.error || 'Calendar unavailable'));
+      });
+      $('v12-cal-add').addEventListener('click', () => window.CaliBrain.addCalendarEvent({ title: 'Cali Event' }));
+      $('v12-cnt-go').addEventListener('click', async () => {
+        const q = $('v12-cnt-q').value.trim();
+        const res = await window.CaliBrain.searchContactsNative(q, true);
+        if (res && res.ok) { v12.contacts = res.contacts || []; renderHub(); }
+        else toast(res && res.needsPermission ? 'Grant Contacts permission to search' : 'Contacts unavailable');
+      });
+      body.querySelectorAll('[data-dial]').forEach((b) => b.addEventListener('click', () => window.CaliBrain.dialContactNative(b.getAttribute('data-dial'))));
+      body.querySelectorAll('[data-sms]').forEach((b) => b.addEventListener('click', () => window.CaliBrain.draftSmsNative(b.getAttribute('data-sms'), '')));
+    } else {
+      const nodes = (brain.memory_core && brain.memory_core.nodes) || [];
+      const sharedCnt = nodes.filter((n) => n.scope === 'shared').length;
+      const personalCnt = nodes.length - sharedCnt;
+      body.innerHTML = [
+        '<div class="v12-card">',
+        '  <div style="font-size:12.5px;font-weight:700;">cali.dev Signature-Protected Memory Bridge</div>',
+        `  <div style="font-size:11.5px;opacity:0.75;">Active Authority: <code>com.cali.companion.memorybridge</code><br/>Shared with Agency: <b>${sharedCnt}</b> nodes • Personal Only: <b>${personalCnt}</b> nodes • Private Journal: <b>Always Isolated</b></div>`,
+        '  <div style="display:flex;flex-wrap:wrap;gap:6px;">',
+        '    <button id="v12-br-sync" type="button" class="v12-mini-btn">Sync Provider Now</button>',
+        '    <button id="v12-br-pull" type="button" class="v12-mini-btn">Pull Agency Updates</button>',
+        '  </div>',
+        '  <div style="display:flex;gap:6px;margin-top:4px;">',
+        '    <input id="v12-br-pass" type="password" placeholder="Passphrase for cali-shared-brain.enc.json" style="flex:1;padding:8px 10px;border-radius:10px;background:#09080C;border:1px solid rgba(255,255,255,0.14);color:#fff;font-size:12px;" />',
+        '    <button id="v12-br-export" type="button" style="padding:8px 12px;border-radius:999px;background:#E5CFA8;color:#17141C;font-size:11.5px;font-weight:700;border:none;cursor:pointer;">Export Shared</button>',
+        '  </div>',
+        '</div>',
+        '<div class="v12-card">',
+        '  <div style="font-size:12px;font-weight:700;">Memory Node Scope Toggles (Tap to Switch)</div>',
+        ...nodes.map((n) => `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;border-radius:10px;background:rgba(255,255,255,0.04);">
+            <div style="min-width:0;flex:1;">
+              <div style="font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(n.value)}</div>
+              <div style="font-size:10.5px;opacity:0.6;">${escHtml((n.category || '').toUpperCase())} • ${escHtml(n.key || '')}</div>
+            </div>
+            <button type="button" class="v12-mini-btn ${n.scope === 'shared' ? 'v12-pill-ok' : ''}" data-scope-id="${escHtml(n.id)}">${n.scope === 'shared' ? 'Shared' : 'Personal'}</button>
+          </div>`),
+        '</div>',
+      ].join('');
+
+      $('v12-br-sync').addEventListener('click', async () => {
+        const r = await window.CaliVault.syncSharedMemoryBridge();
+        toast(r && r.ok ? 'Signature ContentProvider synced' : 'Synced locally (ContentProvider active on APK)');
+      });
+      $('v12-br-pull').addEventListener('click', async () => {
+        const r = await window.CaliBrain.consumeAgencyMemoryUpdates();
+        toast(r.count > 0 ? ('Merged ' + r.count + ' update(s) from Cali Agency') : 'No pending updates from Agency apps');
+        renderHub();
+      });
+      $('v12-br-export').addEventListener('click', async () => {
+        try {
+          const pass = $('v12-br-pass').value;
+          const r = await window.CaliVault.exportSharedBrainAndShare(pass);
+          $('v12-br-pass').value = '';
+          toast('Exported ' + r.sharedNodes + ' shared nodes to ' + r.path);
+        } catch (err) {
+          toast(err.message);
+        }
+      });
+      body.querySelectorAll('[data-scope-id]').forEach((b) => {
+        b.addEventListener('click', async () => {
+          const node = nodes.find((x) => x.id === b.getAttribute('data-scope-id'));
+          if (!node) return;
+          node.scope = node.scope === 'shared' ? 'personal' : 'shared';
+          await window.CaliVault.seal();
+          renderHub();
+        });
+      });
+    }
+  }
+
+  // === 4. FULL-SCREEN SNAPSHOT DIFF VIEWER (ARTIFACTS & VAULT BACKUPS) ===
+  function openCurrentArtifactDiff() {
+    const brain = window.CaliVault.getBrain();
+    const id = h().state && h().state.selectedArtId;
+    const art = brain && (brain.workspace.artifacts || []).find((a) => a.id === id);
+    if (!art) return toast('Open an artifact first');
+    const hist = Array.isArray(art.history) ? art.history : [];
+    v12.diffOpen = true;
+    $('v12-diff-screen').classList.remove('hidden');
+    $('v12-diff-title').textContent = 'Artifact Diff: ' + art.title;
+    $('v12-diff-sub').textContent = hist.length ? (hist.length + ' saved snapshot(s) available') : 'No prior edits yet';
+    const body = $('v12-diff-body');
+    if (!hist.length) {
+      body.innerHTML = '<div class="v12-card"><p style="font-size:12px;opacity:0.7;margin:0;">Snapshots are captured automatically whenever you or the In-Artifact Co-Pilot edits this file.</p></div>';
+      return;
+    }
+    const renderSnap = (idx) => {
+      const snap = hist[idx];
+      const diff = window.CaliBrain.computeLineDiff(snap.content, art.content);
+      body.innerHTML = [
+        '<div class="v12-card">',
+        '  <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;">',
+        '    <div style="display:flex;flex-wrap:wrap;gap:6px;">' + hist.map((s, i) => `<button type="button" class="v12-mini-btn ${i === idx ? 'v12-pill-ok' : ''}" data-snap-idx="${i}">#${i + 1} ${escHtml(s.by || 'Snapshot')}</button>`).join('') + '</div>',
+        '    <button id="v12-snap-restore" type="button" style="padding:7px 12px;border-radius:999px;background:#E5CFA8;color:#17141C;font-size:11.5px;font-weight:700;border:none;cursor:pointer;">Restore This Version</button>',
+        '  </div>',
+        '  <div style="font-size:11px;opacity:0.6;">Snapshot from: ' + escHtml(new Date(snap.at).toLocaleString()) + ' (Red = removed, Green = added)</div>',
+        '  <pre class="v12-diff-pre">' + diff.map((d) => `<span class="v12-diff-${d.type}">${d.type === 'add' ? '+ ' : (d.type === 'del' ? '- ' : '  ')}${escHtml(d.text)}</span>`).join('') + '</pre>',
+        '</div>',
+      ].join('');
+      body.querySelectorAll('[data-snap-idx]').forEach((b) => b.addEventListener('click', () => renderSnap(parseInt(b.getAttribute('data-snap-idx'), 10))));
+      $('v12-snap-restore').addEventListener('click', async () => {
+        await window.CaliBrain.restoreArtifactSnapshot(art.id, idx);
+        toast('Artifact restored to previous snapshot');
+        closeDiff();
+        if (typeof renderArtifactScreen === 'function') renderArtifactScreen();
+        if (h().render) h().render();
+      });
+    };
+    renderSnap(0);
+  }
+
+  function openVaultDiffModal(candidateEnv) {
+    v12.diffOpen = true;
+    $('v12-diff-screen').classList.remove('hidden');
+    $('v12-diff-title').textContent = 'Vault Backup Diff Inspector';
+    $('v12-diff-sub').textContent = 'Compare encrypted backup before replacing active vault';
+    const body = $('v12-diff-body');
+    body.innerHTML = [
+      '<div class="v12-card">',
+      '  <div style="font-size:12px;">Enter the backup passphrase to inspect exact changes (your current vault is NOT touched until you tap Confirm Restore).</div>',
+      '  <div style="display:flex;gap:8px;">',
+      '    <input id="v12-vd-pass" type="password" placeholder="Backup passphrase..." style="flex:1;padding:9px 12px;border-radius:10px;background:#09080C;border:1px solid rgba(255,255,255,0.16);color:#fff;font-size:12.5px;" />',
+      '    <button id="v12-vd-check" type="button" style="padding:9px 14px;border-radius:999px;background:#E5CFA8;color:#17141C;font-size:12px;font-weight:700;border:none;cursor:pointer;">Inspect</button>',
+      '  </div>',
+      '  <div id="v12-vd-out"></div>',
+      '</div>',
+    ].join('');
+    $('v12-vd-check').addEventListener('click', async () => {
+      const pass = $('v12-vd-pass').value;
+      try {
+        const res = await window.CaliVault.peekVaultDiff(pass, candidateEnv);
+        $('v12-vd-out').innerHTML = [
+          '<div style="margin-top:8px;padding:10px;border-radius:12px;background:rgba(255,255,255,0.04);font-size:12px;line-height:1.6;">',
+          '  <div style="opacity:0.65;margin-bottom:4px;">Backup timestamp: ' + escHtml(res.updatedAt) + '</div>',
+          ...res.summaryLines.map((l) => '  <div>' + escHtml(l) + '</div>'),
+          '</div>',
+          '<button id="v12-vd-apply" type="button" style="margin-top:10px;width:100%;padding:10px;border-radius:999px;background:#E5CFA8;color:#17141C;font-size:12px;font-weight:700;border:none;cursor:pointer;">Confirm Restore Backup</button>',
+        ].join('');
+        $('v12-vd-apply').addEventListener('click', async () => {
+          await window.CaliVault.unlock(pass, candidateEnv);
+          toast('Vault restored from backup');
+          closeDiff();
+          if (h().render) h().render();
+        });
+      } catch (err) {
+        $('v12-vd-out').innerHTML = '<div style="color:#FB7185;font-size:12px;margin-top:8px;">' + escHtml(err.message) + '</div>';
+      }
+    });
+  }
+
+  function closeDiff() {
+    v12.diffOpen = false;
+    $('v12-diff-screen').classList.add('hidden');
+  }
+
+  // === 5. WIRE EVENTS, BACK STACK, NFC TRIGGERS & FLOW AUTO-EVALUATION ===
+  $('v12-hub-close').addEventListener('click', closeHub);
+  $('v12-diff-close').addEventListener('click', closeDiff);
+  document.querySelectorAll('[data-v12-tab]').forEach((b) => {
+    b.addEventListener('click', () => { v12.hubTab = b.getAttribute('data-v12-tab'); renderHub(); });
+  });
+
+  const prevLaunch = window.__caliV11Launch;
+  window.__caliV11Launch = (action, isPopup) => {
+    if (action === 'resume_research') {
+      if (window.CaliBrain && window.CaliBrain.resumePendingResearch) {
+        window.CaliBrain.resumePendingResearch();
+        toast('Resuming paused Deep Research checkpoints...');
+      }
+      if (h().openResearchScreen) h().openResearchScreen();
+      return true;
+    }
+    if (typeof action === 'string' && action.startsWith('nfc:')) {
+      const tag = action.slice(4);
+      window.CaliBrain.evaluateCaliFlows('nfc_tag', tag).then((r) => {
+        toast(r.length ? ('NFC Flow ran: ' + r[0].flow) : ('NFC tag scanned: ' + tag));
+      });
+      return true;
+    }
+    return prevLaunch ? prevLaunch(action, isPopup) : false;
+  };
+
+  const prevBack = window.__caliV11Back;
+  window.__caliV11Back = () => {
+    if (v12.diffOpen) { closeDiff(); return true; }
+    if (v12.hubOpen) { closeHub(); return true; }
+    return prevBack ? prevBack() : false;
+  };
+
+  async function runPeriodicFlowTelemetryCheck() {
+    if (!window.CaliVault || !window.CaliVault.isUnlocked()) return;
+    try {
+      const tel = await window.CaliBrain.getNativeTelemetry();
+      if (tel && tel.wifiSsid) await window.CaliBrain.evaluateCaliFlows('wifi_ssid', tel.wifiSsid);
+      if (tel && typeof tel.batteryPct === 'number') await window.CaliBrain.evaluateCaliFlows('battery_below', tel.batteryPct);
+      await window.CaliBrain.consumeAgencyMemoryUpdates();
+      renderKeyHealthCard();
+    } catch {}
+  }
+
+  mountDashboardV12Strip();
+  mountControlCenterCards();
+  setTimeout(runPeriodicFlowTelemetryCheck, 2500);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      renderKeyHealthCard();
+      runPeriodicFlowTelemetryCheck();
+    }
+  });
 })();
 </script>
 
