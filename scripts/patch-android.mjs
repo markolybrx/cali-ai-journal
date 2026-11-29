@@ -29,7 +29,7 @@ const WIDGET_INFO_XML = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<appwidget-
 function writeEnsure(fp, content) { fs.mkdirSync(path.dirname(fp), { recursive: true }); fs.writeFileSync(fp, content, "utf8"); }
 
 const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf8"));
-const versionName = String(pkg.version || "0.11.2").trim();
+const versionName = String(pkg.version || "0.11.3").trim();
 const parts = versionName.split(".").map((n) => parseInt(n, 10) || 0);
 const versionCode = (parts[0] || 0) * 10000 + (parts[1] || 0) * 100 + (parts[2] || 0);
 

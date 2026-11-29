@@ -22,7 +22,7 @@
     .text-accent { color: var(--text-accent, #FFB732); }
     .chat-box:empty::before { content: attr(data-placeholder); opacity: 0.48; pointer-events: none; }
   
-/* === Cali v0.11.2 Addon Styles === */
+/* === Cali v0.11.3 Addon Styles === */
 body.cinema-stealth, body.cinema-stealth #app-shell {
   background-color: #000000 !important;
   color: #8E8C88 !important;
@@ -72,6 +72,32 @@ body.popup-mode #app-shell {
   pointer-events: none;
 }
 
+
+.v11-parity-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 10px 0;
+}
+.v11-quick-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 8px;
+  border-radius: 14px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border: 1px solid rgba(155, 150, 164, 0.24);
+  background: rgba(155, 150, 164, 0.08);
+  color: inherit;
+  cursor: pointer;
+}
+.v11-quick-btn.v11-active {
+  border-color: rgba(229, 207, 168, 0.55);
+  background: rgba(229, 207, 168, 0.16);
+}
+
 </style>
 </head>
 <body class="bg-[#09090B] text-[#F5F2EB] font-sans antialiased flex justify-center select-none">
@@ -104,7 +130,7 @@ body.popup-mode #app-shell {
           <button id="vault-submit-btn" type="submit" class="w-full py-3 rounded-full bg-[#E7D5B8] text-[#141210] text-[13px] font-semibold cursor-pointer">Create &amp; Seal Vault</button>
           <div class="flex items-center justify-between pt-1">
             <label class="inline-flex items-center gap-1.5 text-[11px] text-amber-300 underline cursor-pointer"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span>Import cali-vault.enc.json</span><input id="vault-import-input" type="file" accept=".json" class="hidden" /></label>
-            <span class="text-[11px] opacity-55 font-mono">cali.dev • v0.11.2</span>
+            <span class="text-[11px] opacity-55 font-mono">cali.dev • v0.11.3</span>
           </div>
         </form>
       </div>
@@ -449,7 +475,7 @@ body.popup-mode #app-shell {
     <!-- FULL-SCREEN 4-TAB CONTROL CENTER -->
     <div id="settings-drawer" class="absolute inset-0 z-50 hidden flex-col backdrop-blur-2xl p-5">
       <div class="shrink-0 flex items-center justify-between pb-3 border-b border-current/10">
-        <div><h3 class="text-[17px] font-semibold leading-none">Control Center</h3><p class="text-[11px] opacity-60 mt-1">v0.11.2 Release • cali.dev</p></div>
+        <div><h3 class="text-[17px] font-semibold leading-none">Control Center</h3><p class="text-[11px] opacity-60 mt-1">v0.11.3 Release • cali.dev</p></div>
         <span class="text-[10px] opacity-45 font-mono">Back to return</span>
       </div>
       <div class="shrink-0 grid grid-cols-2 gap-2 py-3">
@@ -1508,7 +1534,9 @@ body.popup-mode #app-shell {
     s.stealthMode = Boolean(on);
     document.body.classList.toggle('cinema-stealth', s.stealthMode);
     const b = $('v11-dash-stealth');
-    if (b) b.style.opacity = s.stealthMode ? '1' : '0.8';
+    if (b) b.classList.toggle('v11-active', s.stealthMode);
+    const bl = $('v11-dash-stealth-lbl');
+    if (bl) bl.textContent = s.stealthMode ? 'Stealth On' : 'Stealth';
   }
 
   async function refreshOverlayState() {
@@ -1521,7 +1549,9 @@ body.popup-mode #app-shell {
     if (s.ov.isPopup) applyPopup(true);
     if (s.ov.isSilentOrDnd) applyStealth(true);
     const orbBtn = $('v11-dash-orb');
-    if (orbBtn) orbBtn.textContent = s.ov.orbRunning ? 'Orb: On' : 'Float Orb';
+    if (orbBtn) orbBtn.classList.toggle('v11-active', Boolean(s.ov.orbRunning));
+    const orbLbl = $('v11-dash-orb-lbl');
+    if (orbLbl) orbLbl.textContent = s.ov.orbRunning ? 'Orb On' : 'Float Orb';
     const setBadge = $('v11-orb-status');
     if (setBadge) setBadge.textContent = s.ov.orbRunning ? 'Active' : (s.ov.hasOverlayPerm ? 'Ready' : 'Permission Needed');
     const setToggle = $('v11-orb-toggle');
@@ -1817,24 +1847,51 @@ body.popup-mode #app-shell {
 
   // === INJECT NATIVE-MATCHING IN-APP CONTROLS INTO v0.10.0 DOM ===
   function mountInAppControls() {
-    // 1. Compact parity bar above the FAB on the main screen
+    // 1. In-flow quick row inside scrollable dashboard (never blocks bottom FAB/nav)
     const fab = $('voice-chat-fab');
-    if (fab && fab.parentElement && !$('v11-parity-bar')) {
-      const bar = document.createElement('div');
-      bar.id = 'v11-parity-bar';
-      bar.style.cssText = 'position:absolute;left:16px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:20;display:flex;gap:6px;align-items:center;';
-      bar.innerHTML = [
-        '<button id="v11-dash-sight" type="button" class="px-3 py-2 rounded-full text-[11px] font-medium border border-current/15 bg-black/50 backdrop-blur-md">Cali Sight</button>',
-        '<button id="v11-dash-orb" type="button" class="px-3 py-2 rounded-full text-[11px] font-medium border border-current/15 bg-black/50 backdrop-blur-md">Float Orb</button>',
-        '<button id="v11-dash-stealth" type="button" class="px-3 py-2 rounded-full text-[11px] font-medium border border-current/15 bg-black/50 backdrop-blur-md">Stealth</button>',
-      ].join('');
-      fab.parentElement.appendChild(bar);
-      $('v11-dash-sight').addEventListener('click', () => openSight('guide'));
-      $('v11-dash-orb').addEventListener('click', toggleFloatingOrb);
-      $('v11-dash-stealth').addEventListener('click', () => {
-        applyStealth(!s.stealthMode);
-        toast(s.stealthMode ? 'Cinema OLED Stealth On' : 'Cinema Stealth Off');
+    const shell = $('app-shell') || (fab && fab.parentElement);
+    if (shell && !$('v11-parity-bar')) {
+      const candidates = [...shell.querySelectorAll('main, .overflow-y-auto')].filter((el) => {
+        if (el.closest('#chat-sheet, #voice-overlay, #sight-screen')) return false;
+        if (el.querySelector('input[type="password"]')) return false;
+        if (fab && !(el.compareDocumentPosition(fab) & Node.DOCUMENT_POSITION_FOLLOWING)) return false;
+        return true;
       });
+      const host = candidates[0] || shell.querySelector('main');
+      if (host) {
+        const bar = document.createElement('div');
+        bar.id = 'v11-parity-bar';
+        bar.className = 'v11-parity-bar';
+        bar.innerHTML = [
+          '<button id="v11-dash-sight" type="button" class="v11-quick-btn">',
+          '  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
+          '  <span>Cali Sight</span>',
+          '</button>',
+          '<button id="v11-dash-orb" type="button" class="v11-quick-btn">',
+          '  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7l1.3 3.7L17 12l-3.7 1.3L12 17l-1.3-3.7L7 12l3.7-1.3L12 7z"/></svg>',
+          '  <span id="v11-dash-orb-lbl">Float Orb</span>',
+          '</button>',
+          '<button id="v11-dash-stealth" type="button" class="v11-quick-btn">',
+          '  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
+          '  <span id="v11-dash-stealth-lbl">Stealth</span>',
+          '</button>',
+        ].join('');
+        const container = (host.children.length === 1 && host.firstElementChild.tagName === 'DIV')
+          ? host.firstElementChild
+          : host;
+        const hero = container.firstElementChild;
+        if (hero && hero.nextSibling) {
+          container.insertBefore(bar, hero.nextSibling);
+        } else {
+          container.prepend(bar);
+        }
+        $('v11-dash-sight').addEventListener('click', () => openSight('guide'));
+        $('v11-dash-orb').addEventListener('click', toggleFloatingOrb);
+        $('v11-dash-stealth').addEventListener('click', () => {
+          applyStealth(!s.stealthMode);
+          toast(s.stealthMode ? 'Cinema OLED Stealth On' : 'Cinema Stealth Off');
+        });
+      }
     }
 
     // 2. Cali Sight button inside Chat Sheet header
@@ -1901,7 +1958,7 @@ body.popup-mode #app-shell {
       return true;
     }
     if (action === 'peek' || action === 'screen_peek') {
-      toast('Silent Screen Peek is paused in v0.11.2. Attach a screenshot in Chat.');
+      toast('Silent Screen Peek is paused in v0.11.3. Attach a screenshot in Chat.');
       const cs = $('chat-sheet');
       if (cs) cs.classList.remove('hidden');
       return true;
@@ -1924,15 +1981,6 @@ body.popup-mode #app-shell {
   window.CaliSightUI = { open: openSight, close: closeSight };
   mountInAppControls();
   refreshOverlayState();
-  setInterval(() => {
-    if (window.CaliVault && window.CaliVault.isUnlocked && window.CaliVault.isUnlocked()) {
-      const bar = $('v11-parity-bar');
-      if (bar) bar.style.display = 'flex';
-    } else {
-      const bar = $('v11-parity-bar');
-      if (bar) bar.style.display = 'none';
-    }
-  }, 600);
 })();
 </script>
 
