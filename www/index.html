@@ -24,13 +24,13 @@
   </style>
 </head>
 <body class="bg-[#09090B] text-[#F4F4F5] font-sans antialiased flex justify-center select-none">
-  <div id="toast-container" class="fixed top-14 right-4 z-[80] flex flex-col gap-2 pointer-events-none max-w-xs w-[calc(100%-2rem)]"></div>
+  <div id="toast-container" class="fixed top-14 right-4 z-[90] flex flex-col gap-2 pointer-events-none max-w-xs w-[calc(100%-2rem)]"></div>
 
   <div id="app-shell" class="w-full max-w-2xl flex flex-col overflow-hidden relative transition-colors duration-300" style="height: 100vh;">
     <div id="ambient-glow" class="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[360px] h-[220px] rounded-full blur-3xl opacity-25"></div>
 
-    <!-- ZERO-KNOWLEDGE VAULT LOCK / SETUP SCREEN -->
-    <div id="vault-screen" class="absolute inset-0 z-[70] flex flex-col justify-between p-6 bg-[#0E0E12] text-[#F4F4F5] overflow-y-auto">
+    <!-- ZERO-KNOWLEDGE VAULT LOCK / SETUP SCREEN (FULL SCREEN) -->
+    <div id="vault-screen" class="absolute inset-0 z-[80] flex flex-col justify-between p-6 bg-[#0E0E12] text-[#F4F4F5] overflow-y-auto">
       <div class="space-y-2 pt-6">
         <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-[10px] font-semibold uppercase tracking-widest text-amber-300">
           <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
@@ -48,10 +48,10 @@
         <button id="vault-submit-btn" type="submit" class="w-full py-3 rounded-full bg-[#6C4CD1] hover:bg-[#5B3CC0] text-white text-xs font-semibold cursor-pointer">Create &amp; Seal Vault</button>
         <div class="flex items-center justify-between pt-1">
           <label class="inline-flex items-center gap-1.5 text-[11px] text-amber-300 underline cursor-pointer"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span>Import cali-vault.enc.json</span><input id="vault-import-input" type="file" accept=".json" class="hidden" /></label>
-          <span class="text-[10px] opacity-55">cali.dev • v0.9.4</span>
+          <span class="text-[10px] opacity-55">cali.dev • v0.9.5</span>
         </div>
       </form>
-      <div class="text-[10px] opacity-45 text-center pb-2">Release Signed • Zero Bridge • Auto-Backup Vault</div>
+      <div class="text-[10px] opacity-45 text-center pb-2">Release Signed • Dynamic Models • Full-Screen Workspace</div>
     </div>
 
     <!-- TOP HEADER -->
@@ -114,11 +114,11 @@
       <section class="grid grid-cols-2 gap-3">
         <button id="manage-mem-link" type="button" class="rounded-3xl border p-4 text-left space-y-1.5 cursor-pointer" data-surface-card>
           <div class="flex items-center justify-between"><span class="text-[10px] font-semibold uppercase tracking-widest opacity-55">Memory Core</span><span id="mem-count-pill" class="text-[10px] font-mono text-accent">0</span></div>
-          <p id="memory-narrative" class="text-[11px] leading-relaxed opacity-75">White-light neural core</p>
+          <p id="memory-narrative" class="text-[11px] leading-relaxed opacity-75">JARVIS holographic core</p>
         </button>
         <button id="manage-art-link" type="button" class="rounded-3xl border p-4 text-left space-y-1.5 cursor-pointer" data-surface-card>
           <div class="flex items-center justify-between"><span class="text-[10px] font-semibold uppercase tracking-widest opacity-55">Artifacts</span><span id="art-count-pill" class="text-[10px] font-mono text-accent">0</span></div>
-          <p id="art-narrative" class="text-[11px] leading-relaxed opacity-75">Docs, code &amp; photos</p>
+          <p id="art-narrative" class="text-[11px] leading-relaxed opacity-75">Full-screen docs &amp; code</p>
         </button>
       </section>
     </div>
@@ -145,10 +145,10 @@
       </button>
     </div>
 
-    <!-- CHAT SHEET -->
+    <!-- FULL-SCREEN CHAT SHEET -->
     <div id="chat-sheet" class="absolute inset-0 z-30 hidden flex-col overflow-hidden backdrop-blur-2xl">
       <div class="shrink-0 px-5 py-3.5 border-b border-current/10 flex items-center justify-between">
-        <div><h3 class="text-base font-semibold leading-none">Cali Chat</h3><p id="chat-subtitle" class="text-[11px] opacity-55 mt-1">Self-Learning Direct Gemini</p></div>
+        <div><h3 class="text-base font-semibold leading-none">Cali Chat</h3><p id="chat-subtitle" class="text-[11px] opacity-55 mt-1">Auto-failover active</p></div>
         <span class="text-[10px] opacity-45 font-mono">Back to return</span>
       </div>
       <div id="chat-feed" class="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-3 select-text"></div>
@@ -161,20 +161,22 @@
       </div>
     </div>
 
-    <!-- DIRECT GEMINI 3.8 LIVE VOICE OVERLAY -->
-    <div id="voice-overlay" class="absolute inset-0 z-30 hidden flex-col justify-between p-6 pb-24 backdrop-blur-2xl text-center">
-      <div class="w-full flex items-center justify-between"><span id="voice-mode-badge" class="text-xs font-medium uppercase text-accent">Cali Voice | gemini-3.8-live</span><span class="text-[10px] opacity-45 font-mono">Back to exit</span></div>
+    <!-- FULL-SCREEN LIVE VOICE OVERLAY (WITH PRIMARY/SECONDARY MODEL + KEY FAILOVER) -->
+    <div id="voice-overlay" class="absolute inset-0 z-[65] hidden flex-col justify-between p-6 pb-24 backdrop-blur-2xl text-center">
+      <div class="w-full flex items-center justify-between"><span id="voice-mode-badge" class="text-xs font-medium uppercase text-accent">Cali Voice</span><span class="text-[10px] opacity-45 font-mono">Back to exit</span></div>
       <div class="flex flex-col items-center gap-6 my-auto">
+        <div id="voice-context-pill" class="hidden px-3 py-1 rounded-full text-[10px] font-mono border border-current/15 text-accent"></div>
         <div id="gemini-synth" class="w-full h-14 flex items-center justify-center gap-1.5"><span class="synth-bar w-1.5 rounded-full bg-current"></span><span class="synth-bar w-1.5 rounded-full bg-current"></span><span class="synth-bar w-1.5 rounded-full bg-current"></span><span class="synth-bar w-1.5 rounded-full bg-current"></span><span class="synth-bar w-1.5 rounded-full bg-current"></span><span class="synth-bar w-1.5 rounded-full bg-current"></span><span class="synth-bar w-1.5 rounded-full bg-current"></span></div>
-        <div class="space-y-1"><h3 id="voice-status-title" class="text-lg font-medium">Muted</h3><p id="voice-transcript" class="text-xs opacity-65">Tap the Voice button on the right to talk or mute.</p></div>
+        <div class="space-y-1"><h3 id="voice-status-title" class="text-lg font-medium">Muted</h3><p id="voice-transcript" class="text-xs opacity-65">Tap the Voice button below to talk or mute.</p></div>
+        <button id="voice-inline-mic-btn" type="button" class="w-16 h-16 rounded-full border flex items-center justify-center shadow-2xl cursor-pointer transition-colors"></button>
       </div>
-      <div class="text-[11px] opacity-55">Tools active: Self-Learning Memory, Artifacts, LAN Radar, GPS, Speedtest &amp; Web</div>
+      <div class="text-[11px] opacity-55">Tools: Memory Core, Artifacts, LAN Radar, GPS, Speedtest &amp; Web</div>
     </div>
 
-    <!-- ARTIFACTS STUDIO DRAWER -->
+    <!-- FULL-SCREEN ARTIFACTS STUDIO LIST -->
     <div id="artifacts-drawer" class="absolute inset-0 z-50 hidden flex-col overflow-hidden backdrop-blur-2xl p-5">
       <div class="shrink-0 flex items-center justify-between pb-3 border-b border-current/10">
-        <div><h3 class="text-lg font-semibold leading-tight">Artifacts Studio</h3><p class="text-[11px] opacity-65">Read, write, copy &amp; export docs, markdown, code &amp; photos</p></div>
+        <div><h3 class="text-lg font-semibold leading-tight">Artifacts Studio</h3><p class="text-[11px] opacity-65">Full-screen docs, markdown, code &amp; photos</p></div>
         <span class="text-[10px] opacity-45 font-mono">Back to return</span>
       </div>
       <div class="shrink-0 py-3 flex items-center gap-2">
@@ -183,41 +185,52 @@
         <button id="art-new-btn" type="button" class="px-3 py-2 rounded-2xl text-[11px] font-semibold shrink-0 cursor-pointer">New</button>
       </div>
       <div id="art-list" class="flex-1 min-h-0 overflow-y-auto space-y-2.5 pb-6"></div>
-
-      <!-- ARTIFACT VIEWER / EDITOR MODAL -->
-      <div id="artifact-modal" class="absolute inset-0 z-20 hidden items-end sm:items-center justify-center p-4 bg-black/75 backdrop-blur-md">
-        <div id="artifact-modal-card" class="w-full max-w-lg rounded-3xl border border-white/15 bg-[#141319] text-zinc-100 p-5 space-y-3.5 max-h-[88%] flex flex-col shadow-2xl">
-          <div class="flex items-start justify-between gap-2">
-            <div class="min-w-0"><span id="art-modal-badge" class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-mono uppercase bg-white/10 text-accent border border-white/15">MD</span><h4 id="art-modal-title" class="text-sm font-semibold mt-1.5 break-words"></h4></div>
-            <span class="text-[10px] opacity-45 font-mono shrink-0">Back to close</span>
-          </div>
-          <div id="art-view-mode" class="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
-            <div id="art-content-box" class="flex-1 min-h-0 overflow-auto rounded-2xl bg-black/40 border border-white/10 p-3.5 text-xs font-mono leading-relaxed whitespace-pre-wrap break-words select-text"></div>
-            <div class="grid grid-cols-2 gap-2 shrink-0">
-              <button id="art-copy-btn" type="button" class="py-2 rounded-full text-xs font-medium border border-white/15 bg-white/5 cursor-pointer">Copy</button>
-              <button id="art-export-btn" type="button" class="py-2 rounded-full text-xs font-medium border border-white/15 bg-white/5 cursor-pointer">Export &amp; Share</button>
-              <button id="art-ask-cali-btn" type="button" class="py-2 rounded-full text-xs font-semibold bg-[#6C4CD1] text-white cursor-pointer">Send to Chat</button>
-              <div class="flex gap-1.5"><button id="art-edit-btn" type="button" class="flex-1 py-2 rounded-full text-xs font-medium border border-white/15 bg-white/5 cursor-pointer">Edit</button><button id="art-delete-btn" type="button" class="px-3 py-2 rounded-full text-xs font-medium border border-rose-500/40 bg-rose-500/15 text-rose-200 cursor-pointer">Del</button></div>
-            </div>
-          </div>
-          <form id="art-edit-form" class="hidden flex-1 min-h-0 flex flex-col gap-2.5">
-            <div class="grid grid-cols-3 gap-2">
-              <input id="art-edit-title" type="text" required placeholder="Title (e.g. Launch Plan)" class="col-span-2 px-3.5 py-2 rounded-2xl text-xs bg-white/[0.06] border border-white/15 text-white focus:outline-none select-text" />
-              <select id="art-edit-format" class="px-3 py-2 rounded-2xl text-xs bg-[#1C1B22] border border-white/15 text-white focus:outline-none">
-                <option value="md">.md</option><option value="txt">.txt</option><option value="json">.json</option><option value="csv">.csv</option><option value="html">.html</option><option value="js">.js</option><option value="py">.py</option>
-              </select>
-            </div>
-            <textarea id="art-edit-content" rows="9" required placeholder="Write document, markdown, JSON, CSV, or code..." class="flex-1 min-h-[160px] w-full px-3.5 py-2.5 rounded-2xl text-xs font-mono bg-white/[0.06] border border-white/15 text-white focus:outline-none select-text"></textarea>
-            <div class="flex gap-2"><button id="art-save-btn" type="submit" class="flex-1 py-2.5 rounded-full text-xs font-semibold bg-[#6C4CD1] text-white cursor-pointer">Save &amp; Backup</button><button id="art-cancel-btn" type="button" class="px-4 py-2.5 rounded-full text-xs border border-white/15 cursor-pointer">Cancel</button></div>
-          </form>
-        </div>
-      </div>
     </div>
 
-    <!-- NATIVE WI-FI & LAN DEVICES RADAR DRAWER -->
+    <!-- FULL-SCREEN ARTIFACT WORKBENCH + LIVE IN-ARTIFACT CALI CO-PILOT (ZERO SMALL MODAL) -->
+    <div id="artifact-screen" class="absolute inset-0 z-[60] hidden flex-col overflow-hidden backdrop-blur-2xl">
+      <div class="shrink-0 px-5 pt-4 pb-3 border-b border-current/10 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span id="art-screen-badge" class="px-2 py-0.5 rounded-full text-[10px] font-mono uppercase border border-current/15 text-accent">MD</span>
+            <span class="text-[10px] opacity-45 font-mono">Back to list</span>
+          </div>
+          <h4 id="art-screen-title" class="text-base font-semibold mt-1 truncate"></h4>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="art-copy-btn" type="button" title="Copy" aria-label="Copy" class="w-9 h-9 rounded-full border flex items-center justify-center cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+          <button id="art-export-btn" type="button" title="Export & Share" aria-label="Export & Share" class="w-9 h-9 rounded-full border flex items-center justify-center cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg></button>
+          <button id="art-edit-btn" type="button" title="Edit Manually" aria-label="Edit Manually" class="w-9 h-9 rounded-full border flex items-center justify-center cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></button>
+          <button id="art-delete-btn" type="button" title="Delete Artifact" aria-label="Delete Artifact" class="w-9 h-9 rounded-full border border-rose-500/40 bg-rose-500/15 text-rose-300 flex items-center justify-center cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>
+        </div>
+      </div>
+      <!-- FULL-SCREEN ARTIFACT VIEW MODE + IN-ARTIFACT CO-PILOT -->
+      <div id="art-view-mode" class="flex-1 min-h-0 flex flex-col overflow-hidden">
+        <div id="art-content-box" class="flex-1 min-h-0 overflow-y-auto px-5 py-4 text-[13px] font-mono leading-relaxed whitespace-pre-wrap break-words select-text"></div>
+        <div id="art-copilot-reply" class="hidden shrink-0 mx-4 mb-2 px-3.5 py-2.5 rounded-2xl border border-current/15 bg-white/[0.04] text-xs leading-relaxed"></div>
+        <div class="shrink-0 px-4 pt-2.5 pb-4 border-t border-current/10 bg-inherit flex items-center gap-2">
+          <button id="art-voice-btn" type="button" title="Talk to Cali about this artifact" aria-label="Talk to Cali" class="w-10 h-10 rounded-full border flex items-center justify-center shrink-0 cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg></button>
+          <input id="art-copilot-input" type="text" placeholder="Ask Cali to edit or expand this artifact..." class="flex-1 px-4 py-2.5 rounded-full text-xs border focus:outline-none select-text" />
+          <button id="art-copilot-send-btn" type="button" aria-label="Apply edit" class="w-10 h-10 rounded-full flex items-center justify-center shrink-0 cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg></button>
+        </div>
+      </div>
+      <!-- FULL-SCREEN ARTIFACT MANUAL EDIT MODE -->
+      <form id="art-edit-form" class="hidden flex-1 min-h-0 flex flex-col p-5 gap-3">
+        <div class="grid grid-cols-3 gap-2 shrink-0">
+          <input id="art-edit-title" type="text" required placeholder="Title" class="col-span-2 px-3.5 py-2.5 rounded-2xl text-xs border focus:outline-none select-text" />
+          <select id="art-edit-format" class="px-3 py-2.5 rounded-2xl text-xs border focus:outline-none">
+            <option value="md">.md</option><option value="txt">.txt</option><option value="json">.json</option><option value="csv">.csv</option><option value="html">.html</option><option value="js">.js</option><option value="py">.py</option>
+          </select>
+        </div>
+        <textarea id="art-edit-content" required placeholder="Write document, markdown, JSON, CSV, or code..." class="flex-1 min-h-0 w-full px-4 py-3 rounded-2xl text-xs font-mono border focus:outline-none select-text resize-none"></textarea>
+        <div class="flex gap-2 shrink-0"><button id="art-save-btn" type="submit" class="flex-1 py-3 rounded-full text-xs font-semibold cursor-pointer">Save &amp; Backup</button><button id="art-cancel-btn" type="button" class="px-5 py-3 rounded-full text-xs border cursor-pointer">Cancel</button></div>
+      </form>
+    </div>
+
+    <!-- FULL-SCREEN NATIVE WI-FI & LAN DEVICES RADAR -->
     <div id="lan-drawer" class="absolute inset-0 z-50 hidden flex-col overflow-hidden backdrop-blur-2xl p-5">
       <div class="shrink-0 flex items-center justify-between pb-3 border-b border-current/10">
-        <div><h3 class="text-lg font-semibold leading-tight">LAN &amp; Devices Radar</h3><p class="text-[11px] opacity-65">Native Android WifiManager + NsdManager mDNS + Subnet Probe</p></div>
+        <div><h3 class="text-lg font-semibold leading-tight">LAN &amp; Devices Radar</h3><p class="text-[11px] opacity-65">Native Android WifiManager + NsdManager + Subnet Probe</p></div>
         <span class="text-[10px] opacity-45 font-mono">Back to return</span>
       </div>
       <div class="flex-1 min-h-0 overflow-y-auto space-y-4 py-4">
@@ -240,10 +253,10 @@
       </div>
     </div>
 
-    <!-- CLEAN 3D MEMORY CORE DRAWER (Single Glowing White Brain Light, Zero Text/Lines) -->
+    <!-- FULL-SCREEN JARVIS-TECH 3D MEMORY CORE (White Central Brain + HUD Rings, Zero Text/Lines) -->
     <div id="memory-drawer" class="absolute inset-0 z-50 hidden flex-col overflow-hidden backdrop-blur-2xl p-4">
       <div class="shrink-0 flex items-center justify-between pb-3 border-b border-current/10">
-        <div><h3 id="memory-core-title" class="text-lg font-semibold leading-tight">Memory Core</h3><p class="text-[11px] opacity-65">Auto-synced to Documents/Cali/cali-vault.enc.json</p></div>
+        <div><h3 id="memory-core-title" class="text-lg font-semibold leading-tight">Memory Core</h3><p class="text-[11px] opacity-65">JARVIS Holographic Core • Auto-Backed Up</p></div>
         <span class="text-[10px] opacity-45 font-mono">Back to return</span>
       </div>
       <div class="shrink-0 py-2.5 flex items-center gap-2">
@@ -252,7 +265,7 @@
         <button id="mem-add-open-btn" type="button" class="px-3 py-2 rounded-2xl text-[11px] font-semibold cursor-pointer">Add</button>
       </div>
       <div id="memory-cluster-legend" class="shrink-0 pb-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar text-[10px]"></div>
-      <div id="memory-graph-wrap" class="relative flex-1 min-h-0 rounded-3xl border border-current/15 bg-[#060509] overflow-hidden">
+      <div id="memory-graph-wrap" class="relative flex-1 min-h-0 rounded-3xl border border-current/15 bg-[#050508] overflow-hidden">
         <canvas id="memory-core-canvas" class="block w-full h-full touch-none cursor-grab active:cursor-grabbing"></canvas>
         <div class="absolute bottom-3 left-3 text-[10px] opacity-65 pointer-events-none">Drag to rotate • Pinch • Tap orb</div>
         <div class="absolute bottom-3 right-3 flex items-center gap-1.5">
@@ -262,44 +275,46 @@
         </div>
       </div>
       <div id="memory-full-list" class="hidden flex-1 min-h-0 overflow-y-auto space-y-2.5 py-2"></div>
+    </div>
 
-      <!-- NODE INSPECTOR MODAL -->
-      <div id="memory-node-modal" class="absolute inset-0 z-20 hidden items-end sm:items-center justify-center p-4 bg-black/70 backdrop-blur-md">
-        <div id="memory-node-card" class="w-full max-w-md rounded-3xl border border-white/15 bg-[#141319] text-zinc-100 p-5 space-y-3.5 max-h-[86%] overflow-y-auto shadow-2xl">
-          <div class="min-w-0"><span id="node-cluster-badge" class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-white/10 text-accent border border-white/15"></span><h4 id="node-title" class="text-sm font-semibold mt-1.5 break-words"></h4></div>
-          <div id="node-view-mode" class="space-y-3">
-            <div class="rounded-2xl bg-white/[0.04] border border-white/[0.07] p-3.5 space-y-1"><div class="text-[10px] font-semibold uppercase tracking-wider text-accent">Elaborated Context</div><p id="node-details-text" class="text-xs leading-relaxed opacity-90 select-text"></p></div>
-            <div id="node-media-wrap" class="hidden space-y-1.5"><div class="text-[10px] font-semibold uppercase opacity-60">Attached Media</div><div id="node-media-grid" class="grid grid-cols-2 gap-2"></div></div>
-            <div id="node-neighbors-wrap" class="hidden space-y-1.5"><div class="text-[10px] font-semibold uppercase opacity-60">Connected Nodes</div><div id="node-neighbors-list" class="flex flex-wrap gap-1.5"></div></div>
-            <div class="flex items-center gap-2 pt-1">
-              <label class="px-3 py-2 rounded-full text-[11px] font-medium border border-white/15 bg-white/5 cursor-pointer">Photo<input id="node-photo-input" type="file" accept="image/*" class="hidden" /></label>
-              <button id="node-edit-btn" type="button" class="flex-1 py-2 rounded-full text-xs font-semibold cursor-pointer">Edit</button>
-              <button id="node-delete-btn" type="button" class="px-3.5 py-2 rounded-full text-xs font-medium border border-rose-500/40 bg-rose-500/15 text-rose-200 cursor-pointer">Delete</button>
-            </div>
-          </div>
-          <form id="node-edit-form" class="hidden space-y-3">
-            <input id="node-edit-value" type="text" required placeholder="Memory summary" class="w-full px-3.5 py-2 rounded-2xl text-xs bg-white/[0.06] border border-white/15 text-white focus:outline-none select-text" />
-            <textarea id="node-edit-details" rows="3" placeholder="Elaborated context..." class="w-full px-3.5 py-2 rounded-2xl text-xs bg-white/[0.06] border border-white/15 text-white focus:outline-none select-text"></textarea>
-            <div id="node-edit-cat-pills" class="flex flex-wrap gap-1"></div>
-            <input id="node-edit-sub" type="text" placeholder="Sub-category" class="w-full px-3.5 py-2 rounded-2xl text-xs bg-white/[0.06] border border-white/15 text-white focus:outline-none select-text" />
-            <div class="flex gap-2"><button id="node-save-btn" type="submit" class="flex-1 py-2.5 rounded-full text-xs font-semibold bg-[#6C4CD1] text-white cursor-pointer">Save</button><button id="node-cancel-edit-btn" type="button" class="px-4 py-2.5 rounded-full text-xs border border-white/15 cursor-pointer">Cancel</button></div>
-          </form>
+    <!-- FULL-SCREEN MEMORY NODE INSPECTOR (ZERO SMALL MODAL) -->
+    <div id="memory-node-screen" class="absolute inset-0 z-[60] hidden flex-col overflow-hidden backdrop-blur-2xl p-5">
+      <div class="shrink-0 flex items-start justify-between gap-2 pb-3 border-b border-current/10">
+        <div class="min-w-0"><span id="node-cluster-badge" class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider border border-current/15 text-accent"></span><h4 id="node-title" class="text-base font-semibold mt-1.5 break-words"></h4></div>
+        <span class="text-[10px] opacity-45 font-mono shrink-0">Back to core</span>
+      </div>
+      <div id="node-view-mode" class="flex-1 min-h-0 overflow-y-auto py-4 space-y-4">
+        <div class="rounded-3xl border p-4 space-y-1.5" data-surface-card><div class="text-[10px] font-semibold uppercase tracking-wider text-accent">Elaborated Context</div><p id="node-details-text" class="text-xs leading-relaxed opacity-90 select-text"></p></div>
+        <div id="node-media-wrap" class="hidden space-y-2"><div class="text-[10px] font-semibold uppercase opacity-60">Attached Media</div><div id="node-media-grid" class="grid grid-cols-2 gap-2.5"></div></div>
+        <div id="node-neighbors-wrap" class="hidden space-y-2"><div class="text-[10px] font-semibold uppercase opacity-60">Connected Nodes</div><div id="node-neighbors-list" class="flex flex-wrap gap-1.5"></div></div>
+        <div class="flex items-center gap-2 pt-2">
+          <label id="node-photo-btn" class="px-4 py-2.5 rounded-full text-xs font-medium border cursor-pointer">Photo<input id="node-photo-input" type="file" accept="image/*" class="hidden" /></label>
+          <button id="node-edit-btn" type="button" class="flex-1 py-2.5 rounded-full text-xs font-semibold cursor-pointer">Edit</button>
+          <button id="node-delete-btn" type="button" class="px-4 py-2.5 rounded-full text-xs font-medium border border-rose-500/40 bg-rose-500/15 text-rose-200 cursor-pointer">Delete</button>
         </div>
       </div>
+      <form id="node-edit-form" class="hidden flex-1 min-h-0 flex flex-col gap-3 py-4">
+        <input id="node-edit-value" type="text" required placeholder="Memory summary" class="w-full px-3.5 py-2.5 rounded-2xl text-xs border focus:outline-none select-text" />
+        <textarea id="node-edit-details" placeholder="Elaborated context..." class="flex-1 min-h-[140px] w-full px-3.5 py-2.5 rounded-2xl text-xs border focus:outline-none select-text resize-none"></textarea>
+        <div id="node-edit-cat-pills" class="flex flex-wrap gap-1.5"></div>
+        <input id="node-edit-sub" type="text" placeholder="Sub-category" class="w-full px-3.5 py-2.5 rounded-2xl text-xs border focus:outline-none select-text" />
+        <div class="flex gap-2"><button id="node-save-btn" type="submit" class="flex-1 py-3 rounded-full text-xs font-semibold cursor-pointer">Save &amp; Backup</button><button id="node-cancel-edit-btn" type="button" class="px-5 py-3 rounded-full text-xs border cursor-pointer">Cancel</button></div>
+      </form>
     </div>
 
-    <!-- DECISIONS MODAL -->
-    <div id="decisions-modal" class="absolute inset-0 z-40 hidden items-center justify-center p-4 bg-black/65 backdrop-blur-md">
-      <div id="decisions-modal-card" class="w-full max-w-md rounded-3xl border p-5 space-y-4 max-h-[80%] flex flex-col">
-        <div class="flex items-center justify-between pb-3 border-b border-current/10"><h3 class="text-base font-semibold">Pending Decisions</h3><span class="text-[10px] opacity-45 font-mono">Back to close</span></div>
-        <div id="decisions-modal-list" class="flex-1 overflow-y-auto space-y-3"></div>
+    <!-- FULL-SCREEN PENDING DECISIONS (ZERO SMALL MODAL) -->
+    <div id="decisions-screen" class="absolute inset-0 z-[60] hidden flex-col overflow-hidden backdrop-blur-2xl p-5">
+      <div class="shrink-0 flex items-center justify-between pb-3 border-b border-current/10">
+        <div><h3 class="text-lg font-semibold">Pending Decisions</h3><p class="text-[11px] opacity-60">Approve or decline proposed edits and deletions</p></div>
+        <span class="text-[10px] opacity-45 font-mono">Back to return</span>
       </div>
+      <div id="decisions-list" class="flex-1 min-h-0 overflow-y-auto space-y-3 py-4"></div>
     </div>
 
-    <!-- CONSOLIDATED 4-TAB CONTROL CENTER WITH DEDICATED BOTTOM FAB MENU BAR -->
+    <!-- FULL-SCREEN 4-TAB CONTROL CENTER WITH DEDICATED BOTTOM FAB MENU BAR -->
     <div id="settings-drawer" class="absolute inset-0 z-50 hidden flex-col backdrop-blur-2xl p-5">
       <div class="shrink-0 flex items-center justify-between pb-3 border-b border-current/10">
-        <div><h3 class="text-lg font-semibold leading-none">Control Center</h3><p class="text-[11px] opacity-60 mt-1">v0.9.4 Release • cali.dev</p></div>
+        <div><h3 class="text-lg font-semibold leading-none">Control Center</h3><p class="text-[11px] opacity-60 mt-1">v0.9.5 Release • cali.dev</p></div>
         <span class="text-[10px] opacity-45 font-mono">Back to return</span>
       </div>
       <div class="shrink-0 grid grid-cols-2 gap-2 py-3">
@@ -316,9 +331,30 @@
               <div class="flex items-center justify-between text-[10px]"><span id="pool-status-line" class="font-mono opacity-75">Worker Pool: 0 keys sealed</span><button id="clear-pool-btn" type="button" class="hidden text-rose-300 underline cursor-pointer">Clear Pool</button></div>
               <input id="settings-pool-input" type="password" autocomplete="off" placeholder="Add Worker Key (K1-K4, masked & sealed)" class="w-full px-3.5 py-2.5 rounded-2xl text-xs border focus:outline-none select-text" />
             </div>
-            <div class="grid grid-cols-2 gap-2">
-              <input id="settings-chat-model" type="text" placeholder="gemini-3.1-flash" class="w-full px-3 py-2 rounded-2xl text-xs border focus:outline-none select-text" />
-              <input id="settings-voice-model" type="text" placeholder="gemini-3.8-live" class="w-full px-3 py-2 rounded-2xl text-xs border focus:outline-none select-text" />
+            <!-- DYNAMIC MODEL AUTO-DETECT & PRIMARY / SECONDARY SELECTORS (ZERO HARDCODED MODELS) -->
+            <div class="pt-1 border-t border-current/10 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-semibold uppercase opacity-60">Dynamic Models (Failover)</span>
+                <div class="flex items-center gap-1.5">
+                  <button id="detect-free-models-btn" type="button" class="px-2.5 py-1 rounded-full text-[10px] font-semibold cursor-pointer">Detect Free</button>
+                  <button id="detect-all-models-btn" type="button" class="px-2.5 py-1 rounded-full text-[10px] border cursor-pointer">All</button>
+                </div>
+              </div>
+              <p id="models-sync-status" class="text-[10px] font-mono opacity-65">Tap Detect Free to load live models from your API key.</p>
+              <div class="space-y-2">
+                <div class="text-[10px] uppercase tracking-wider opacity-60">Chat Models</div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div><label class="text-[10px] opacity-60 block mb-1">Primary</label><select id="sel-chat-primary" class="w-full px-2.5 py-2 rounded-xl text-[11px] font-mono border focus:outline-none"></select></div>
+                  <div><label class="text-[10px] opacity-60 block mb-1">Secondary</label><select id="sel-chat-secondary" class="w-full px-2.5 py-2 rounded-xl text-[11px] font-mono border focus:outline-none"></select></div>
+                </div>
+              </div>
+              <div class="space-y-2">
+                <div class="text-[10px] uppercase tracking-wider opacity-60">Voice Models</div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div><label class="text-[10px] opacity-60 block mb-1">Primary</label><select id="sel-voice-primary" class="w-full px-2.5 py-2 rounded-xl text-[11px] font-mono border focus:outline-none"></select></div>
+                  <div><label class="text-[10px] opacity-60 block mb-1">Secondary</label><select id="sel-voice-secondary" class="w-full px-2.5 py-2 rounded-xl text-[11px] font-mono border focus:outline-none"></select></div>
+                </div>
+              </div>
             </div>
             <button id="save-keys-btn" type="submit" class="w-full py-2.5 rounded-full text-xs font-semibold cursor-pointer">Seal Changes to Vault</button>
           </form>
@@ -412,9 +448,9 @@
       };
       const ACCENTS = { marigold: { dark: "#FFB732", light: "#C2610C" }, lavender: { dark: "#C4B5FD", light: "#6D28D9" }, champagne: { dark: "#E7D5B8", light: "#85643A" }, silverblue: { dark: "#A5B4FC", light: "#4338CA" } };
       const THEMES = {
-        monolith: { shell: "bg-[#121215] text-[#F4F4F5]", glow: "bg-[#6C4CD1]", primaryBtn: "bg-[#6C4CD1] text-white", secondaryBtn: "bg-white/[0.06] text-zinc-200 border-white/[0.12]", surface: "bg-[#18181D]/90 border-white/[0.08]", dock: "bg-[#18181F]/92 border-white/[0.12] text-zinc-200", overlay: "bg-[#121215]/96 text-[#F4F4F5]", input: "bg-white/[0.05] border-white/[0.12] text-zinc-100 placeholder-zinc-500", userBubble: "bg-[#6C4CD1] text-white border-transparent", caliBubble: "bg-white/[0.06] text-zinc-100 border-white/[0.09]", tabWrap: "bg-black/30", tabActive: "bg-white/[0.12] text-white", tabIdle: "text-zinc-400" },
-        nocturne: { shell: "bg-[#0C0B0E] text-[#F5F2EB]", glow: "bg-[#D4B88C]", primaryBtn: "bg-[#E7D5B8] text-[#141210]", secondaryBtn: "bg-white/[0.05] text-stone-200 border-white/[0.12]", surface: "bg-[#151318]/90 border-white/[0.08]", dock: "bg-[#17151B]/92 border-white/[0.12] text-stone-200", overlay: "bg-[#0C0B0E]/96 text-[#F5F2EB]", input: "bg-white/[0.05] border-white/[0.12] text-stone-100 placeholder-stone-500", userBubble: "bg-[#E7D5B8] text-[#141210] border-transparent", caliBubble: "bg-white/[0.06] text-stone-100 border-white/[0.09]", tabWrap: "bg-black/35", tabActive: "bg-white/[0.12] text-stone-100", tabIdle: "text-stone-400" },
-        alabaster: { shell: "bg-[#F7F5F0] text-[#18181B]", glow: "bg-[#6C4CD1]", primaryBtn: "bg-[#6C4CD1] text-white", secondaryBtn: "bg-zinc-900/[0.05] text-zinc-800 border-zinc-900/[0.12]", surface: "bg-white/90 border-zinc-900/[0.08]", dock: "bg-white/92 border-zinc-900/[0.12] text-zinc-800", overlay: "bg-[#F7F5F0]/96 text-[#18181B]", input: "bg-white border-zinc-900/[0.12] text-zinc-900 placeholder-zinc-400", userBubble: "bg-[#6C4CD1] text-white border-transparent", caliBubble: "bg-white text-zinc-800 border-zinc-900/[0.08]", tabWrap: "bg-zinc-900/[0.06]", tabActive: "bg-white text-zinc-900 shadow-sm", tabIdle: "text-zinc-500" }
+        monolith: { shell: "bg-[#121215] text-[#F4F4F5]", glow: "bg-[#6C4CD1]", primaryBtn: "bg-[#6C4CD1] text-white", secondaryBtn: "bg-white/[0.06] text-zinc-200 border-white/[0.12]", surface: "bg-[#18181D]/90 border-white/[0.08]", dock: "bg-[#18181F]/92 border-white/[0.12] text-zinc-200", overlay: "bg-[#121215]/98 text-[#F4F4F5]", input: "bg-white/[0.05] border-white/[0.12] text-zinc-100 placeholder-zinc-500", select: "bg-[#1C1C23] border-white/[0.14] text-zinc-100", userBubble: "bg-[#6C4CD1] text-white border-transparent", caliBubble: "bg-white/[0.06] text-zinc-100 border-white/[0.09]", tabWrap: "bg-black/30", tabActive: "bg-white/[0.12] text-white", tabIdle: "text-zinc-400" },
+        nocturne: { shell: "bg-[#0C0B0E] text-[#F5F2EB]", glow: "bg-[#D4B88C]", primaryBtn: "bg-[#E7D5B8] text-[#141210]", secondaryBtn: "bg-white/[0.05] text-stone-200 border-white/[0.12]", surface: "bg-[#151318]/90 border-white/[0.08]", dock: "bg-[#17151B]/92 border-white/[0.12] text-stone-200", overlay: "bg-[#0C0B0E]/98 text-[#F5F2EB]", input: "bg-white/[0.05] border-white/[0.12] text-stone-100 placeholder-stone-500", select: "bg-[#1A171E] border-white/[0.14] text-stone-100", userBubble: "bg-[#E7D5B8] text-[#141210] border-transparent", caliBubble: "bg-white/[0.06] text-stone-100 border-white/[0.09]", tabWrap: "bg-black/35", tabActive: "bg-white/[0.12] text-stone-100", tabIdle: "text-stone-400" },
+        alabaster: { shell: "bg-[#F7F5F0] text-[#18181B]", glow: "bg-[#6C4CD1]", primaryBtn: "bg-[#6C4CD1] text-white", secondaryBtn: "bg-zinc-900/[0.05] text-zinc-800 border-zinc-900/[0.12]", surface: "bg-white/90 border-zinc-900/[0.08]", dock: "bg-white/92 border-zinc-900/[0.12] text-zinc-800", overlay: "bg-[#F7F5F0]/98 text-[#18181B]", input: "bg-white border-zinc-900/[0.12] text-zinc-900 placeholder-zinc-400", select: "bg-white border-zinc-900/[0.15] text-zinc-900", userBubble: "bg-[#6C4CD1] text-white border-transparent", caliBubble: "bg-white text-zinc-800 border-zinc-900/[0.08]", tabWrap: "bg-zinc-900/[0.06]", tabActive: "bg-white text-zinc-900 shadow-sm", tabIdle: "text-zinc-500" }
       };
       const SVG = {
         lock: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
@@ -438,10 +474,11 @@
         hasVault: false, importedEnvelope: null, environment: "private", wsTab: "flow", ccTab: "brain",
         weather: null, calamity: { active: false }, calamityExpanded: false, telemetry: null, greeting: "",
         messages: [], replyChips: [], loading: false, attachedImageDataUrl: null, attachedImageName: "",
-        voiceActive: false, voiceMicOpen: false, memView: "graph", memSearch: "", memCluster: "all",
+        voiceActive: false, voiceMicOpen: false, voiceArtifactId: null, voiceActiveModel: "",
+        memView: "graph", memSearch: "", memCluster: "all",
         selectedMemId: null, memEditing: false, memIsCreating: false, memEditCat: "preferences",
-        artSearch: "", selectedArtId: null, artEditing: false, artCreating: false,
-        lanWifi: null, lanDevices: [], lanScanning: false
+        artSearch: "", selectedArtId: null, artEditing: false, artCreating: false, artCopilotBusy: false, artCopilotNote: "",
+        lanWifi: null, lanDevices: [], lanScanning: false, detectingModels: false
       };
       let wakeLockSentinel = null, bgHideAt = 0;
 
@@ -449,6 +486,48 @@
         document.getElementById("today-date").textContent = new Date().toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
       }
       updateTodayDateLabel();
+
+      function populateModelSelect(selEl, list, currentVal, emptyLabel) {
+        const items = Array.isArray(list) ? list : [];
+        const opts = [`<option value="">${esc(emptyLabel)}</option>`];
+        const seen = new Set();
+        if (currentVal && !items.some((x) => x.id === currentVal)) {
+          seen.add(currentVal);
+          opts.push(`<option value="${esc(currentVal)}" selected>${esc(currentVal)} (saved)</option>`);
+        }
+        for (const m of items) {
+          if (seen.has(m.id)) continue;
+          seen.add(m.id);
+          const tag = m.freeFriendly ? " [free]" : "";
+          opts.push(`<option value="${esc(m.id)}"${m.id === currentVal ? " selected" : ""}>${esc(m.id)}${tag}</option>`);
+        }
+        selEl.innerHTML = opts.join("");
+        if (currentVal) selEl.value = currentVal;
+      }
+
+      function syncModelDropdownsFromBrain() {
+        const b = window.CaliVault.getBrain(); if (!b) return;
+        const mod = b.profile.models || {};
+        populateModelSelect(document.getElementById("sel-chat-primary"), mod.availableChat, mod.chatPrimary, "Select Chat Primary");
+        populateModelSelect(document.getElementById("sel-chat-secondary"), mod.availableChat, mod.chatSecondary, "None / Optional");
+        populateModelSelect(document.getElementById("sel-voice-primary"), mod.availableVoice, mod.voicePrimary, "Select Voice Primary");
+        populateModelSelect(document.getElementById("sel-voice-secondary"), mod.availableVoice, mod.voiceSecondary, "None / Optional");
+        const st = document.getElementById("models-sync-status");
+        if (state.detectingModels) st.textContent = "Querying Google AI models for your API key...";
+        else if (mod.lastSyncedAt) st.textContent = `Detected ${(mod.availableChat || []).length} chat & ${(mod.availableVoice || []).length} voice models • ${new Date(mod.lastSyncedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+        else st.textContent = "Tap Detect Free to load live models from your API key.";
+      }
+
+      async function runModelAutoDetect(freeOnly, silent) {
+        const b = window.CaliVault.getBrain(); if (!b) return;
+        state.detectingModels = true; syncModelDropdownsFromBrain();
+        try {
+          const res = await window.CaliBrain.fetchAvailableModels(b, { freeOnly, autoSelect: true });
+          if (!silent) showToast(`Detected ${res.chat.length} chat & ${res.voice.length} voice models`);
+        } catch (err) {
+          if (!silent) showToast(err.message);
+        } finally { state.detectingModels = false; syncModelDropdownsFromBrain(); render(); }
+      }
 
       async function refreshLiveTelemetryOnly() {
         if (!window.CaliVault.isUnlocked()) return;
@@ -458,6 +537,10 @@
       async function refreshAllLiveData(requestGps) {
         const brain = window.CaliVault.getBrain(); if (!brain) return;
         updateTodayDateLabel();
+        const mod = brain.profile.models || {};
+        if (!mod.chatPrimary && brain.keys && brain.keys.K0) {
+          await runModelAutoDetect(true, true);
+        }
         await window.CaliBrain.getNativeLocation(brain, Boolean(requestGps)).catch(() => {});
         const [tel, wxRes, greet] = await Promise.all([
           window.CaliBrain.getNativeTelemetry(),
@@ -471,14 +554,16 @@
 
       setInterval(() => { if (!document.hidden && window.CaliVault.isUnlocked()) refreshLiveTelemetryOnly(); }, 20000);
 
-      // 3D MEMORY CORE (Single Glowing White Brain Light + Floating Orbs, Zero Text/Lines)
+      // =========================================================================
+      // JARVIS-TECH 3D MEMORY CORE (White Central Brain + Segmented HUD Rings, Zero Text/Lines)
+      // =========================================================================
       const coreCanvas = document.getElementById("memory-core-canvas");
       const coreCtx = coreCanvas.getContext("2d");
       let coreNodes3D = [], coreProjected = [], coreRotX = 0.24, coreRotY = 0.45, coreZoom = 1.0, coreRaf = null;
       let coreDragging = false, coreDragMoved = false, coreLastX = 0, coreLastY = 0, corePinchDist = 0;
-      const GEO_PTS = Array.from({ length: 120 }, (_, i) => {
-        const phi = Math.acos(1 - (2 * (i + 0.5)) / 120), th = Math.PI * (1 + Math.sqrt(5)) * i, r = i % 5 === 0 ? 118 : 74;
-        return { x: r * Math.sin(phi) * Math.cos(th), y: r * Math.cos(phi), z: r * Math.sin(phi) * Math.sin(th), sz: i % 8 === 0 ? 1.6 : 0.9 };
+      const GEO_PTS = Array.from({ length: 130 }, (_, i) => {
+        const phi = Math.acos(1 - (2 * (i + 0.5)) / 130), th = Math.PI * (1 + Math.sqrt(5)) * i, r = i % 5 === 0 ? 124 : 76;
+        return { x: r * Math.sin(phi) * Math.cos(th), y: r * Math.cos(phi), z: r * Math.sin(phi) * Math.sin(th), sz: i % 8 === 0 ? 1.5 : 0.85 };
       });
       function hexToRgba(hex, a) { const c = String(hex || "#FFB732").replace("#", ""); const n = parseInt(c.length === 3 ? c.split("").map((x) => x + x).join("") : c, 16); return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`; }
       function getAccentRgb() { const b = window.CaliVault.getBrain(); const th = b ? b.profile.prefs.theme : "monolith"; const ac = b ? b.profile.prefs.accent : "marigold"; const hex = (th === "alabaster" ? (ACCENTS[ac] || ACCENTS.marigold).light : (ACCENTS[ac] || ACCENTS.marigold).dark).replace("#", ""); const n = parseInt(hex, 16); return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 }; }
@@ -507,23 +592,62 @@
           if (coreCanvas.width !== Math.round(rect.width * dpr) || coreCanvas.height !== Math.round(rect.height * dpr)) { coreCanvas.width = Math.round(rect.width * dpr); coreCanvas.height = Math.round(rect.height * dpr); }
           coreCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
           const tSec = (nowMs || performance.now()) * 0.001, w = rect.width, h = rect.height, cx = w * 0.5, cy = h * 0.5, baseScale = Math.min(w, h) / 360, rgb = getAccentRgb();
-          if (!coreDragging) coreRotY += 0.003;
+          if (!coreDragging) coreRotY += 0.0028;
           coreCtx.clearRect(0, 0, w, h);
+          // 1. Subtle JARVIS Radial Atmosphere
+          const bgNeb = coreCtx.createRadialGradient(cx, cy, 4, cx, cy, Math.min(w, h) * 0.52);
+          bgNeb.addColorStop(0, rgbStr(rgb, 0.14)); bgNeb.addColorStop(0.5, rgbStr(rgb, 0.04)); bgNeb.addColorStop(1, "rgba(5,5,8,0)");
+          coreCtx.fillStyle = bgNeb; coreCtx.fillRect(0, 0, w, h);
+          // 2. Precision JARVIS HUD Telemetry Rings, Compass Ticks & Scanner Sweep
+          const hudScale = Math.min(1.25, Math.max(0.7, coreZoom));
+          const rOuter = Math.min(w, h) * 0.43 * hudScale;
+          const rMid = rOuter * 0.78;
+          const rInner = rOuter * 0.52;
+          // Fine 60-tick radial compass ring
+          coreCtx.save();
+          for (let i = 0; i < 60; i++) {
+            const ang = (i / 60) * Math.PI * 2 + tSec * 0.04;
+            const major = i % 5 === 0;
+            const r1 = rOuter - (major ? 7 : 3), r2 = rOuter;
+            coreCtx.strokeStyle = rgbStr(rgb, major ? 0.36 : 0.14);
+            coreCtx.lineWidth = major ? 1.2 : 0.7;
+            coreCtx.beginPath(); coreCtx.moveTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1); coreCtx.lineTo(cx + Math.cos(ang) * r2, cy + Math.sin(ang) * r2); coreCtx.stroke();
+          }
+          // Counter-rotating segmented arc brackets
+          coreCtx.lineWidth = 2.2; coreCtx.strokeStyle = rgbStr(rgb, 0.45);
+          for (let i = 0; i < 4; i++) { const a0 = tSec * 0.22 + i * (Math.PI / 2); coreCtx.beginPath(); coreCtx.arc(cx, cy, rOuter + 6, a0, a0 + 0.42); coreCtx.stroke(); }
+          coreCtx.lineWidth = 1.1; coreCtx.strokeStyle = rgbStr(rgb, 0.28); coreCtx.setLineDash([16, 10, 4, 10]);
+          coreCtx.beginPath(); coreCtx.arc(cx, cy, rMid, -tSec * 0.18, -tSec * 0.18 + Math.PI * 2); coreCtx.stroke();
+          coreCtx.setLineDash([8, 12]); coreCtx.strokeStyle = rgbStr(rgb, 0.22);
+          coreCtx.beginPath(); coreCtx.arc(cx, cy, rInner, tSec * 0.3, tSec * 0.3 + Math.PI * 2); coreCtx.stroke();
+          coreCtx.setLineDash([]);
+          // Rotating holographic radar sweep arc
+          const swA = tSec * 0.9;
+          coreCtx.strokeStyle = rgbStr(rgb, 0.55); coreCtx.lineWidth = 2.4;
+          coreCtx.beginPath(); coreCtx.arc(cx, cy, rMid - 6, swA, swA + 0.65); coreCtx.stroke();
+          // Expanding soft energy pulse wave from center
+          const wavePhase = (tSec * 0.45) % 1;
+          coreCtx.strokeStyle = `rgba(255,255,255,${(1 - wavePhase) * 0.22})`; coreCtx.lineWidth = 1.0;
+          coreCtx.beginPath(); coreCtx.arc(cx, cy, 14 + wavePhase * (rMid - 14), 0, Math.PI * 2); coreCtx.stroke();
+          coreCtx.restore();
+          // 3. Ambient 3D Neural Dust Field (no node-connecting lines)
           const gp = GEO_PTS.map((pt) => proj3D(pt.x * baseScale, pt.y * baseScale, pt.z * baseScale, cx, cy));
-          for (let i = 0; i < GEO_PTS.length; i++) { const p = gp[i], tw = 0.55 + 0.45 * Math.sin(tSec * 2.1 + i * 0.7); coreCtx.fillStyle = rgbStr(rgb, Math.max(0.08, Math.min(0.48, p.scale * 0.42 * tw))); coreCtx.beginPath(); coreCtx.arc(p.sx, p.sy, GEO_PTS[i].sz * Math.max(0.5, p.scale), 0, Math.PI * 2); coreCtx.fill(); }
-          const brainPulse = 0.92 + 0.08 * Math.sin(tSec * 2.2), whiteHaloR = 54 * baseScale * coreZoom * brainPulse;
+          for (let i = 0; i < GEO_PTS.length; i++) { const p = gp[i], tw = 0.5 + 0.5 * Math.sin(tSec * 2.2 + i * 0.7); coreCtx.fillStyle = rgbStr(rgb, Math.max(0.08, Math.min(0.45, p.scale * 0.4 * tw))); coreCtx.beginPath(); coreCtx.arc(p.sx, p.sy, GEO_PTS[i].sz * Math.max(0.5, p.scale), 0, Math.PI * 2); coreCtx.fill(); }
+          // 4. Central Glowing White Brain Light (Cali Brain)
+          const brainPulse = 0.92 + 0.08 * Math.sin(tSec * 2.4), whiteHaloR = 56 * baseScale * coreZoom * brainPulse;
           const whiteGlow = coreCtx.createRadialGradient(cx, cy, 1, cx, cy, whiteHaloR);
-          whiteGlow.addColorStop(0, "rgba(255,255,255,1)"); whiteGlow.addColorStop(0.22, "rgba(255,255,255,0.78)"); whiteGlow.addColorStop(0.55, "rgba(255,255,255,0.22)"); whiteGlow.addColorStop(1, "rgba(255,255,255,0)");
+          whiteGlow.addColorStop(0, "rgba(255,255,255,1)"); whiteGlow.addColorStop(0.22, "rgba(255,255,255,0.82)"); whiteGlow.addColorStop(0.55, "rgba(255,255,255,0.22)"); whiteGlow.addColorStop(1, "rgba(255,255,255,0)");
           coreCtx.fillStyle = whiteGlow; coreCtx.beginPath(); coreCtx.arc(cx, cy, whiteHaloR, 0, Math.PI * 2); coreCtx.fill();
-          coreCtx.fillStyle = "#FFFFFF"; coreCtx.beginPath(); coreCtx.arc(cx, cy, 9 * baseScale * coreZoom * brainPulse, 0, Math.PI * 2); coreCtx.fill();
+          coreCtx.fillStyle = "#FFFFFF"; coreCtx.beginPath(); coreCtx.arc(cx, cy, 9.5 * baseScale * coreZoom * brainPulse, 0, Math.PI * 2); coreCtx.fill();
+          // 5. Depth-Sorted Luminous Memory Orbs (Zero text, zero connecting lines)
           coreProjected = coreNodes3D.map((n) => { const p = proj3D(n.x * baseScale, n.y * baseScale, n.z * baseScale, cx, cy); return { ...n, ...p, matched: matchesMem(n.mem) }; });
           coreProjected.sort((a, b) => b.z - a.z);
           for (const p of coreProjected) {
-            const pulse = 0.85 + 0.15 * Math.sin(tSec * 2.4 + p.phase), rad = Math.max(4, Math.min(9.5, 6.2 * p.scale)), alpha = p.matched ? Math.max(0.36, Math.min(0.78, p.scale * 0.68)) : 0.1;
-            const halo = coreCtx.createRadialGradient(p.sx, p.sy, 0, p.sx, p.sy, rad * 2.6 * pulse);
+            const pulse = 0.85 + 0.15 * Math.sin(tSec * 2.4 + p.phase), rad = Math.max(4, Math.min(9.5, 6.2 * p.scale)), alpha = p.matched ? Math.max(0.36, Math.min(0.82, p.scale * 0.72)) : 0.1;
+            const halo = coreCtx.createRadialGradient(p.sx, p.sy, 0, p.sx, p.sy, rad * 2.8 * pulse);
             halo.addColorStop(0, hexToRgba(p.color, alpha)); halo.addColorStop(1, hexToRgba(p.color, 0));
-            coreCtx.fillStyle = halo; coreCtx.beginPath(); coreCtx.arc(p.sx, p.sy, rad * 2.6 * pulse, 0, Math.PI * 2); coreCtx.fill();
-            coreCtx.fillStyle = hexToRgba(p.color, alpha * 0.92); coreCtx.beginPath(); coreCtx.arc(p.sx, p.sy, rad * 0.72, 0, Math.PI * 2); coreCtx.fill();
+            coreCtx.fillStyle = halo; coreCtx.beginPath(); coreCtx.arc(p.sx, p.sy, rad * 2.8 * pulse, 0, Math.PI * 2); coreCtx.fill();
+            coreCtx.fillStyle = hexToRgba(p.color, alpha * 0.94); coreCtx.beginPath(); coreCtx.arc(p.sx, p.sy, rad * 0.74, 0, Math.PI * 2); coreCtx.fill();
           }
         }
         coreRaf = requestAnimationFrame(drawCoreFrame);
@@ -536,9 +660,11 @@
       coreCanvas.addEventListener("touchmove", (e) => { if (e.touches.length === 1 && coreDragging) { const dx = e.touches[0].clientX - coreLastX, dy = e.touches[0].clientY - coreLastY; if (Math.abs(dx) > 3 || Math.abs(dy) > 3) coreDragMoved = true; coreRotY += dx * 0.009; coreRotX = Math.max(-1.35, Math.min(1.35, coreRotX + dy * 0.009)); coreLastX = e.touches[0].clientX; coreLastY = e.touches[0].clientY; } else if (e.touches.length === 2 && corePinchDist > 0) { const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); coreZoom = Math.max(0.55, Math.min(2.2, coreZoom * (d / corePinchDist))); corePinchDist = d; } }, { passive: true });
       coreCanvas.addEventListener("touchend", (e) => { if (coreDragging && !coreDragMoved && e.changedTouches.length === 1) handleCoreTap(e.changedTouches[0].clientX, e.changedTouches[0].clientY); coreDragging = false; corePinchDist = 0; });
 
-      function openNodeInspector(id) { const b = window.CaliVault.getBrain(); if (!b) return; const m = b.memory_core.nodes.find((x) => x.id === id); if (!m) return; state.selectedMemId = m.id; state.memEditing = false; state.memIsCreating = false; state.memEditCat = m.category || "preferences"; renderNodeInspector(); document.getElementById("memory-node-modal").classList.replace("hidden", "flex"); }
+      // FULL-SCREEN MEMORY NODE INSPECTOR
+      function openNodeInspector(id) { const b = window.CaliVault.getBrain(); if (!b) return; const m = b.memory_core.nodes.find((x) => x.id === id); if (!m) return; state.selectedMemId = m.id; state.memEditing = false; state.memIsCreating = false; state.memEditCat = m.category || "preferences"; renderNodeInspector(); document.getElementById("memory-node-screen").classList.replace("hidden", "flex"); render(); }
       function renderNodeInspector() {
         const b = window.CaliVault.getBrain(); if (!b) return; const m = b.memory_core.nodes.find((x) => x.id === state.selectedMemId);
+        const th = b.profile.prefs.theme || "monolith", t = THEMES[th] || THEMES.monolith;
         const viewEl = document.getElementById("node-view-mode"), editForm = document.getElementById("node-edit-form");
         if (state.memIsCreating) { document.getElementById("node-cluster-badge").textContent = "New Node"; document.getElementById("node-title").textContent = "Add Memory"; viewEl.classList.add("hidden"); editForm.classList.remove("hidden"); }
         else if (m) {
@@ -547,40 +673,48 @@
           document.getElementById("node-title").textContent = m.value;
           document.getElementById("node-details-text").textContent = m.details || m.value;
           const mw = document.getElementById("node-media-wrap"), mg = document.getElementById("node-media-grid");
-          if (Array.isArray(m.media_urls) && m.media_urls.length) { mw.classList.remove("hidden"); mg.innerHTML = m.media_urls.map((u) => `<img src="${esc(u)}" class="w-full h-24 object-cover rounded-xl border border-white/15" />`).join(""); } else { mw.classList.add("hidden"); mg.innerHTML = ""; }
+          if (Array.isArray(m.media_urls) && m.media_urls.length) { mw.classList.remove("hidden"); mg.innerHTML = m.media_urls.map((u) => `<img src="${esc(u)}" class="w-full h-32 object-cover rounded-2xl border border-current/15" />`).join(""); } else { mw.classList.add("hidden"); mg.innerHTML = ""; }
           const nIds = (b.memory_core.edges || []).filter((e) => e.source_id === m.id || e.target_id === m.id).map((e) => e.source_id === m.id ? e.target_id : e.source_id);
-          const nbs = b.memory_core.nodes.filter((x) => nIds.includes(x.id)).slice(0, 5), nw = document.getElementById("node-neighbors-wrap");
-          if (nbs.length) { nw.classList.remove("hidden"); document.getElementById("node-neighbors-list").innerHTML = nbs.map((x) => `<button type="button" data-open-node="${esc(x.id)}" class="px-2.5 py-1 rounded-full text-[10px] border border-white/15 bg-white/5 text-accent cursor-pointer">${esc(String(x.value).slice(0, 24))}</button>`).join(""); } else nw.classList.add("hidden");
+          const nbs = b.memory_core.nodes.filter((x) => nIds.includes(x.id)).slice(0, 6), nw = document.getElementById("node-neighbors-wrap");
+          if (nbs.length) { nw.classList.remove("hidden"); document.getElementById("node-neighbors-list").innerHTML = nbs.map((x) => `<button type="button" data-open-node="${esc(x.id)}" class="px-3 py-1 rounded-full text-[11px] border border-current/15 text-accent cursor-pointer">${esc(String(x.value).slice(0, 26))}</button>`).join(""); } else nw.classList.add("hidden");
           if (state.memEditing) { viewEl.classList.add("hidden"); editForm.classList.remove("hidden"); document.getElementById("node-edit-value").value = m.value; document.getElementById("node-edit-details").value = m.details || m.value; document.getElementById("node-edit-sub").value = m.subcategory || "general"; }
           else { viewEl.classList.remove("hidden"); editForm.classList.add("hidden"); }
         }
-        document.getElementById("node-edit-btn").className = "flex-1 py-2 rounded-full text-xs font-semibold bg-[#6C4CD1] text-white cursor-pointer";
-        document.getElementById("node-edit-cat-pills").innerHTML = Object.entries(CLUSTERS).map(([k, v]) => `<button type="button" data-edit-cat="${k}" class="px-2 py-1 rounded-xl text-[10px] border cursor-pointer ${state.memEditCat === k ? "bg-[#6C4CD1] text-white border-transparent" : "border-white/15 opacity-75"}">${esc(v.label)}</button>`).join("");
+        document.getElementById("node-edit-btn").className = "flex-1 py-2.5 rounded-full text-xs font-semibold cursor-pointer " + t.primaryBtn;
+        document.getElementById("node-save-btn").className = "flex-1 py-3 rounded-full text-xs font-semibold cursor-pointer " + t.primaryBtn;
+        document.getElementById("node-photo-btn").className = "px-4 py-2.5 rounded-full text-xs font-medium border cursor-pointer " + t.secondaryBtn;
+        document.getElementById("node-cancel-edit-btn").className = "px-5 py-3 rounded-full text-xs border cursor-pointer " + t.secondaryBtn;
+        ["node-edit-value", "node-edit-details", "node-edit-sub"].forEach((id) => { document.getElementById(id).className = (id === "node-edit-details" ? "flex-1 min-h-[140px] w-full px-3.5 py-2.5 rounded-2xl text-xs border focus:outline-none select-text resize-none " : "w-full px-3.5 py-2.5 rounded-2xl text-xs border focus:outline-none select-text ") + t.input; });
+        document.getElementById("node-edit-cat-pills").innerHTML = Object.entries(CLUSTERS).map(([k, v]) => `<button type="button" data-edit-cat="${k}" class="px-2.5 py-1 rounded-xl text-[11px] border cursor-pointer ${state.memEditCat === k ? t.primaryBtn : t.secondaryBtn}">${esc(v.label)}</button>`).join("");
       }
 
-      // ARTIFACT VIEWER / EDITOR MODAL HELPERS
-      function openArtifactModal(id) {
+      // FULL-SCREEN ARTIFACT WORKBENCH + IN-ARTIFACT CO-PILOT
+      function openArtifactScreen(id) {
         const b = window.CaliVault.getBrain(); if (!b) return;
         const art = (b.workspace.artifacts || []).find((x) => x.id === id); if (!art) return;
-        state.selectedArtId = art.id; state.artEditing = false; state.artCreating = false;
-        renderArtifactModal();
-        document.getElementById("artifact-modal").classList.replace("hidden", "flex");
+        state.selectedArtId = art.id; state.artEditing = false; state.artCreating = false; state.artCopilotNote = "";
+        renderArtifactScreen();
+        document.getElementById("artifact-screen").classList.replace("hidden", "flex");
+        render();
       }
-      function renderArtifactModal() {
+      function renderArtifactScreen() {
         const b = window.CaliVault.getBrain(); if (!b) return;
+        const th = b.profile.prefs.theme || "monolith", t = THEMES[th] || THEMES.monolith;
         const art = (b.workspace.artifacts || []).find((x) => x.id === state.selectedArtId);
         const viewEl = document.getElementById("art-view-mode"), editEl = document.getElementById("art-edit-form");
         if (state.artCreating) {
-          document.getElementById("art-modal-badge").textContent = "NEW ARTIFACT";
-          document.getElementById("art-modal-title").textContent = "Create Document or Code";
+          document.getElementById("art-screen-badge").textContent = "NEW";
+          document.getElementById("art-screen-title").textContent = "New Artifact";
           viewEl.classList.add("hidden"); editEl.classList.remove("hidden");
         } else if (art) {
-          document.getElementById("art-modal-badge").textContent = String(art.format || "txt").toUpperCase();
-          document.getElementById("art-modal-title").textContent = art.title;
+          document.getElementById("art-screen-badge").textContent = String(art.format || "txt").toUpperCase();
+          document.getElementById("art-screen-title").textContent = art.title;
           const box = document.getElementById("art-content-box");
-          if (art.is_image) box.innerHTML = `<img src="${esc(art.content)}" class="w-full rounded-xl object-contain max-h-72" />`;
+          if (art.is_image) box.innerHTML = `<img src="${esc(art.content)}" class="w-full rounded-2xl object-contain" />`;
           else box.textContent = art.content;
           document.getElementById("art-edit-btn").classList.toggle("hidden", Boolean(art.is_image));
+          const noteEl = document.getElementById("art-copilot-reply");
+          if (state.artCopilotNote) { noteEl.textContent = state.artCopilotNote; noteEl.classList.remove("hidden"); } else noteEl.classList.add("hidden");
           if (state.artEditing) {
             viewEl.classList.add("hidden"); editEl.classList.remove("hidden");
             document.getElementById("art-edit-title").value = art.title;
@@ -588,9 +722,35 @@
             document.getElementById("art-edit-content").value = art.content;
           } else { viewEl.classList.remove("hidden"); editEl.classList.add("hidden"); }
         }
+        ["art-copy-btn", "art-export-btn", "art-edit-btn", "art-voice-btn"].forEach((id) => { document.getElementById(id).className = (id === "art-voice-btn" ? "w-10 h-10 rounded-full border flex items-center justify-center shrink-0 cursor-pointer " : "w-9 h-9 rounded-full border flex items-center justify-center cursor-pointer ") + t.secondaryBtn; });
+        document.getElementById("art-copilot-input").className = "flex-1 px-4 py-2.5 rounded-full text-xs border focus:outline-none select-text " + t.input;
+        document.getElementById("art-copilot-send-btn").className = "w-10 h-10 rounded-full flex items-center justify-center shrink-0 cursor-pointer " + t.primaryBtn;
+        document.getElementById("art-edit-title").className = "col-span-2 px-3.5 py-2.5 rounded-2xl text-xs border focus:outline-none select-text " + t.input;
+        document.getElementById("art-edit-format").className = "px-3 py-2.5 rounded-2xl text-xs border focus:outline-none " + t.select;
+        document.getElementById("art-edit-content").className = "flex-1 min-h-0 w-full px-4 py-3 rounded-2xl text-xs font-mono border focus:outline-none select-text resize-none " + t.input;
+        document.getElementById("art-save-btn").className = "flex-1 py-3 rounded-full text-xs font-semibold cursor-pointer " + t.primaryBtn;
+        document.getElementById("art-cancel-btn").className = "px-5 py-3 rounded-full text-xs border cursor-pointer " + t.secondaryBtn;
       }
 
-      // DIRECT GEMINI 3.8 LIVE VOICE CONTROLLER
+      async function runInArtifactCoPilot(rawInstruction) {
+        const inst = String(rawInstruction || "").trim();
+        if (!inst || !state.selectedArtId || state.artCopilotBusy) return;
+        state.artCopilotBusy = true;
+        state.artCopilotNote = "Cali is updating this artifact...";
+        renderArtifactScreen();
+        try {
+          const out = await window.CaliBrain.editArtifactWithCali(state.selectedArtId, inst);
+          state.artCopilotNote = `${out.reply} (${out.model}${out.usedFailover ? " failover" : ""})`;
+          showToast(out.updated ? "Artifact updated & backed up" : "Artifact reviewed");
+          renderArtifactScreen(); render();
+        } catch (err) {
+          state.artCopilotNote = err.message;
+          showToast(err.message);
+          renderArtifactScreen();
+        } finally { state.artCopilotBusy = false; }
+      }
+
+      // DIRECT LIVE VOICE CONTROLLER WITH PRIMARY/SECONDARY MODEL + KEY POOL FAILOVER
       let liveWs = null, playCtx = null, micCtx = null, micStream = null, micProc = null, nextPlay = 0, activeSrc = 0, voiceReady = false;
       function unlockAudio() { try { const C = window.AudioContext || window.webkitAudioContext; if (!playCtx) { playCtx = new C({ sampleRate: 24000 }); nextPlay = playCtx.currentTime; } if (playCtx.state === "suspended") playCtx.resume().catch(() => {}); } catch {} }
       function playPcm(b64) {
@@ -610,46 +770,71 @@
       }
       function to16kB64(f32, sr) { const ratio = (sr || 48000) / 16000, len = Math.max(1, Math.round(f32.length / ratio)), pcm = new Int16Array(len); for (let i = 0; i < len; i++) { const s = Math.max(-1, Math.min(1, f32[Math.floor(i * ratio)] || 0)); pcm[i] = s < 0 ? s * 0x8000 : s * 0x7FFF; } const b = new Uint8Array(pcm.buffer); let bin = ""; for (let i = 0; i < b.length; i++) bin += String.fromCharCode(b[i]); return btoa(bin); }
       function stopMicOnly() { if (micProc) { try { micProc.disconnect(); } catch {} micProc = null; } if (micStream) { try { micStream.getTracks().forEach((t) => t.stop()); } catch {} micStream = null; } if (micCtx) { try { micCtx.close(); } catch {} micCtx = null; } }
+
       async function openVoiceSocket() {
         if (liveWs && liveWs.readyState <= 1) return;
-        const brain = window.CaliVault.getBrain(), key = brain && brain.keys.K0 ? brain.keys.K0.trim() : "";
-        if (!key) throw new Error("Add your Gemini API key (K0) in Control Center first.");
-        const model = (brain.profile.models && brain.profile.models.liveVoice) || "gemini-3.8-live";
+        const brain = window.CaliVault.getBrain();
+        const candidates = await window.CaliBrain.getVoiceCandidates(brain);
         const tc = window.CaliBrain.getLocalTimeContext(), loc = brain.profile.location || {};
-        voiceReady = false;
-        liveWs = new WebSocket(`wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(key)}`);
-        liveWs.onopen = () => {
-          liveWs.send(JSON.stringify({
-            setup: {
-              model: `models/${model}`,
-              generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Aoede" } } } },
-              systemInstruction: { parts: [{ text: `You are Cali, an alive, self-learning companion for ${brain.profile.userName || "the user"}. Current exact local time: ${tc.local_time} (${tc.time_of_day}) on ${tc.local_date} (${tc.timezone}). Location: ${loc.exact_address || loc.label || "Unknown"}. You have native Android tools for Wi-Fi SSID & LAN device scanning (get_network_and_lan), Wake-on-LAN, Artifacts Studio, self-learning Memory Core (save_memory), GPS, speedtest, and web search.` }] },
-              tools: window.CaliBrain.LIVE_VOICE_TOOLS
-            }
-          }));
-        };
-        liveWs.onmessage = async (ev) => {
-          try {
-            const raw = ev.data instanceof Blob ? await ev.data.text() : String(ev.data), msg = JSON.parse(raw);
-            if (msg.setupComplete !== undefined) { voiceReady = true; document.getElementById("voice-status-title").textContent = state.voiceMicOpen ? "Listening..." : "Muted"; return; }
-            const calls = msg.toolCall && msg.toolCall.functionCalls;
-            if (Array.isArray(calls) && calls.length) {
-              const responses = [];
-              for (const fc of calls) {
-                const out = await window.CaliBrain.executeVoiceTool(fc.name, fc.args || {});
-                if (out.label) showToast(out.label);
-                if (out.mutated) { rebuildCore3DLayout(); render(); }
-                responses.push({ id: fc.id, name: fc.name, response: out.result });
+        const openArt = state.voiceArtifactId ? (brain.workspace.artifacts || []).find((a) => a.id === state.voiceArtifactId) : null;
+        const artPrompt = openArt ? ` ACTIVE ARTIFACT OPEN ON SCREEN: Title="${openArt.title}", Format="${openArt.format}". Content: ${openArt.is_image ? "[Image]" : openArt.content.slice(0, 3500)}. Whenever the user asks to edit or expand this artifact, call create_artifact with the EXACT SAME title "${openArt.title}" and the full updated content.` : "";
+
+        let idx = 0;
+        const tryConnect = () => new Promise((resolve, reject) => {
+          if (idx >= candidates.length) { reject(new Error("All configured Voice models & keys failed to connect.")); return; }
+          const cand = candidates[idx++];
+          voiceReady = false;
+          state.voiceActiveModel = cand.model;
+          render();
+          const ws = new WebSocket(`wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(cand.key)}`);
+          let settled = false;
+          const connectTimeout = setTimeout(() => { if (!settled) { try { ws.close(); } catch {} } }, 7000);
+          ws.onopen = () => {
+            ws.send(JSON.stringify({
+              setup: {
+                model: `models/${cand.model}`,
+                generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Aoede" } } } },
+                systemInstruction: { parts: [{ text: `You are Cali, an alive, self-learning companion for ${brain.profile.userName || "the user"}. Current exact local time: ${tc.local_time} (${tc.time_of_day}) on ${tc.local_date} (${tc.timezone}). Location: ${loc.exact_address || loc.label || "Unknown"}. You have native tools for LAN, Artifacts, Memory Core, GPS, Speedtest & Web.${artPrompt}` }] },
+                tools: window.CaliBrain.LIVE_VOICE_TOOLS
               }
-              if (liveWs && liveWs.readyState === WebSocket.OPEN) liveWs.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
-              return;
-            }
-            const parts = msg.serverContent?.modelTurn?.parts || [];
-            for (const p of parts) { if (p.inlineData?.data && String(p.inlineData.mimeType || "").startsWith("audio/pcm")) playPcm(p.inlineData.data); }
-          } catch {}
-        };
-        liveWs.onclose = () => { voiceReady = false; liveWs = null; };
+            }));
+          };
+          ws.onmessage = async (ev) => {
+            try {
+              const raw = ev.data instanceof Blob ? await ev.data.text() : String(ev.data), msg = JSON.parse(raw);
+              if (msg.setupComplete !== undefined) {
+                clearTimeout(connectTimeout);
+                liveWs = ws; voiceReady = true; settled = true;
+                document.getElementById("voice-status-title").textContent = state.voiceMicOpen ? "Listening..." : "Muted";
+                if (cand.isFailover) showToast(`Voice failover -> ${cand.model} (${cand.keySlot})`);
+                resolve(); return;
+              }
+              const calls = msg.toolCall && msg.toolCall.functionCalls;
+              if (Array.isArray(calls) && calls.length) {
+                const responses = [];
+                for (const fc of calls) {
+                  const out = await window.CaliBrain.executeVoiceTool(fc.name, fc.args || {});
+                  if (out.label) showToast(out.label);
+                  if (out.mutated) { rebuildCore3DLayout(); if (state.selectedArtId) renderArtifactScreen(); render(); }
+                  responses.push({ id: fc.id, name: fc.name, response: out.result });
+                }
+                if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
+                return;
+              }
+              const parts = msg.serverContent?.modelTurn?.parts || [];
+              for (const p of parts) { if (p.inlineData?.data && String(p.inlineData.mimeType || "").startsWith("audio/pcm")) playPcm(p.inlineData.data); }
+            } catch {}
+          };
+          ws.onerror = () => {};
+          ws.onclose = () => {
+            clearTimeout(connectTimeout);
+            if (!settled) { tryConnect().then(resolve).catch(reject); return; }
+            voiceReady = false; if (liveWs === ws) liveWs = null;
+          };
+        });
+        await tryConnect();
       }
+
       async function toggleVoiceMic(muted) {
         state.voiceMicOpen = !muted; render();
         if (muted) { stopMicOnly(); if (liveWs && liveWs.readyState === WebSocket.OPEN) liveWs.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } })); document.getElementById("voice-status-title").textContent = "Muted"; return; }
@@ -664,7 +849,7 @@
           document.getElementById("voice-status-title").textContent = "Listening...";
         } catch (err) { state.voiceMicOpen = false; stopMicOnly(); showToast(err.message); render(); }
       }
-      function stopVoice() { state.voiceActive = false; state.voiceMicOpen = false; voiceReady = false; stopMicOnly(); if (liveWs) { try { liveWs.close(); } catch {} liveWs = null; } }
+      function stopVoice() { state.voiceActive = false; state.voiceMicOpen = false; state.voiceArtifactId = null; voiceReady = false; stopMicOnly(); if (liveWs) { try { liveWs.close(); } catch {} liveWs = null; } }
 
       // MAIN UI RENDERER
       function render() {
@@ -732,34 +917,38 @@
 
         const nodeCount = brain.memory_core.nodes.length, artList = brain.workspace.artifacts || [];
         document.getElementById("mem-count-pill").textContent = `${nodeCount} nodes`;
-        document.getElementById("memory-narrative").textContent = nodeCount ? "Encrypted & self-learning" : "Tap to open core";
+        document.getElementById("memory-narrative").textContent = nodeCount ? "JARVIS neural core" : "Tap to open core";
         document.getElementById("art-count-pill").textContent = `${artList.length} files`;
-        document.getElementById("art-narrative").textContent = artList.length ? `Latest: ${String(artList[0].title).slice(0, 22)}` : "Docs, markdown & photos";
+        document.getElementById("art-narrative").textContent = artList.length ? `Latest: ${String(artList[0].title).slice(0, 22)}` : "Full-screen docs & code";
         document.getElementById("memory-core-title").textContent = `${brain.profile.userName ? brain.profile.userName + "'s" : "Your"} Memory Core`;
 
-        const hideFab = ["chat-sheet", "settings-drawer", "memory-drawer", "artifacts-drawer", "lan-drawer"].some((id) => !document.getElementById(id).classList.contains("hidden"));
-        document.getElementById("fab-cluster").classList.toggle("hidden", hideFab);
+        const fullScreens = ["chat-sheet", "voice-overlay", "settings-drawer", "memory-drawer", "memory-node-screen", "artifacts-drawer", "artifact-screen", "lan-drawer", "decisions-screen"];
+        const anyFullOpen = fullScreens.some((id) => !document.getElementById(id).classList.contains("hidden"));
+        document.getElementById("fab-cluster").classList.toggle("hidden", anyFullOpen);
         document.getElementById("fab-dock").className = "px-2.5 py-2 rounded-full border shadow-2xl backdrop-blur-2xl flex items-center gap-1.5 " + t.dock;
         const vcCore = document.getElementById("vc-fab-core");
-        if (state.voiceActive) {
-          vcCore.className = "relative w-14 h-14 rounded-full flex items-center justify-center border shadow-xl transition-colors " + (state.voiceMicOpen ? "bg-emerald-500 text-black border-emerald-200" : "bg-zinc-800 text-white border-white/25");
-          vcCore.innerHTML = state.voiceMicOpen ? SVG.mic : SVG.micOff;
-        } else {
-          vcCore.className = "relative w-14 h-14 rounded-full flex items-center justify-center border shadow-xl " + t.primaryBtn + " border-white/20";
-          vcCore.innerHTML = SVG.chatSpark;
-        }
+        vcCore.className = "relative w-14 h-14 rounded-full flex items-center justify-center border shadow-xl " + t.primaryBtn + " border-white/20";
+        vcCore.innerHTML = SVG.chatSpark;
 
-        ["chat-sheet", "voice-overlay", "memory-drawer", "artifacts-drawer", "lan-drawer", "settings-drawer"].forEach((id) => {
-          const el = document.getElementById(id), open = !el.classList.contains("hidden"), z = (id === "chat-sheet" || id === "voice-overlay") ? "z-30" : "z-50";
-          el.className = `absolute inset-0 ${z} ${open ? "flex" : "hidden"} flex-col overflow-hidden backdrop-blur-2xl ${id === "voice-overlay" ? "justify-between p-6 pb-24 text-center " : (id === "chat-sheet" ? "" : "p-5 ")}` + t.overlay;
+        const vMicBtn = document.getElementById("voice-inline-mic-btn");
+        vMicBtn.className = "w-16 h-16 rounded-full border flex items-center justify-center shadow-2xl cursor-pointer transition-colors " + (state.voiceMicOpen ? "bg-emerald-500 text-black border-emerald-200" : "bg-zinc-800 text-white border-white/25");
+        vMicBtn.innerHTML = state.voiceMicOpen ? SVG.mic : SVG.micOff;
+        const vCtxPill = document.getElementById("voice-context-pill");
+        const vArt = state.voiceArtifactId ? artList.find((x) => x.id === state.voiceArtifactId) : null;
+        if (vArt) { vCtxPill.textContent = `Editing Artifact: ${vArt.title}`; vCtxPill.classList.remove("hidden"); } else vCtxPill.classList.add("hidden");
+
+        fullScreens.forEach((id) => {
+          const el = document.getElementById(id), open = !el.classList.contains("hidden");
+          const z = id === "voice-overlay" ? "z-[65]" : ((id === "artifact-screen" || id === "memory-node-screen" || id === "decisions-screen") ? "z-[60]" : (id === "chat-sheet" ? "z-30" : "z-50"));
+          const pad = id === "voice-overlay" ? "justify-between p-6 pb-20 text-center " : ((id === "chat-sheet" || id === "artifact-screen") ? "" : "p-5 ");
+          el.className = `absolute inset-0 ${z} ${open ? "flex" : "hidden"} flex-col overflow-hidden backdrop-blur-2xl ${pad}` + t.overlay;
         });
-        document.getElementById("decisions-modal-card").className = "w-full max-w-md rounded-3xl border p-5 space-y-4 max-h-[80%] flex flex-col " + t.overlay;
         document.querySelectorAll("[data-surface-card]").forEach((el) => { if (el.tagName === "BUTTON") el.className = "rounded-3xl border p-4 text-left space-y-1.5 cursor-pointer " + t.surface; else el.className = "rounded-3xl border p-4 space-y-3 " + t.surface; });
 
         // Artifacts Studio List
         const artQ = state.artSearch.trim().toLowerCase();
         const filtArt = artList.filter((a) => !artQ || `${a.title} ${a.format} ${a.filename}`.toLowerCase().includes(artQ));
-        document.getElementById("art-list").innerHTML = filtArt.length ? filtArt.map((a) => `<button type="button" data-open-art="${esc(a.id)}" class="w-full text-left rounded-2xl border p-3.5 flex items-center justify-between gap-3 cursor-pointer ${t.surface}"><div class="min-w-0"><div class="text-xs font-semibold truncate">${esc(a.title)}</div><div class="text-[10px] opacity-55 mt-0.5">${esc(a.filename || a.title)} • ${new Date(a.updated_at).toLocaleDateString()}</div></div><span class="px-2 py-0.5 rounded-full text-[10px] font-mono uppercase border border-current/15 text-accent shrink-0">${esc(a.format || "txt")}</span></button>`).join("") : '<p class="text-xs opacity-55 text-center py-10">No artifacts yet. Tap New, Import, or ask Cali to write a document or code file.</p>';
+        document.getElementById("art-list").innerHTML = filtArt.length ? filtArt.map((a) => `<button type="button" data-open-art="${esc(a.id)}" class="w-full text-left rounded-2xl border p-3.5 flex items-center justify-between gap-3 cursor-pointer ${t.surface}"><div class="min-w-0"><div class="text-xs font-semibold truncate">${esc(a.title)}</div><div class="text-[10px] opacity-55 mt-0.5">${esc(a.filename || a.title)} • ${new Date(a.updated_at).toLocaleDateString()}</div></div><span class="px-2 py-0.5 rounded-full text-[10px] font-mono uppercase border border-current/15 text-accent shrink-0">${esc(a.format || "txt")}</span></button>`).join("") : '<p class="text-xs opacity-55 text-center py-10">No artifacts yet. Tap New, Import, or ask Cali to draft a document.</p>';
 
         // LAN & Devices Radar
         const lw = state.lanWifi;
@@ -773,14 +962,12 @@
         document.getElementById("k0-status-badge").textContent = k0Val ? `K0: ${maskKey(k0Val)}` : "K0: Not set";
         document.getElementById("pool-status-line").textContent = poolArr.length ? `Worker Pool: ${poolArr.length} sealed (${poolArr.map(maskKey).join(", ")})` : "Worker Pool: 0 keys sealed";
         document.getElementById("clear-pool-btn").classList.toggle("hidden", poolArr.length === 0);
-        const sm = brain.self_model || {};
-        const lessons = Array.isArray(sm.lessons_learned) ? sm.lessons_learned : [];
+        const sm = brain.self_model || {}, lessons = Array.isArray(sm.lessons_learned) ? sm.lessons_learned : [];
         document.getElementById("learned-count-badge").textContent = `${lessons.length} lessons`;
         document.getElementById("self-model-focus").textContent = (sm.active_focus && sm.active_focus.length) ? `Active focus: ${sm.active_focus.join(" • ")}` : "Cali adapts automatically as you chat and teach her.";
         document.getElementById("self-model-lessons").innerHTML = lessons.slice(0, 4).map((l) => `<div class="truncate">• ${esc(typeof l === "string" ? l : l.text)}</div>`).join("");
 
-        const bk = window.CaliVault.getLastBackupInfo();
-        const abOn = brain.profile.prefs.autoBackup !== false;
+        const bk = window.CaliVault.getLastBackupInfo(), abOn = brain.profile.prefs.autoBackup !== false;
         document.getElementById("toggle-autobackup-btn").className = "px-3 py-1 rounded-full text-[11px] border cursor-pointer " + (abOn ? t.primaryBtn : t.secondaryBtn);
         document.getElementById("toggle-autobackup-btn").textContent = abOn ? "On" : "Off";
         document.getElementById("backup-status-line").textContent = bk.ok ? `Auto-saved: ${bk.path} (${new Date(bk.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })})` : `Target: ${bk.path}`;
@@ -793,19 +980,20 @@
         ccFab.innerHTML = [["brain", "Brain", SVG.brain], ["vault", "Vault", SVG.shield], ["system", "Android", SVG.cpu], ["appearance", "Look", SVG.palette]].map(([id, lbl, ic]) => `<button type="button" data-cc-tab="${id}" class="px-3 py-2 rounded-full text-[11px] font-medium inline-flex items-center gap-1.5 transition cursor-pointer ${state.ccTab === id ? t.primaryBtn : "opacity-70 hover:opacity-100"}">${ic}<span>${lbl}</span></button>`).join("");
         ["brain", "vault", "system", "appearance"].forEach((id) => document.getElementById("cc-panel-" + id).classList.toggle("hidden", state.ccTab !== id));
 
-        ["chat-input", "memory-search-input", "art-search-input", "wol-mac-input", "settings-name-input", "settings-k0-input", "settings-pool-input", "settings-chat-model", "settings-voice-model", "rotate-pass-input"].forEach((id) => {
+        ["chat-input", "memory-search-input", "art-search-input", "wol-mac-input", "settings-name-input", "settings-k0-input", "settings-pool-input", "rotate-pass-input"].forEach((id) => {
           const el = document.getElementById(id);
           if (id === "chat-input") el.className = "chat-box flex-1 min-h-[42px] max-h-28 overflow-y-auto px-4 py-2.5 rounded-3xl text-xs border focus:outline-none select-text " + t.input;
           else el.className = "w-full px-3.5 py-2 rounded-2xl text-xs border focus:outline-none select-text " + t.input;
         });
-        ["send-btn", "mem-add-open-btn", "art-new-btn", "lan-scan-btn", "wol-send-btn", "save-keys-btn", "rotate-pass-btn"].forEach((id) => {
+        ["sel-chat-primary", "sel-chat-secondary", "sel-voice-primary", "sel-voice-secondary"].forEach((id) => { document.getElementById(id).className = "w-full px-2.5 py-2 rounded-xl text-[11px] font-mono border focus:outline-none " + t.select; });
+        ["send-btn", "mem-add-open-btn", "art-new-btn", "lan-scan-btn", "wol-send-btn", "save-keys-btn", "rotate-pass-btn", "detect-free-models-btn"].forEach((id) => {
           const el = document.getElementById(id);
-          const cls = id === "send-btn" ? "w-10 h-10 rounded-full flex items-center justify-center shrink-0 cursor-pointer " : (id === "lan-scan-btn" ? "px-3.5 py-1.5 rounded-full text-[11px] font-semibold cursor-pointer " : (id === "wol-send-btn" ? "px-4 py-2 rounded-2xl text-xs font-semibold cursor-pointer " : (id === "mem-add-open-btn" || id === "art-new-btn" ? "px-3 py-2 rounded-2xl text-[11px] font-semibold shrink-0 cursor-pointer " : "w-full py-2.5 rounded-full text-xs font-semibold cursor-pointer ")));
+          const cls = id === "send-btn" ? "w-10 h-10 rounded-full flex items-center justify-center shrink-0 cursor-pointer " : (id === "detect-free-models-btn" ? "px-2.5 py-1 rounded-full text-[10px] font-semibold cursor-pointer " : (id === "lan-scan-btn" ? "px-3.5 py-1.5 rounded-full text-[11px] font-semibold cursor-pointer " : (id === "wol-send-btn" ? "px-4 py-2 rounded-2xl text-xs font-semibold cursor-pointer " : (id === "mem-add-open-btn" || id === "art-new-btn" ? "px-3 py-2 rounded-2xl text-[11px] font-semibold shrink-0 cursor-pointer " : "w-full py-2.5 rounded-full text-xs font-semibold cursor-pointer "))));
           el.className = cls + t.primaryBtn;
         });
-        ["mem-view-toggle-btn", "art-import-btn", "export-vault-btn", "test-senses-btn", "update-gps-btn", "run-speedtest-btn"].forEach((id) => {
+        ["mem-view-toggle-btn", "art-import-btn", "export-vault-btn", "test-senses-btn", "update-gps-btn", "run-speedtest-btn", "detect-all-models-btn"].forEach((id) => {
           const el = document.getElementById(id);
-          const cls = id === "export-vault-btn" ? "w-full py-2.5 rounded-2xl text-xs font-medium border cursor-pointer " : (id === "mem-view-toggle-btn" || id === "art-import-btn" ? "px-3 py-2 rounded-2xl text-[11px] font-medium border shrink-0 cursor-pointer " : "px-3 py-1 rounded-full text-[11px] border cursor-pointer ");
+          const cls = id === "export-vault-btn" ? "w-full py-2.5 rounded-2xl text-xs font-medium border cursor-pointer " : (id === "detect-all-models-btn" ? "px-2.5 py-1 rounded-full text-[10px] border cursor-pointer " : (id === "mem-view-toggle-btn" || id === "art-import-btn" ? "px-3 py-2 rounded-2xl text-[11px] font-medium border shrink-0 cursor-pointer " : "px-3 py-1 rounded-full text-[11px] border cursor-pointer "));
           el.className = cls + t.secondaryBtn;
         });
         document.getElementById("mem-view-toggle-btn").textContent = state.memView === "graph" ? "List" : "Core";
@@ -823,9 +1011,10 @@
         document.querySelectorAll(".theme-btn").forEach((b) => { b.className = "theme-btn py-2 rounded-2xl text-xs cursor-pointer " + (b.dataset.theme === th ? t.primaryBtn : t.secondaryBtn); });
         document.querySelectorAll(".accent-btn").forEach((b) => { b.className = "accent-btn py-1.5 rounded-2xl text-[11px] cursor-pointer " + (b.dataset.accent === ac ? t.primaryBtn : t.secondaryBtn); });
 
-        const tc = window.CaliBrain.getLocalTimeContext(), loc = brain.profile.location || {};
-        document.getElementById("chat-subtitle").textContent = `Self-Learning • ${brain.profile.models.chat || "gemini-3.1-flash"}`;
-        document.getElementById("voice-mode-badge").textContent = `Cali Voice | ${brain.profile.models.liveVoice || "gemini-3.8-live"}`;
+        const tc = window.CaliBrain.getLocalTimeContext(), loc = brain.profile.location || {}, mod = brain.profile.models || {};
+        const chatLbl = mod.chatPrimary ? (mod.chatSecondary ? `${mod.chatPrimary} -> ${mod.chatSecondary}` : mod.chatPrimary) : "Auto-detect models in Brain";
+        document.getElementById("chat-subtitle").textContent = chatLbl;
+        document.getElementById("voice-mode-badge").textContent = `Cali Voice | ${state.voiceActiveModel || mod.voicePrimary || "Auto-detect"}`;
         document.getElementById("device-senses-line").textContent = state.telemetry ? `Battery: ${state.telemetry.batteryPct ?? "N/A"}%${state.telemetry.isCharging ? " (Charging)" : ""} | Net: ${state.telemetry.wifiSsid || state.telemetry.connectionType}` : "Tap Refresh";
         document.getElementById("local-clock-line").textContent = `Clock: ${tc.local_time} (${tc.time_of_day}) • ${tc.timezone}`;
         document.getElementById("gps-location-line").textContent = loc.source === "gps" ? `${loc.exact_address || loc.label} (${loc.lat}, ${loc.lon})` : `Default: ${loc.label || "Quezon City"} — tap Update GPS.`;
@@ -834,8 +1023,8 @@
         if (state.attachedImageDataUrl) { attStrip.classList.remove("hidden"); document.getElementById("chat-attachment-preview").innerHTML = `<img src="${esc(state.attachedImageDataUrl)}" class="w-8 h-8 rounded-lg object-cover" /><span class="truncate">${esc(state.attachedImageName || "Photo")}</span>`; } else attStrip.classList.add("hidden");
         const chipsEl = document.getElementById("dynamic-reply-chips");
         if (state.replyChips.length) { chipsEl.classList.remove("hidden"); chipsEl.innerHTML = state.replyChips.map((c) => `<button type="button" data-reply-chip="${esc(c)}" class="px-3 py-1 rounded-full text-[11px] border shrink-0 cursor-pointer ${t.secondaryBtn}">${esc(c)}</button>`).join(""); } else { chipsEl.classList.add("hidden"); chipsEl.innerHTML = ""; }
-        document.getElementById("chat-feed").innerHTML = state.messages.length ? state.messages.map((m) => `<div class="flex flex-col ${m.role === "user" ? "items-end" : "items-start"}"><div class="max-w-[85%] rounded-3xl border px-4 py-3 text-[13px] leading-relaxed ${m.role === "user" ? t.userBubble : t.caliBubble}">${m.image ? `<img src="${esc(m.image)}" class="w-36 h-24 object-cover rounded-xl mb-2" />` : ""}${esc(m.text)}</div>${m.meta ? `<span class="text-[10px] opacity-45 mt-1 px-2">${esc(m.meta)}</span>` : ""}</div>`).join("") : '<div class="text-center py-10 text-xs opacity-55">Self-learning Cali active. Ask me to scan LAN, draft Artifacts, or remember anything.</div>';
-        document.getElementById("decisions-modal-list").innerHTML = decs.length ? decs.map((d) => `<div class="rounded-2xl border p-4 space-y-2 ${t.surface}"><div class="text-xs font-semibold">${esc(d.title)}</div><p class="text-xs opacity-80">${esc(d.summary)}</p>${d.before_value || d.after_value ? `<div class="rounded-xl bg-black/25 p-2 text-[11px] space-y-1">${d.before_value ? `<div class="opacity-70">Before: ${esc(d.before_value)}</div>` : ""}${d.after_value ? `<div class="text-emerald-300">After: ${esc(d.after_value)}</div>` : ""}</div>` : ""}<div class="flex gap-2 pt-1"><button type="button" data-approve="${esc(d.id)}" class="flex-1 py-2 rounded-full text-xs font-semibold cursor-pointer ${t.primaryBtn}">Confirm</button><button type="button" data-decline="${esc(d.id)}" class="px-4 py-2 rounded-full text-xs border cursor-pointer ${t.secondaryBtn}">Decline</button></div></div>`).join("") : '<p class="text-xs opacity-55 text-center py-6">No pending decisions.</p>';
+        document.getElementById("chat-feed").innerHTML = state.messages.length ? state.messages.map((m) => `<div class="flex flex-col ${m.role === "user" ? "items-end" : "items-start"}"><div class="max-w-[85%] rounded-3xl border px-4 py-3 text-[13px] leading-relaxed ${m.role === "user" ? t.userBubble : t.caliBubble}">${m.image ? `<img src="${esc(m.image)}" class="w-36 h-24 object-cover rounded-xl mb-2" />` : ""}${esc(m.text)}</div>${m.meta ? `<span class="text-[10px] opacity-45 mt-1 px-2">${esc(m.meta)}</span>` : ""}</div>`).join("") : '<div class="text-center py-10 text-xs opacity-55">Self-learning Cali active with key-pool &amp; primary/secondary model failover.</div>';
+        document.getElementById("decisions-list").innerHTML = decs.length ? decs.map((d) => `<div class="rounded-3xl border p-4 space-y-2.5 ${t.surface}"><div class="text-sm font-semibold">${esc(d.title)}</div><p class="text-xs opacity-80 leading-relaxed">${esc(d.summary)}</p>${d.before_value || d.after_value ? `<div class="rounded-2xl bg-black/25 p-3 text-xs space-y-1">${d.before_value ? `<div class="opacity-70">Before: ${esc(d.before_value)}</div>` : ""}${d.after_value ? `<div class="text-emerald-300">After: ${esc(d.after_value)}</div>` : ""}</div>` : ""}<div class="flex gap-2 pt-1"><button type="button" data-approve="${esc(d.id)}" class="flex-1 py-2.5 rounded-full text-xs font-semibold cursor-pointer ${t.primaryBtn}">Confirm</button><button type="button" data-decline="${esc(d.id)}" class="px-5 py-2.5 rounded-full text-xs border cursor-pointer ${t.secondaryBtn}">Decline</button></div></div>`).join("") : '<p class="text-xs opacity-55 text-center py-10">No pending decisions.</p>';
       }
 
       async function sendChatMessage(raw) {
@@ -849,7 +1038,8 @@
         try {
           const out = await window.CaliBrain.runChatTurn(text || "Analyze this image.", { environment: state.environment, imageDataUrl: img });
           state.messages = state.messages.filter((m) => m.id !== tid); const r = out.response || {};
-          const meta = [out.model, ...out.executed, out.stagedCount ? "Approval waiting" : ""].filter(Boolean).join(" • ");
+          const modelTag = out.usedFailover ? `${out.model} (${out.keySlot} failover)` : out.model;
+          const meta = [modelTag, ...out.executed, out.stagedCount ? "Approval waiting" : ""].filter(Boolean).join(" • ");
           state.messages.push({ role: "cali", text: r.message || "Done.", meta });
           if (Array.isArray(r.suggested_replies) && (r.message || "").includes("?")) state.replyChips = r.suggested_replies.slice(0, 3);
           rebuildCore3DLayout();
@@ -866,15 +1056,16 @@
         render(); showToast(`LAN scan: ${state.lanDevices.length} device(s)`);
       }
 
-      // FAB NAVIGATION LISTENERS
+      // NAVIGATION & FAB LISTENERS
       function openSettingsTab(tabId) {
         const brain = window.CaliVault.getBrain(); if (tabId) state.ccTab = tabId;
-        if (brain) { document.getElementById("settings-name-input").value = brain.profile.userName || ""; document.getElementById("settings-k0-input").value = ""; document.getElementById("settings-pool-input").value = ""; document.getElementById("settings-chat-model").value = brain.profile.models.chat || "gemini-3.1-flash"; document.getElementById("settings-voice-model").value = brain.profile.models.liveVoice || "gemini-3.8-live"; }
+        if (brain) { document.getElementById("settings-name-input").value = brain.profile.userName || ""; document.getElementById("settings-k0-input").value = ""; document.getElementById("settings-pool-input").value = ""; syncModelDropdownsFromBrain(); }
         document.getElementById("settings-drawer").classList.replace("hidden", "flex"); refreshLiveTelemetryOnly(); render();
       }
       function openMemoryDrawer() { window.CaliBrain.hapticTap(); document.getElementById("memory-drawer").classList.replace("hidden", "flex"); rebuildCore3DLayout(); render(); if (!coreRaf) coreRaf = requestAnimationFrame(drawCoreFrame); }
       function openArtifactsDrawer() { window.CaliBrain.hapticTap(); document.getElementById("artifacts-drawer").classList.replace("hidden", "flex"); render(); }
       function openLanDrawer() { window.CaliBrain.hapticTap(); document.getElementById("lan-drawer").classList.replace("hidden", "flex"); render(); triggerLanScan(); }
+      function launchVoiceHud(artifactId) { window.CaliBrain.hapticTap(); state.voiceArtifactId = artifactId || null; state.voiceActive = true; document.getElementById("voice-overlay").classList.replace("hidden", "flex"); render(); toggleVoiceMic(false); }
 
       document.getElementById("dock-memory-btn").addEventListener("click", openMemoryDrawer);
       document.getElementById("manage-mem-link").addEventListener("click", openMemoryDrawer);
@@ -882,24 +1073,24 @@
       document.getElementById("manage-art-link").addEventListener("click", openArtifactsDrawer);
       document.getElementById("dock-lan-btn").addEventListener("click", openLanDrawer);
       document.getElementById("dock-settings-btn").addEventListener("click", () => { window.CaliBrain.hapticTap(); openSettingsTab("brain"); });
+      document.getElementById("voice-inline-mic-btn").addEventListener("click", () => { window.CaliBrain.hapticTap(); toggleVoiceMic(state.voiceMicOpen); });
 
       const vcFab = document.getElementById("voice-chat-fab"), vcRing = document.getElementById("vc-progress-ring");
       let vcHoldTimer = null, vcLongPressed = false;
-      function startVcHold(e) { if (e.type === "mousedown" && e.button !== 0) return; unlockAudio(); vcLongPressed = false; if (state.voiceActive) return; vcRing.classList.remove("ring-holding"); void vcRing.offsetWidth; vcRing.classList.add("ring-holding"); vcHoldTimer = setTimeout(() => { vcLongPressed = true; vcRing.classList.remove("ring-holding"); window.CaliBrain.hapticTap(); state.voiceActive = true; document.getElementById("voice-overlay").classList.replace("hidden", "flex"); toggleVoiceMic(false); }, 400); }
-      function endVcHold() { if (vcHoldTimer) { clearTimeout(vcHoldTimer); vcHoldTimer = null; } vcRing.classList.remove("ring-holding"); if (state.voiceActive) { if (!vcLongPressed) { window.CaliBrain.hapticTap(); toggleVoiceMic(state.voiceMicOpen); } vcLongPressed = false; return; } if (!vcLongPressed) { window.CaliBrain.hapticTap(); document.getElementById("chat-sheet").classList.replace("hidden", "flex"); render(); setTimeout(() => document.getElementById("chat-input").focus(), 60); } vcLongPressed = false; }
+      function startVcHold(e) { if (e.type === "mousedown" && e.button !== 0) return; unlockAudio(); vcLongPressed = false; vcRing.classList.remove("ring-holding"); void vcRing.offsetWidth; vcRing.classList.add("ring-holding"); vcHoldTimer = setTimeout(() => { vcLongPressed = true; vcRing.classList.remove("ring-holding"); launchVoiceHud(null); }, 400); }
+      function endVcHold() { if (vcHoldTimer) { clearTimeout(vcHoldTimer); vcHoldTimer = null; } vcRing.classList.remove("ring-holding"); if (!vcLongPressed) { window.CaliBrain.hapticTap(); document.getElementById("chat-sheet").classList.replace("hidden", "flex"); render(); setTimeout(() => document.getElementById("chat-input").focus(), 60); } vcLongPressed = false; }
       vcFab.addEventListener("mousedown", startVcHold); vcFab.addEventListener("mouseup", endVcHold);
       vcFab.addEventListener("touchstart", (e) => { e.preventDefault(); startVcHold(e); }, { passive: false });
       vcFab.addEventListener("touchend", (e) => { e.preventDefault(); endVcHold(); }, { passive: false });
 
-      // NATIVE ANDROID BACK STACK
+      // NATIVE ANDROID BACK STACK (100% FULL-SCREEN FLOW)
       let lastBackPressAt = 0;
       function handleBackNavigation() {
-        for (const modalId of ["artifact-modal", "memory-node-modal", "decisions-modal"]) {
-          const el = document.getElementById(modalId);
-          if (!el.classList.contains("hidden")) { el.classList.replace("flex", "hidden"); return true; }
-        }
+        const vo = document.getElementById("voice-overlay"); if (!vo.classList.contains("hidden")) { stopVoice(); vo.classList.replace("flex", "hidden"); if (state.selectedArtId) renderArtifactScreen(); render(); return true; }
+        const as = document.getElementById("artifact-screen"); if (!as.classList.contains("hidden")) { as.classList.replace("flex", "hidden"); render(); return true; }
+        const ns = document.getElementById("memory-node-screen"); if (!ns.classList.contains("hidden")) { ns.classList.replace("flex", "hidden"); render(); return true; }
+        const ds = document.getElementById("decisions-screen"); if (!ds.classList.contains("hidden")) { ds.classList.replace("flex", "hidden"); render(); return true; }
         const cs = document.getElementById("chat-sheet"); if (!cs.classList.contains("hidden")) { cs.classList.replace("flex", "hidden"); render(); return true; }
-        const vo = document.getElementById("voice-overlay"); if (!vo.classList.contains("hidden")) { stopVoice(); vo.classList.replace("flex", "hidden"); render(); return true; }
         const md = document.getElementById("memory-drawer"); if (!md.classList.contains("hidden")) { if (coreRaf) { cancelAnimationFrame(coreRaf); coreRaf = null; } md.classList.replace("flex", "hidden"); render(); return true; }
         for (const drId of ["artifacts-drawer", "lan-drawer", "settings-drawer"]) {
           const el = document.getElementById(drId);
@@ -913,11 +1104,10 @@
         capApp.addListener("appStateChange", ({ isActive }) => { if (isActive && window.CaliVault.isUnlocked()) refreshLiveTelemetryOnly(); });
       }
       window.addEventListener("keydown", (e) => { if (e.key === "Escape") handleBackNavigation(); });
-      ["artifact-modal", "memory-node-modal", "decisions-modal"].forEach((id) => { document.getElementById(id).addEventListener("click", (e) => { if (e.target.id === id) handleBackNavigation(); }); });
 
-      // ARTIFACTS STUDIO LISTENERS
+      // ARTIFACTS STUDIO + IN-ARTIFACT CO-PILOT LISTENERS
       document.getElementById("art-search-input").addEventListener("input", (e) => { state.artSearch = e.target.value; render(); });
-      document.getElementById("art-new-btn").addEventListener("click", () => { state.selectedArtId = null; state.artCreating = true; state.artEditing = true; document.getElementById("art-edit-title").value = ""; document.getElementById("art-edit-format").value = "md"; document.getElementById("art-edit-content").value = ""; renderArtifactModal(); document.getElementById("artifact-modal").classList.replace("hidden", "flex"); });
+      document.getElementById("art-new-btn").addEventListener("click", () => { state.selectedArtId = null; state.artCreating = true; state.artEditing = true; state.artCopilotNote = ""; document.getElementById("art-edit-title").value = ""; document.getElementById("art-edit-format").value = "md"; document.getElementById("art-edit-content").value = ""; renderArtifactScreen(); document.getElementById("artifact-screen").classList.replace("hidden", "flex"); render(); });
       document.getElementById("art-import-input").addEventListener("change", (e) => {
         const f = e.target.files && e.target.files[0]; const b = window.CaliVault.getBrain(); if (!f || !b) return;
         const r = new FileReader();
@@ -930,23 +1120,19 @@
         }
         e.target.value = "";
       });
-      document.getElementById("art-edit-btn").addEventListener("click", () => { state.artEditing = true; renderArtifactModal(); });
-      document.getElementById("art-cancel-btn").addEventListener("click", () => { if (state.artCreating) document.getElementById("artifact-modal").classList.replace("flex", "hidden"); else { state.artEditing = false; renderArtifactModal(); } });
+      document.getElementById("art-edit-btn").addEventListener("click", () => { state.artEditing = true; renderArtifactScreen(); });
+      document.getElementById("art-cancel-btn").addEventListener("click", () => { if (state.artCreating) { document.getElementById("artifact-screen").classList.replace("flex", "hidden"); render(); } else { state.artEditing = false; renderArtifactScreen(); } });
       document.getElementById("art-edit-form").addEventListener("submit", async (e) => {
         e.preventDefault(); const b = window.CaliVault.getBrain(); if (!b) return;
         const art = await window.CaliBrain.createOrUpdateArtifact(b, { id: state.artCreating ? null : state.selectedArtId, title: document.getElementById("art-edit-title").value.trim(), format: document.getElementById("art-edit-format").value, content: document.getElementById("art-edit-content").value });
-        state.selectedArtId = art.id; state.artCreating = false; state.artEditing = false; showToast("Artifact saved & backed up"); renderArtifactModal(); render();
+        state.selectedArtId = art.id; state.artCreating = false; state.artEditing = false; showToast("Artifact saved & backed up"); renderArtifactScreen(); render();
       });
       document.getElementById("art-copy-btn").addEventListener("click", async () => { const b = window.CaliVault.getBrain(); const art = b && (b.workspace.artifacts || []).find((x) => x.id === state.selectedArtId); if (!art) return; await window.CaliBrain.copyToClipboardNative(art.content); showToast("Copied to clipboard"); });
       document.getElementById("art-export-btn").addEventListener("click", async () => { const b = window.CaliVault.getBrain(); const art = b && (b.workspace.artifacts || []).find((x) => x.id === state.selectedArtId); if (!art) return; try { const out = await window.CaliBrain.exportArtifactToDevice(art); showToast("Exported: " + out.path); } catch (err) { showToast(err.message); } });
-      document.getElementById("art-ask-cali-btn").addEventListener("click", () => {
-        const b = window.CaliVault.getBrain(); const art = b && (b.workspace.artifacts || []).find((x) => x.id === state.selectedArtId); if (!art) return;
-        document.getElementById("artifact-modal").classList.replace("flex", "hidden"); document.getElementById("artifacts-drawer").classList.replace("flex", "hidden");
-        if (art.is_image) { state.attachedImageDataUrl = art.content; state.attachedImageName = art.title; }
-        document.getElementById("chat-sheet").classList.replace("hidden", "flex"); render();
-        if (!art.is_image) sendChatMessage(`Review my artifact "${art.title}" and tell me how we can improve it.`);
-      });
-      document.getElementById("art-delete-btn").addEventListener("click", async () => { const b = window.CaliVault.getBrain(); if (!b || !state.selectedArtId) return; b.workspace.artifacts = (b.workspace.artifacts || []).filter((x) => x.id !== state.selectedArtId); document.getElementById("artifact-modal").classList.replace("flex", "hidden"); await window.CaliVault.seal(); showToast("Artifact deleted"); render(); });
+      document.getElementById("art-delete-btn").addEventListener("click", async () => { const b = window.CaliVault.getBrain(); if (!b || !state.selectedArtId) return; b.workspace.artifacts = (b.workspace.artifacts || []).filter((x) => x.id !== state.selectedArtId); document.getElementById("artifact-screen").classList.replace("flex", "hidden"); await window.CaliVault.seal(); showToast("Artifact deleted"); render(); });
+      document.getElementById("art-copilot-send-btn").addEventListener("click", () => { const inp = document.getElementById("art-copilot-input"), v = inp.value; inp.value = ""; runInArtifactCoPilot(v); });
+      document.getElementById("art-copilot-input").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); const inp = document.getElementById("art-copilot-input"), v = inp.value; inp.value = ""; runInArtifactCoPilot(v); } });
+      document.getElementById("art-voice-btn").addEventListener("click", () => { if (!state.selectedArtId) return; launchVoiceHud(state.selectedArtId); });
 
       // LAN & WOL LISTENERS
       document.getElementById("lan-scan-btn").addEventListener("click", triggerLanScan);
@@ -956,7 +1142,7 @@
       async function lockNow() {
         stopVoice(); window.CaliVault.lock(); state.messages = []; state.importedEnvelope = null;
         state.hasVault = await window.CaliVault.hasStoredVault();
-        ["chat-sheet", "voice-overlay", "memory-drawer", "artifacts-drawer", "lan-drawer", "settings-drawer", "decisions-modal", "memory-node-modal", "artifact-modal"].forEach((id) => document.getElementById(id).classList.replace("flex", "hidden"));
+        ["chat-sheet", "voice-overlay", "memory-drawer", "memory-node-screen", "artifacts-drawer", "artifact-screen", "lan-drawer", "settings-drawer", "decisions-screen"].forEach((id) => document.getElementById(id).classList.replace("flex", "hidden"));
         showToast("Vault locked & RAM wiped"); render();
       }
       document.getElementById("cc-lock-btn").addEventListener("click", lockNow);
@@ -989,22 +1175,36 @@
       document.getElementById("mem-zoom-in-btn").addEventListener("click", () => { coreZoom = Math.min(2.2, coreZoom + 0.22); });
       document.getElementById("mem-zoom-out-btn").addEventListener("click", () => { coreZoom = Math.max(0.55, coreZoom - 0.22); });
       document.getElementById("mem-zoom-reset-btn").addEventListener("click", () => { coreZoom = 1.0; coreRotX = 0.24; coreRotY = 0.45; });
-      document.getElementById("mem-add-open-btn").addEventListener("click", () => { state.selectedMemId = null; state.memIsCreating = true; state.memEditing = true; state.memEditCat = "preferences"; document.getElementById("node-edit-value").value = ""; document.getElementById("node-edit-details").value = ""; document.getElementById("node-edit-sub").value = "likes"; renderNodeInspector(); document.getElementById("memory-node-modal").classList.replace("hidden", "flex"); });
+      document.getElementById("mem-add-open-btn").addEventListener("click", () => { state.selectedMemId = null; state.memIsCreating = true; state.memEditing = true; state.memEditCat = "preferences"; document.getElementById("node-edit-value").value = ""; document.getElementById("node-edit-details").value = ""; document.getElementById("node-edit-sub").value = "likes"; renderNodeInspector(); document.getElementById("memory-node-screen").classList.replace("hidden", "flex"); render(); });
       document.getElementById("node-edit-btn").addEventListener("click", () => { state.memEditing = true; renderNodeInspector(); });
-      document.getElementById("node-cancel-edit-btn").addEventListener("click", () => { if (state.memIsCreating) document.getElementById("memory-node-modal").classList.replace("flex", "hidden"); else { state.memEditing = false; renderNodeInspector(); } });
-      document.getElementById("node-edit-form").addEventListener("submit", async (e) => { e.preventDefault(); const b = window.CaliVault.getBrain(); if (!b) return; const val = document.getElementById("node-edit-value").value.trim(); if (!val) return; const det = document.getElementById("node-edit-details").value.trim() || val, sub = document.getElementById("node-edit-sub").value.trim() || "general"; if (state.memIsCreating) { window.CaliBrain.upsertMemoryInBrain(b, { key: `${state.memEditCat}.${Date.now().toString(36)}`, value: val, details: det, category: state.memEditCat, subcategory: sub }); document.getElementById("memory-node-modal").classList.replace("flex", "hidden"); showToast("Memory saved & backed up"); } else { const m = b.memory_core.nodes.find((x) => x.id === state.selectedMemId); if (m) { m.value = val; m.details = det; m.category = state.memEditCat; m.subcategory = sub; m.updated_at = new Date().toISOString(); } state.memEditing = false; showToast("Memory updated"); } await window.CaliVault.seal(); rebuildCore3DLayout(); render(); if (!state.memIsCreating) renderNodeInspector(); });
-      document.getElementById("node-delete-btn").addEventListener("click", async () => { const b = window.CaliVault.getBrain(); if (!b || !state.selectedMemId) return; b.memory_core.nodes = b.memory_core.nodes.filter((x) => x.id !== state.selectedMemId); b.memory_core.edges = b.memory_core.edges.filter((x) => x.source_id !== state.selectedMemId && x.target_id !== state.selectedMemId); document.getElementById("memory-node-modal").classList.replace("flex", "hidden"); await window.CaliVault.seal(); rebuildCore3DLayout(); showToast("Memory deleted"); render(); });
+      document.getElementById("node-cancel-edit-btn").addEventListener("click", () => { if (state.memIsCreating) { document.getElementById("memory-node-screen").classList.replace("flex", "hidden"); render(); } else { state.memEditing = false; renderNodeInspector(); } });
+      document.getElementById("node-edit-form").addEventListener("submit", async (e) => { e.preventDefault(); const b = window.CaliVault.getBrain(); if (!b) return; const val = document.getElementById("node-edit-value").value.trim(); if (!val) return; const det = document.getElementById("node-edit-details").value.trim() || val, sub = document.getElementById("node-edit-sub").value.trim() || "general"; if (state.memIsCreating) { window.CaliBrain.upsertMemoryInBrain(b, { key: `${state.memEditCat}.${Date.now().toString(36)}`, value: val, details: det, category: state.memEditCat, subcategory: sub }); document.getElementById("memory-node-screen").classList.replace("flex", "hidden"); showToast("Memory saved & backed up"); } else { const m = b.memory_core.nodes.find((x) => x.id === state.selectedMemId); if (m) { m.value = val; m.details = det; m.category = state.memEditCat; m.subcategory = sub; m.updated_at = new Date().toISOString(); } state.memEditing = false; showToast("Memory updated"); } await window.CaliVault.seal(); rebuildCore3DLayout(); render(); if (!state.memIsCreating) renderNodeInspector(); });
+      document.getElementById("node-delete-btn").addEventListener("click", async () => { const b = window.CaliVault.getBrain(); if (!b || !state.selectedMemId) return; b.memory_core.nodes = b.memory_core.nodes.filter((x) => x.id !== state.selectedMemId); b.memory_core.edges = b.memory_core.edges.filter((x) => x.source_id !== state.selectedMemId && x.target_id !== state.selectedMemId); document.getElementById("memory-node-screen").classList.replace("flex", "hidden"); await window.CaliVault.seal(); rebuildCore3DLayout(); showToast("Memory deleted"); render(); });
       document.getElementById("node-photo-input").addEventListener("change", (e) => { const f = e.target.files && e.target.files[0]; const b = window.CaliVault.getBrain(); if (!f || !b || !state.selectedMemId) return; const r = new FileReader(); r.onload = async () => { const comp = await window.CaliBrain.compressImageDataUrl(String(r.result || "")); const m = b.memory_core.nodes.find((x) => x.id === state.selectedMemId); if (m) { m.media_urls = [...(m.media_urls || []), comp].slice(0, 4); await window.CaliVault.seal(); renderNodeInspector(); showToast("Photo sealed"); } }; r.readAsDataURL(f); e.target.value = ""; });
 
       document.getElementById("toggle-calamity-btn").addEventListener("click", () => { state.calamityExpanded = !state.calamityExpanded; render(); });
-      document.getElementById("pending-decisions-bar").addEventListener("click", () => { document.getElementById("decisions-modal").classList.replace("hidden", "flex"); render(); });
+      document.getElementById("pending-decisions-bar").addEventListener("click", () => { document.getElementById("decisions-screen").classList.replace("hidden", "flex"); render(); });
       document.getElementById("toggle-env-btn").addEventListener("click", () => { state.environment = state.environment === "private" ? "shared" : "private"; render(); });
       document.getElementById("cc-quiet-btn").addEventListener("click", async () => { const b = window.CaliVault.getBrain(); if (!b) return; b.profile.prefs.quietHours = !b.profile.prefs.quietHours; await window.CaliVault.seal(); render(); });
+      document.getElementById("detect-free-models-btn").addEventListener("click", () => runModelAutoDetect(true, false));
+      document.getElementById("detect-all-models-btn").addEventListener("click", () => runModelAutoDetect(false, false));
       document.getElementById("test-senses-btn").addEventListener("click", async () => { await refreshAllLiveData(false); showToast(document.getElementById("device-senses-line").textContent); });
       document.getElementById("update-gps-btn").addEventListener("click", async () => { const b = window.CaliVault.getBrain(); if (!b) return; document.getElementById("gps-location-line").textContent = "Locking Android GPS..."; const res = await window.CaliBrain.getNativeLocation(b, true); if (res.ok) { const wx = await window.CaliBrain.fetchWeatherAndCalamity(b.profile.location); state.weather = wx.weather; state.calamity = wx.calamity; showToast("GPS locked: " + res.location.label); } else showToast(res.error || "Enable Location permission"); render(); });
       document.getElementById("run-speedtest-btn").addEventListener("click", async () => { const el = document.getElementById("speedtest-line"); el.textContent = "Running 4-stream download benchmark (~6s)..."; const res = await window.CaliBrain.runSpeedTest(false); el.textContent = res.ok ? `Download: ${res.download_mbps} Mbps • Ping: ${res.latency_ms} ms (${res.transferred_mb} MB)` : "Opened fast.com in Android browser."; });
       document.getElementById("clear-pool-btn").addEventListener("click", async () => { const b = window.CaliVault.getBrain(); if (!b) return; b.keys.pool = []; await window.CaliVault.seal(); showToast("Worker pool cleared"); render(); });
-      document.getElementById("keys-form").addEventListener("submit", async (e) => { e.preventDefault(); const b = window.CaliVault.getBrain(); if (!b) return; const nm = document.getElementById("settings-name-input").value.trim(); if (nm) b.profile.userName = nm; const k0 = document.getElementById("settings-k0-input").value.trim(); if (k0) b.keys.K0 = k0; const pr = document.getElementById("settings-pool-input").value.trim(); if (pr) { const inc = pr.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean); b.keys.pool = Array.from(new Set([...(b.keys.pool || []), ...inc])).slice(0, 4); } b.profile.models.chat = document.getElementById("settings-chat-model").value.trim() || "gemini-3.1-flash"; b.profile.models.liveVoice = document.getElementById("settings-voice-model").value.trim() || "gemini-3.8-live"; document.getElementById("settings-k0-input").value = ""; document.getElementById("settings-pool-input").value = ""; await window.CaliVault.seal(); showToast("Sealed & auto-backed up"); render(); });
+      document.getElementById("keys-form").addEventListener("submit", async (e) => {
+        e.preventDefault(); const b = window.CaliVault.getBrain(); if (!b) return;
+        const nm = document.getElementById("settings-name-input").value.trim(); if (nm) b.profile.userName = nm;
+        const k0 = document.getElementById("settings-k0-input").value.trim(); if (k0) b.keys.K0 = k0;
+        const pr = document.getElementById("settings-pool-input").value.trim();
+        if (pr) { const inc = pr.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean); b.keys.pool = Array.from(new Set([...(b.keys.pool || []), ...inc])).slice(0, 4); }
+        b.profile.models.chatPrimary = document.getElementById("sel-chat-primary").value.trim();
+        b.profile.models.chatSecondary = document.getElementById("sel-chat-secondary").value.trim();
+        b.profile.models.voicePrimary = document.getElementById("sel-voice-primary").value.trim();
+        b.profile.models.voiceSecondary = document.getElementById("sel-voice-secondary").value.trim();
+        document.getElementById("settings-k0-input").value = ""; document.getElementById("settings-pool-input").value = "";
+        await window.CaliVault.seal(); showToast("Sealed & auto-backed up"); render();
+      });
       document.getElementById("toggle-autobackup-btn").addEventListener("click", async () => { const b = window.CaliVault.getBrain(); if (!b) return; b.profile.prefs.autoBackup = b.profile.prefs.autoBackup === false; await window.CaliVault.seal(); render(); });
       document.getElementById("export-vault-btn").addEventListener("click", async () => { try { const out = await window.CaliVault.exportToDeviceAndShare(); showToast("Saved to " + out.path); render(); } catch (err) { showToast(err.message); } });
       document.getElementById("rotate-pass-form").addEventListener("submit", async (e) => { e.preventDefault(); try { await window.CaliVault.rotatePassphrase(document.getElementById("rotate-pass-input").value); document.getElementById("rotate-pass-input").value = ""; showToast("Passphrase rotated & backed up"); } catch (err) { showToast(err.message); } });
@@ -1014,8 +1214,8 @@
       document.addEventListener("click", async (e) => {
         const b = window.CaliVault.getBrain();
         const wt = e.target.closest("[data-ws-tab]"); if (wt) { state.wsTab = wt.dataset.wsTab; render(); return; }
-        const ct = e.target.closest("[data-cc-tab]"); if (ct) { state.ccTab = ct.dataset.ccTab; render(); return; }
-        const oa = e.target.closest("[data-open-art]"); if (oa) { openArtifactModal(oa.dataset.openArt); return; }
+        const ct = e.target.closest("[data-cc-tab]"); if (ct) { state.ccTab = ct.dataset.ccTab; if (state.ccTab === "brain") syncModelDropdownsFromBrain(); render(); return; }
+        const oa = e.target.closest("[data-open-art]"); if (oa) { openArtifactScreen(oa.dataset.openArt); return; }
         const cf = e.target.closest("[data-cluster-filter]"); if (cf) { state.memCluster = cf.dataset.clusterFilter; render(); return; }
         const ec = e.target.closest("[data-edit-cat]"); if (ec) { state.memEditCat = ec.dataset.editCat; renderNodeInspector(); return; }
         const on = e.target.closest("[data-open-node]"); if (on) { openNodeInspector(on.dataset.openNode); return; }
@@ -1035,10 +1235,10 @@
             else if (dec.capability === "delete_memory") b.memory_core.nodes = b.memory_core.nodes.filter((x) => x.key !== dec.params.key);
             else if (dec.capability === "update_memory") window.CaliBrain.upsertMemoryInBrain(b, { key: dec.params.key, value: dec.params.after_value, details: dec.params.details, category: dec.params.category, subcategory: dec.params.subcategory, media_urls: dec.params.media_urls });
           }
-          await window.CaliVault.seal(); if (!b.workspace.pending_decisions.length) document.getElementById("decisions-modal").classList.replace("flex", "hidden"); showToast("Approved & backed up"); rebuildCore3DLayout(); render(); return;
+          await window.CaliVault.seal(); if (!b.workspace.pending_decisions.length) document.getElementById("decisions-screen").classList.replace("flex", "hidden"); showToast("Approved & backed up"); rebuildCore3DLayout(); render(); return;
         }
         const dc = e.target.closest("[data-decline]");
-        if (dc && b) { b.workspace.pending_decisions = b.workspace.pending_decisions.filter((x) => x.id !== dc.dataset.decline); await window.CaliVault.seal(); if (!b.workspace.pending_decisions.length) document.getElementById("decisions-modal").classList.replace("flex", "hidden"); showToast("Declined"); render(); }
+        if (dc && b) { b.workspace.pending_decisions = b.workspace.pending_decisions.filter((x) => x.id !== dc.dataset.decline); await window.CaliVault.seal(); if (!b.workspace.pending_decisions.length) document.getElementById("decisions-screen").classList.replace("flex", "hidden"); showToast("Declined"); render(); }
       });
 
       (async () => { state.hasVault = await window.CaliVault.hasStoredVault(); render(); })();

@@ -1,9 +1,9 @@
 {
   "name": "cali-android-apk",
-  "version": "0.9.4",
+  "version": "0.9.5",
   "private": true,
   "author": "cali.dev",
-  "description": "Cali v0.9.4 Standalone Release Android APK by cali.dev",
+  "description": "Cali v0.9.5 Standalone Release Android APK by cali.dev",
   "scripts": {
     "cap:sync": "npx cap sync android"
   },

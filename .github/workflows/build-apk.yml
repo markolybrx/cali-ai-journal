@@ -61,17 +61,17 @@ jobs:
           mkdir -p app/build/outputs/cali-final
           if [ "$HAS_RELEASE_KEY" = "true" ]; then
             ./gradlew assembleRelease --no-daemon
-            cp app/build/outputs/apk/release/app-release.apk app/build/outputs/cali-final/cali-v0.9.4.apk
+            cp app/build/outputs/apk/release/app-release.apk app/build/outputs/cali-final/cali-v0.9.5.apk
           else
             ./gradlew assembleDebug --no-daemon
-            cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/cali-final/cali-v0.9.4.apk
+            cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/cali-final/cali-v0.9.5.apk
           fi
 
       - name: Upload Signed APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: cali-v0.9.4-standalone-apk
-          path: android/app/build/outputs/cali-final/cali-v0.9.4.apk
+          name: cali-v0.9.5-standalone-apk
+          path: android/app/build/outputs/cali-final/cali-v0.9.5.apk
           if-no-files-found: error
 
-# Built by cali.dev • v0.9.4 (code 904) • 2026-11-29T01:03:58.417Z
+# Built by cali.dev • v0.9.5 (code 905) • 2026-11-29T03:02:47.238Z

@@ -114,7 +114,15 @@
         languagePref: "en",
         onboardingComplete: Boolean(s.userName),
         location: { lat: 14.6760, lon: 121.0437, label: "Quezon City", exact_address: "", accuracy_m: null, source: "default", updated_at: null },
-        models: { chat: "gemini-3.1-flash", liveVoice: "gemini-3.8-live" },
+        models: {
+          chatPrimary: "",
+          chatSecondary: "",
+          voicePrimary: "",
+          voiceSecondary: "",
+          availableChat: [],
+          availableVoice: [],
+          lastSyncedAt: null
+        },
         prefs: { theme: "monolith", accent: "marigold", quietHours: false, autoLockSec: 0, haptics: true, wakeLock: false, autoBackup: true }
       },
       self_model: {
@@ -143,6 +151,10 @@
     const mc = src.memory_core && typeof src.memory_core === "object" ? src.memory_core : {};
     const ws = src.workspace && typeof src.workspace === "object" ? src.workspace : {};
     const ext = src.extended_brains && typeof src.extended_brains === "object" ? src.extended_brains : {};
+    const chatPrimary = typeof mod.chatPrimary === "string" && mod.chatPrimary.trim() ? mod.chatPrimary.trim() : (typeof mod.chat === "string" ? mod.chat.trim() : "");
+    const chatSecondary = typeof mod.chatSecondary === "string" ? mod.chatSecondary.trim() : "";
+    const voicePrimary = typeof mod.voicePrimary === "string" && mod.voicePrimary.trim() ? mod.voicePrimary.trim() : (typeof mod.liveVoice === "string" ? mod.liveVoice.trim() : "");
+    const voiceSecondary = typeof mod.voiceSecondary === "string" ? mod.voiceSecondary.trim() : "";
     return {
       keys: {
         K0: typeof k.K0 === "string" ? k.K0 : def.keys.K0,
@@ -163,8 +175,13 @@
           updated_at: typeof loc.updated_at === "string" ? loc.updated_at : null
         },
         models: {
-          chat: typeof mod.chat === "string" && mod.chat.trim() ? mod.chat : def.profile.models.chat,
-          liveVoice: typeof mod.liveVoice === "string" && mod.liveVoice.trim() ? mod.liveVoice : def.profile.models.liveVoice
+          chatPrimary,
+          chatSecondary,
+          voicePrimary,
+          voiceSecondary,
+          availableChat: Array.isArray(mod.availableChat) ? mod.availableChat : [],
+          availableVoice: Array.isArray(mod.availableVoice) ? mod.availableVoice : [],
+          lastSyncedAt: typeof mod.lastSyncedAt === "string" ? mod.lastSyncedAt : null
         },
         prefs: {
           theme: typeof pref.theme === "string" ? pref.theme : def.profile.prefs.theme,

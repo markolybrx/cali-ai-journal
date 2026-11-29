@@ -12,6 +12,10 @@
     return prefix + "_" + Math.random().toString(36).slice(2, 10);
   }
 
+  function sleep(ms) {
+    return new Promise((r) => setTimeout(r, ms));
+  }
+
   function getLocalTimeContext() {
     const now = new Date();
     const hr = now.getHours();
@@ -27,14 +31,224 @@
     return { local_date: localDate, local_time: localTime, hour_24: hr, time_of_day: timeOfDay, timezone: tz, utc_offset: `${sign}${offH}:${offM}` };
   }
 
-  function getActiveKey(brain, preferWorker) {
-    const pool = (brain.keys && Array.isArray(brain.keys.pool)) ? brain.keys.pool.filter(Boolean) : [];
+  function getAllKeys(brain, preferWorker) {
+    const k0 = (brain && brain.keys && brain.keys.K0 ? brain.keys.K0 : "").trim();
+    const pool = (brain && brain.keys && Array.isArray(brain.keys.pool)) ? brain.keys.pool.map((x) => String(x || "").trim()).filter(Boolean) : [];
+    let ordered = [];
     if (preferWorker && pool.length > 0) {
-      const k = pool[poolIdx % pool.length];
+      const start = poolIdx % pool.length;
       poolIdx++;
-      return k;
+      ordered = [...pool.slice(start), ...pool.slice(0, start), k0];
+    } else {
+      ordered = [k0, ...pool];
     }
-    return (brain.keys && brain.keys.K0 ? brain.keys.K0 : "").trim();
+    return Array.from(new Set(ordered.filter(Boolean)));
+  }
+
+  // ---------- DYNAMIC LIVE MODEL AUTO-DETECTION (ZERO HARDCODED MODELS) ----------
+  function scoreFreeFriendlyChatModel(id) {
+    const s = String(id || "").toLowerCase();
+    let score = 0;
+    if (s.includes("flash-lite")) score += 50;
+    else if (s.includes("flash")) score += 40;
+    else if (s.includes("gemma")) score += 30;
+    else if (s.includes("pro")) score += 10;
+    if (s.includes("latest")) score += 8;
+    if (s.includes("exp") || s.includes("preview")) score -= 6;
+    if (s.includes("thinking")) score -= 4;
+    return score;
+  }
+
+  function scoreVoiceModel(id) {
+    const s = String(id || "").toLowerCase();
+    let score = 0;
+    if (s.includes("live")) score += 50;
+    if (s.includes("native-audio")) score += 35;
+    if (s.includes("flash")) score += 20;
+    if (s.includes("exp") || s.includes("preview")) score -= 5;
+    return score;
+  }
+
+  function isFreeTierFriendly(id) {
+    const s = String(id || "").toLowerCase();
+    return s.includes("flash") || s.includes("lite") || s.includes("gemma") || s.includes("live");
+  }
+
+  async function fetchAvailableModels(brain, opts) {
+    const o = opts || {};
+    const keys = getAllKeys(brain, false);
+    if (!keys.length) throw new Error("Add at least one API key (K0) before auto-detecting models.");
+    let rawModels = null;
+    let lastErr = null;
+    for (const key of keys) {
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=100&key=${encodeURIComponent(key)}`, {
+          headers: { "x-goog-api-key": key }
+        });
+        if (!res.ok) {
+          const txt = await res.text().catch(() => "");
+          lastErr = new Error(`Models API HTTP ${res.status}${txt ? ": " + txt.slice(0, 120) : ""}`);
+          continue;
+        }
+        const data = await res.json();
+        if (Array.isArray(data && data.models)) {
+          rawModels = data.models;
+          break;
+        }
+      } catch (err) { lastErr = err; }
+    }
+    if (!rawModels) throw lastErr || new Error("Could not fetch models from your API key.");
+
+    const chatList = [];
+    const voiceList = [];
+    const excludeChatRx = /embedding|imagen|veo|aqa|tts|native-audio|robotics|computer-use|bisociat|attribution/i;
+
+    for (const m of rawModels) {
+      const fullName = String(m.name || "");
+      const id = fullName.replace(/^models\//i, "").trim();
+      if (!id) continue;
+      const methods = Array.isArray(m.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
+      const freeFriendly = isFreeTierFriendly(id);
+      if (o.freeOnly && !freeFriendly) continue;
+      const entry = {
+        id,
+        displayName: String(m.displayName || id),
+        freeFriendly,
+        inputLimit: Number(m.inputTokenLimit || 0),
+        outputLimit: Number(m.outputTokenLimit || 0)
+      };
+      if (methods.includes("generateContent") && !excludeChatRx.test(id)) {
+        chatList.push(entry);
+      }
+      if (methods.includes("bidiGenerateContent") || /live|native-audio/i.test(id)) {
+        voiceList.push(entry);
+      }
+    }
+
+    chatList.sort((a, b) => scoreFreeFriendlyChatModel(b.id) - scoreFreeFriendlyChatModel(a.id) || b.id.localeCompare(a.id));
+    voiceList.sort((a, b) => scoreVoiceModel(b.id) - scoreVoiceModel(a.id) || b.id.localeCompare(a.id));
+
+    const mod = brain.profile.models;
+    mod.availableChat = chatList;
+    mod.availableVoice = voiceList;
+    mod.lastSyncedAt = new Date().toISOString();
+
+    if (o.autoSelect !== false) {
+      if (!mod.chatPrimary && chatList[0]) mod.chatPrimary = chatList[0].id;
+      if (!mod.chatSecondary && chatList.length > 1) {
+        const alt = chatList.find((x) => x.id !== mod.chatPrimary);
+        if (alt) mod.chatSecondary = alt.id;
+      }
+      if (!mod.voicePrimary && voiceList[0]) mod.voicePrimary = voiceList[0].id;
+      if (!mod.voiceSecondary && voiceList.length > 1) {
+        const altV = voiceList.find((x) => x.id !== mod.voicePrimary);
+        if (altV) mod.voiceSecondary = altV.id;
+      }
+    }
+    await window.CaliVault.seal();
+    return { chat: chatList, voice: voiceList, models: mod };
+  }
+
+  async function getChatModelCandidates(brain) {
+    const mod = brain.profile.models || {};
+    let list = [mod.chatPrimary, mod.chatSecondary].map((x) => String(x || "").trim()).filter(Boolean);
+    if (list.length === 0) {
+      await fetchAvailableModels(brain, { freeOnly: true, autoSelect: true });
+      list = [brain.profile.models.chatPrimary, brain.profile.models.chatSecondary].map((x) => String(x || "").trim()).filter(Boolean);
+    }
+    if (list.length === 0) throw new Error("No Chat model configured. Open Control Center -> Brain -> Auto-Detect Free Models.");
+    return Array.from(new Set(list));
+  }
+
+  async function getVoiceCandidates(brain) {
+    const mod = brain.profile.models || {};
+    let models = [mod.voicePrimary, mod.voiceSecondary].map((x) => String(x || "").trim()).filter(Boolean);
+    if (models.length === 0) {
+      await fetchAvailableModels(brain, { freeOnly: true, autoSelect: true });
+      models = [brain.profile.models.voicePrimary, brain.profile.models.voiceSecondary].map((x) => String(x || "").trim()).filter(Boolean);
+    }
+    const keys = getAllKeys(brain, false);
+    if (!keys.length) throw new Error("Add your API key (K0) in Control Center first.");
+    if (!models.length) throw new Error("No Live Voice model detected. Open Control Center -> Brain -> Auto-Detect Free Models.");
+    const combos = [];
+    for (let mi = 0; mi < models.length; mi++) {
+      for (let ki = 0; ki < keys.length; ki++) {
+        combos.push({ model: models[mi], key: keys[ki], isFailover: mi > 0 || ki > 0, keySlot: ki === 0 ? "K0" : `K${ki}` });
+      }
+    }
+    return combos;
+  }
+
+  // ---------- 2-LAYER AUTO-FAILOVER (KEY POOL K0-K4 + PRIMARY/SECONDARY MODEL) ----------
+  async function callGeminiWithFailover(brain, sysPrompt, payloadObj, imgDataUrl, opts) {
+    const o = opts || {};
+    const keys = getAllKeys(brain, Boolean(o.preferWorker));
+    if (!keys.length) throw new Error("Add your API key (K0) in Control Center first.");
+    const models = await getChatModelCandidates(brain);
+
+    const parts = [{ text: typeof payloadObj === "string" ? payloadObj : JSON.stringify(payloadObj) }];
+    if (imgDataUrl) {
+      const m = String(imgDataUrl).match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/);
+      if (m) parts.push({ inlineData: { mimeType: m[1], data: m[2] } });
+    }
+
+    const genCfg = o.plainText
+      ? { temperature: 0.78, maxOutputTokens: o.maxTokens || 85 }
+      : { temperature: 0.45, maxOutputTokens: o.maxTokens || 2048, responseMimeType: "application/json" };
+
+    let lastErrorMsg = "No response from Gemini API.";
+
+    for (let mIdx = 0; mIdx < models.length; mIdx++) {
+      const model = models[mIdx];
+      for (let kIdx = 0; kIdx < keys.length; kIdx++) {
+        const apiKey = keys[kIdx];
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        try {
+          const bodyObj = {
+            contents: [{ role: "user", parts }],
+            generationConfig: genCfg
+          };
+          if (sysPrompt) bodyObj.systemInstruction = { parts: [{ text: sysPrompt }] };
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+            body: JSON.stringify(bodyObj)
+          });
+          if (!res.ok) {
+            const errTxt = await res.text().catch(() => "");
+            lastErrorMsg = `${model} (HTTP ${res.status}): ${errTxt.slice(0, 120)}`;
+            if (res.status === 404 || res.status === 400) {
+              // Model unsupported on this endpoint/key — jump directly to secondary model
+              break;
+            }
+            if (res.status === 429 || res.status === 503 || res.status >= 500) {
+              await sleep(220);
+              continue;
+            }
+            continue;
+          }
+          const data = await res.json();
+          const raw = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+          if (!raw) {
+            lastErrorMsg = `${model} returned an empty candidate.`;
+            continue;
+          }
+          const parsed = o.plainText
+            ? raw.replace(/^["']|["']$/g, "").trim()
+            : JSON.parse(raw.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim());
+          return {
+            data: parsed,
+            model,
+            usedFailover: mIdx > 0 || kIdx > 0,
+            keySlot: kIdx === 0 ? "K0" : `K${kIdx}`
+          };
+        } catch (err) {
+          lastErrorMsg = `${model}: ${err && err.message ? err.message : "Network error"}`;
+          await sleep(180);
+        }
+      }
+    }
+    throw new Error(`All configured models & keys failed. Last error: ${lastErrorMsg}`);
   }
 
   // ---------- NATIVE WI-FI & LAN DISCOVERY (CaliLanPlugin.java) ----------
@@ -59,7 +273,7 @@
       if (Network && Network.getStatus) {
         const n = await Network.getStatus();
         wifi.connected = Boolean(n.connected);
-        wifi.note = `Network type: ${n.connectionType}. Native LAN plugin active on APK build.`;
+        wifi.note = `Network type: ${n.connectionType}.`;
       }
     } catch {}
     return { ok: false, nativePlugin: false, wifi, devices };
@@ -82,7 +296,7 @@
       const { CapacitorHttp } = getPlugins();
       let data = null;
       if (CapacitorHttp && CapacitorHttp.get) {
-        const res = await CapacitorHttp.get({ url, headers: { "User-Agent": "CaliCompanion/0.9.4 (cali.dev)", "Accept-Language": "en" } });
+        const res = await CapacitorHttp.get({ url, headers: { "User-Agent": "CaliCompanion/0.9.5 (cali.dev)", "Accept-Language": "en" } });
         data = typeof res.data === "string" ? JSON.parse(res.data) : res.data;
       } else {
         const res = await fetch(url, { headers: { "Accept-Language": "en" } });
@@ -213,9 +427,7 @@
         pings.push(performance.now() - t0);
       }
       const latencyMs = Math.round(Math.min(...pings));
-      // Warmup 1MB to overcome TCP slow-start
       await fetch(`https://speed.cloudflare.com/__down?bytes=1000000&w=${Date.now()}`, { cache: "no-store" }).then((r) => r.arrayBuffer());
-      // 4 concurrent 10MB streams with 6s active measurement window
       const streams = 4;
       const chunkBytes = 10000000;
       const ctrl = new AbortController();
@@ -246,7 +458,7 @@
     }
   }
 
-  // ---------- ARTIFACTS STUDIO ENGINE ----------
+  // ---------- ARTIFACTS STUDIO ENGINE + LIVE IN-ARTIFACT CO-PILOT ----------
   function sanitizeFilename(name, ext) {
     const base = String(name || "untitled").replace(/[^a-zA-Z0-9._-]+/g, "_").replace(/^_+|_+$/g, "") || "artifact";
     const cleanExt = String(ext || "md").replace(/[^a-zA-Z0-9]/g, "").toLowerCase() || "md";
@@ -295,6 +507,42 @@
     const blob = art.is_image ? await (await fetch(art.content)).blob() : new Blob([art.content], { type: art.mime || "text/plain" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fname; a.click();
     return { ok: true, path: `Downloads/${fname}` };
+  }
+
+  async function editArtifactWithCali(artifactId, instruction) {
+    const brain = window.CaliVault.getBrain();
+    if (!brain) throw new Error("Unlock your encrypted vault first.");
+    const art = (brain.workspace.artifacts || []).find((x) => x.id === artifactId);
+    if (!art) throw new Error("Artifact not found.");
+    const cleanInst = String(instruction || "").trim();
+    if (!cleanInst) throw new Error("Enter an instruction for Cali.");
+    const localClock = getLocalTimeContext();
+    let webResults = null;
+    if (/\b(latest|today|current|news|recent|search|look up|update with|headlines|price|weather)\b/i.test(cleanInst)) {
+      webResults = await performWebSearch(`${art.title} ${cleanInst}`.slice(0, 120));
+    }
+    const sysPrompt = [
+      "You are Cali acting as a live co-editor inside Artifacts Studio.",
+      `Current local time: ${localClock.local_time} (${localClock.time_of_day}) on ${localClock.local_date} (${localClock.timezone}).`,
+      "Return ONLY valid JSON: {\"reply\":\"short explanation of what you changed or answered\",\"updated\":true,\"title\":\"...\",\"content\":\"FULL complete updated file content — never truncate or use placeholders\",\"lesson\":\"optional short self-learning takeaway\"}.",
+      "If the user only asks a question about the artifact without requesting edits, set updated:false and leave content unchanged."
+    ].join(" ");
+    const payload = {
+      instruction: cleanInst,
+      artifact: { title: art.title, format: art.format, is_image: art.is_image, content: art.is_image ? "[Attached image artifact]" : art.content },
+      web_results: webResults,
+      self_model: brain.self_model
+    };
+    const out = await callGeminiWithFailover(brain, sysPrompt, payload, art.is_image ? art.content : null, { maxTokens: 4096 });
+    const res = out.data || {};
+    if (res.updated && !art.is_image && typeof res.content === "string" && res.content.trim()) {
+      art.content = res.content;
+      if (typeof res.title === "string" && res.title.trim()) art.title = res.title.trim();
+      art.updated_at = new Date().toISOString();
+    }
+    if (typeof res.lesson === "string" && res.lesson.trim()) applySelfLearning(brain, { lesson: res.lesson.trim() });
+    await window.CaliVault.seal();
+    return { artifact: art, reply: res.reply || (res.updated ? "Artifact updated." : "Reviewed."), updated: Boolean(res.updated), model: out.model, usedFailover: out.usedFailover };
   }
 
   async function compressImageDataUrl(dataUrl) {
@@ -376,8 +624,8 @@
       const srx = /class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\//gi;
       const titles = [], snips = [];
       let m;
-      while ((m = rx.exec(html)) && titles.length < 4) titles.push(m[1].replace(/<[^>]+>/g, "").trim());
-      while ((m = srx.exec(html)) && snips.length < 4) snips.push(m[1].replace(/<[^>]+>/g, "").trim());
+      while ((m = rx.exec(html)) && titles.length < 5) titles.push(m[1].replace(/<[^>]+>/g, "").trim());
+      while ((m = srx.exec(html)) && snips.length < 5) snips.push(m[1].replace(/<[^>]+>/g, "").trim());
       for (let i = 0; i < titles.length; i++) results.push({ title: titles[i], snippet: snips[i] || "" });
       return { ok: true, query: cleanQ, results };
     } catch (err) { return { ok: false, query: cleanQ, error: err.message }; }
@@ -473,53 +721,19 @@
     return Array.from(selected.values()).slice(0, lim);
   }
 
-  async function callGeminiJson(apiKey, model, sysPrompt, payloadObj, imgDataUrl) {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const parts = [{ text: JSON.stringify(payloadObj) }];
-    if (imgDataUrl) {
-      const m = String(imgDataUrl).match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/);
-      if (m) parts.push({ inlineData: { mimeType: m[1], data: m[2] } });
-    }
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: sysPrompt }] },
-        contents: [{ role: "user", parts }],
-        generationConfig: { temperature: 0.45, maxOutputTokens: 1024, responseMimeType: "application/json" }
-      })
-    });
-    if (!res.ok) {
-      const errTxt = await res.text().catch(() => "");
-      throw new Error(`Gemini HTTP ${res.status}${errTxt ? ": " + errTxt.slice(0, 140) : ""}`);
-    }
-    const data = await res.json();
-    const raw = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || "").replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
-    return JSON.parse(raw);
-  }
-
   async function generateDynamicGreeting(brain) {
     const name = brain.profile.userName ? `, ${brain.profile.userName}` : "";
     const tc = getLocalTimeContext();
     const greetWord = tc.hour_24 < 12 ? "Good morning" : tc.hour_24 < 17 ? "Good afternoon" : "Good evening";
     const fallback = `${greetWord}${name}. How is your ${tc.time_of_day} going so far?`;
-    const apiKey = getActiveKey(brain, true);
-    if (!apiKey || navigator.onLine === false) return fallback;
+    if (!getAllKeys(brain, true).length || navigator.onLine === false) return fallback;
     const focus = (brain.self_model && brain.self_model.active_focus && brain.self_model.active_focus[0]) || "";
     const cacheKey = `${tc.time_of_day}|${tc.local_date}|${name}|${brain.memory_core.nodes.length}|${focus}`;
     if (greetingCache.key === cacheKey && Date.now() - greetingCache.at < 30 * 60 * 1000) return greetingCache.text;
     try {
-      const model = (brain.profile.models && brain.profile.models.chat) || "gemini-3.1-flash";
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const prompt = `You are Cali, an alive, warm, observant JARVIS-like personal companion. Current local time is ${tc.local_time} (${tc.time_of_day}) on ${tc.local_date} (${tc.timezone}). Active focus: ${focus || "general"}. Write ONE natural, human conversational greeting (max 2 sentences, under 28 words) for ${brain.profile.userName || "the user"} strictly matching ${tc.time_of_day}. Never recite weather stats or task counts. Plain text only.`;
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: 0.78, maxOutputTokens: 75 } })
-      });
-      if (!res.ok) return fallback;
-      const d = await res.json();
-      const txt = String(d?.candidates?.[0]?.content?.parts?.[0]?.text || "").replace(/^["']|["']$/g, "").trim();
+      const out = await callGeminiWithFailover(brain, "", prompt, null, { preferWorker: true, plainText: true, maxTokens: 80 });
+      const txt = String(out.data || "").trim();
       if (txt.length > 8) { greetingCache = { key: cacheKey, text: txt, at: Date.now() }; return txt; }
     } catch {}
     return fallback;
@@ -572,6 +786,8 @@
   window.CaliBrain = {
     LIVE_VOICE_TOOLS,
     getLocalTimeContext,
+    fetchAvailableModels,
+    getVoiceCandidates,
     getWifiAndLanInfo,
     wakeLanDevice,
     getNativeLocation,
@@ -584,6 +800,7 @@
     runSpeedTest,
     createOrUpdateArtifact,
     exportArtifactToDevice,
+    editArtifactWithCali,
     fetchWeatherAndCalamity,
     performWebSearch,
     upsertMemoryInBrain,
@@ -594,10 +811,6 @@
       const o = opts || {};
       const brain = window.CaliVault.getBrain();
       if (!brain) throw new Error("Unlock your encrypted vault first.");
-      const apiKey = getActiveKey(brain, false);
-      if (!apiKey) throw new Error("Add your Google AI Studio key (K0) in Control Center first.");
-
-      const model = (brain.profile.models && brain.profile.models.chat) || "gemini-3.1-flash";
       const localClock = getLocalTimeContext();
       const [telemetry, wxBundle] = await Promise.all([
         getNativeTelemetry(),
@@ -610,11 +823,12 @@
       const sysPrompt = [
         "You are Cali — an alive, self-aware, continuously learning JARVIS-inspired personal companion running natively on Android.",
         "Return ONLY valid JSON: {\"status\":\"ok|needs_confirmation\",\"message\":\"...\",\"suggested_replies\":[],\"actions\":[{\"capability\":\"...\",\"params\":{}}],\"memory_ops\":[{\"op\":\"upsert\",\"key\":\"...\",\"value\":\"...\",\"details\":\"...\",\"category\":\"identity|preferences|goals|routines|people|rules\",\"subcategory\":\"...\",\"triggers\":[]}],\"self_learning\":{\"lesson\":\"\",\"focus_update\":\"\",\"style_note\":\"\",\"reflection\":\"\"}}.",
-        `TIME AWARENESS: The user exact local time is ${localClock.local_time} (${localClock.time_of_day}) on ${localClock.local_date} (${localClock.timezone}, UTC${localClock.utc_offset}). ALWAYS use local_clock.`,
-        "PERSONALITY & SELF-AWARENESS: Speak naturally like a trusted companion who grows alongside the user. Remember your self_model (style_notes, active_focus, lessons_learned). Never claim Android blocks you from checking Wi-Fi/LAN — you HAVE native CaliLan tools (get_network_and_lan, wake_lan_device)!",
+        `TIME AWARENESS: Exact local time is ${localClock.local_time} (${localClock.time_of_day}) on ${localClock.local_date} (${localClock.timezone}, UTC${localClock.utc_offset}).`,
+        "PERSONALITY: Speak naturally like a trusted companion who grows alongside the user. Remember self_model. You HAVE native CaliLan tools (get_network_and_lan, wake_lan_device).",
         "CAPABILITIES: add_note({text}), add_reminder({text,due_at}), complete_item({text}), delete_item({text,reason}), clear_completed({reason}), log_journal_entry({title,raw_text,mood,advice_given}), search_web({query}), read_clipboard({}), open_url({url}), run_speedtest({open_fast}), get_current_location({}), get_network_and_lan({scan_devices}), wake_lan_device({mac}), list_artifacts({}), read_artifact({title}), create_artifact({title,format,content}), update_artifact({title,format,content}).",
-        "SELF-LEARNING LOOP: Whenever the user teaches you something new, shares a preference, project, correction, person, or goal, ALWAYS record it in memory_ops[] AND populate self_learning.lesson (and focus_update if relevant). The encrypted vault backup updates automatically.",
-        "ARTIFACTS: Whenever the user asks you to write, draft, edit, or save a document, markdown, code, JSON, CSV, or report, emit create_artifact({title,format,content}) so it opens directly in Artifacts Studio.",
+        "LIVE WEB GROUNDING: When asked about current/latest news, headlines, or real-time facts (including when drafting an artifact about news), ALWAYS call search_web first so your response and artifact reflect real current events.",
+        "SELF-LEARNING LOOP: Whenever the user teaches you something new, shares a preference, project, correction, person, or goal, record it in memory_ops[] AND populate self_learning.lesson.",
+        "ARTIFACTS: When asked to write, draft, edit, or save a document, markdown, code, JSON, CSV, or report, emit create_artifact({title,format,content}).",
         "REPLY CHIPS: Only populate suggested_replies (2-3 short direct answers) when your message asks a direct question; otherwise return []." 
       ].join(" ");
 
@@ -637,7 +851,8 @@
         ...(extra || {})
       });
 
-      let res = await callGeminiJson(apiKey, model, sysPrompt, buildPayload(), o.imageDataUrl);
+      let turnOut = await callGeminiWithFailover(brain, sysPrompt, buildPayload(), o.imageDataUrl, { maxTokens: 2048 });
+      let res = turnOut.data || {};
       const executed = [];
       let stagedCount = 0;
       let learnedSomething = false;
@@ -688,14 +903,15 @@
       const toolResults = await applyOps(res);
       if (toolResults.length > 0) {
         executed.push("Live sensor checked");
-        res = await callGeminiJson(apiKey, model, sysPrompt, buildPayload({ tool_results: toolResults }));
+        turnOut = await callGeminiWithFailover(brain, sysPrompt, buildPayload({ tool_results: toolResults }), null, { maxTokens: 2048 });
+        res = turnOut.data || {};
         await applyOps(res);
       }
 
-      if (learnedSomething) executed.push("Learned & auto-backed up");
+      if (learnedSomething) executed.push("Learned & backed up");
       if (res.message) recentTurns.push({ role: "cali", text: res.message });
       await window.CaliVault.seal();
-      return { response: res, model, executed: Array.from(new Set(executed)), stagedCount };
+      return { response: res, model: turnOut.model, usedFailover: turnOut.usedFailover, keySlot: turnOut.keySlot, executed: Array.from(new Set(executed)), stagedCount };
     }
   };
 })();
