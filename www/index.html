@@ -22,7 +22,7 @@
     .text-accent { color: var(--text-accent, #FFB732); }
     .chat-box:empty::before { content: attr(data-placeholder); opacity: 0.48; pointer-events: none; }
   
-/* === Cali v0.12.0 Addon Styles === */
+/* === Cali v0.12.1 Addon Styles === */
 body.cinema-stealth, body.cinema-stealth #app-shell {
   background-color: #000000 !important;
   color: #8E8C88 !important;
@@ -99,7 +99,7 @@ body.popup-mode #app-shell {
 }
 
 
-/* === Cali v0.12.0 Tracks A+B+C Styles === */
+/* === Cali v0.12.1 Tracks A+B+C Styles === */
 .v12-media-strip {
   display: flex;
   align-items: center;
@@ -154,6 +154,119 @@ body.popup-mode #app-shell {
 .v12-pill-ok { color: #34D399; border-color: rgba(52,211,153,0.35); background: rgba(52,211,153,0.12); }
 .v12-pill-warn { color: #FBBF24; border-color: rgba(251,191,36,0.35); background: rgba(251,191,36,0.12); }
 
+/* === Cali v0.12.1 UX Overhaul, App-Wide Stealth & Canvas Studio === */
+/* True App-Wide OLED Black Cinema Stealth across EVERY screen & drawer */
+body.cinema-stealth,
+body.cinema-stealth #app-shell,
+body.cinema-stealth #chat-sheet,
+body.cinema-stealth #settings-drawer,
+body.cinema-stealth #memory-drawer,
+body.cinema-stealth #memory-node-screen,
+body.cinema-stealth #artifacts-drawer,
+body.cinema-stealth #artifact-screen,
+body.cinema-stealth #lan-drawer,
+body.cinema-stealth #research-screen,
+body.cinema-stealth #decisions-screen,
+body.cinema-stealth #v12-hub-screen,
+body.cinema-stealth #v12-diff-screen,
+body.cinema-stealth #v121-canvas-screen,
+body.cinema-stealth #v121-lan-detail {
+  background-color: #000000 !important;
+  background-image: none !important;
+  color: #82807A !important;
+}
+body.cinema-stealth [data-surface-card],
+body.cinema-stealth .v12-card,
+body.cinema-stealth .v121-card,
+body.cinema-stealth .v121-media-card {
+  background-color: #060606 !important;
+  border-color: rgba(255,255,255,0.06) !important;
+}
+body.cinema-stealth input, body.cinema-stealth textarea, body.cinema-stealth select {
+  background-color: #040404 !important;
+  color: #8E8C86 !important;
+  border-color: rgba(255,255,255,0.08) !important;
+}
+
+/* Global Top-Right Stealth Toggle & Pillar Switcher */
+.v121-stealth-global {
+  position: fixed; top: calc(10px + env(safe-area-inset-top)); right: 12px; z-index: 88;
+  width: 34px; height: 34px; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(14,13,17,0.72); border: 1px solid rgba(255,255,255,0.16);
+  color: #E5CFA8; backdrop-filter: blur(8px); cursor: pointer;
+}
+body.cinema-stealth .v121-stealth-global {
+  background: #050505; color: #FFB732; border-color: rgba(255,183,50,0.4);
+}
+
+/* Clean Separated Media Card */
+.v121-media-card {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 12px; margin: 8px 0; border-radius: 18px;
+  border: 1px solid rgba(155,150,164,0.2); background: rgba(155,150,164,0.06);
+}
+.v121-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.v121-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  padding: 6px 11px; border-radius: 999px; font-size: 11px; font-weight: 600;
+  border: 1px solid rgba(155,150,164,0.26); background: rgba(155,150,164,0.08);
+  color: inherit; cursor: pointer;
+}
+.v121-btn-accent { background: #E5CFA8; color: #17141C; border-color: transparent; }
+.v121-btn-danger { background: rgba(244,63,94,0.16); color: #FDA4AF; border-color: rgba(244,63,94,0.3); }
+
+/* Sub-Workspace Pillar Bar inside Memory / Artifacts / LAN drawers */
+.v121-pillar-bar {
+  display: flex; gap: 6px; padding: 8px 16px 4px; flex-shrink: 0;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+.v121-pillar-tab {
+  flex: 1; padding: 7px 8px; border-radius: 10px; font-size: 11.5px; font-weight: 600;
+  border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.04);
+  color: inherit; opacity: 0.72; cursor: pointer; text-align: center;
+}
+.v121-pillar-tab.active { background: #E5CFA8; color: #17141C; opacity: 1; border-color: transparent; }
+
+/* Gemini-Canvas-Style Full-Screen Artifact Studio */
+#v121-canvas-screen, #v121-lan-detail {
+  position: absolute; inset: 0; z-index: 78;
+  display: flex; flex-direction: column;
+  background: #0E0D11; color: #F2EFE9;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+#v121-canvas-screen.hidden, #v121-lan-detail.hidden { display: none !important; }
+.v121-canvas-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 48px 10px 14px; border-bottom: 1px solid rgba(255,255,255,0.09); flex-shrink: 0;
+}
+.v121-canvas-tabs {
+  display: flex; gap: 6px; padding: 8px 14px; border-bottom: 1px solid rgba(255,255,255,0.08); flex-shrink: 0; align-items: center;
+}
+.v121-canvas-stage { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+.v121-iframe { flex: 1; width: 100%; height: 100%; min-height: 60vh; border: none; background: #ffffff; }
+.v121-md-view { padding: 16px; font-size: 13.5px; line-height: 1.6; }
+.v121-md-view h1 { font-size: 20px; font-weight: 700; margin: 0 0 10px; color: #E5CFA8; }
+.v121-md-view h2 { font-size: 16px; font-weight: 700; margin: 16px 0 8px; }
+.v121-md-view h3 { font-size: 14px; font-weight: 600; margin: 12px 0 6px; }
+.v121-md-view pre { background: #09080C; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 12px; overflow-x: auto; font-size: 12px; }
+.v121-md-view code { font-family: ui-monospace, monospace; background: rgba(255,255,255,0.08); padding: 1px 5px; border-radius: 5px; font-size: 12px; }
+.v121-md-view pre code { background: transparent; padding: 0; }
+.v121-md-view table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 12px; }
+.v121-md-view th, .v121-md-view td { border: 1px solid rgba(255,255,255,0.12); padding: 6px 8px; text-align: left; }
+.v121-md-view a { color: #E5CFA8; text-decoration: underline; }
+.v121-code-edit { flex: 1; width: 100%; min-height: 55vh; background: #09080C; color: #E5E7EB; font-family: ui-monospace, monospace; font-size: 12px; padding: 14px; border: none; outline: none; resize: none; }
+.v121-copilot-bar {
+  display: flex; align-items: center; gap: 8px; padding: 10px 12px;
+  border-top: 1px solid rgba(255,255,255,0.1); background: #141319; flex-shrink: 0;
+}
+.v121-card { border-radius: 16px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.035); padding: 13px; display: flex; flex-direction: column; gap: 8px; }
+.v121-thinking-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 12px; margin: 0 12px 6px; border-radius: 12px;
+  background: rgba(229,207,168,0.12); border: 1px solid rgba(229,207,168,0.3); font-size: 11.5px;
+}
 </style>
 </head>
 <body class="bg-[#09090B] text-[#F5F2EB] font-sans antialiased flex justify-center select-none">
@@ -186,7 +299,7 @@ body.popup-mode #app-shell {
           <button id="vault-submit-btn" type="submit" class="w-full py-3 rounded-full bg-[#E7D5B8] text-[#141210] text-[13px] font-semibold cursor-pointer">Create &amp; Seal Vault</button>
           <div class="flex items-center justify-between pt-1">
             <label class="inline-flex items-center gap-1.5 text-[11px] text-amber-300 underline cursor-pointer"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span>Import cali-vault.enc.json</span><input id="vault-import-input" type="file" accept=".json" class="hidden" /></label>
-            <span class="text-[11px] opacity-55 font-mono">cali.dev • v0.12.0</span>
+            <span class="text-[11px] opacity-55 font-mono">cali.dev • v0.12.1</span>
           </div>
         </form>
       </div>
@@ -346,12 +459,12 @@ body.popup-mode #app-shell {
     <!-- FULL-SCREEN LIVE VOICE OVERLAY -->
     
 
-<!-- === CALI v0.12.0 FULL-SCREEN HUB (FLOWS / CALENDAR & CONTACTS / AGENCY BRIDGE) === -->
+<!-- === CALI v0.12.1 FULL-SCREEN HUB (FLOWS / CALENDAR & CONTACTS / AGENCY BRIDGE) === -->
 <div id="v12-hub-screen" class="v12-screen hidden" aria-label="Cali Ecosystem Hub">
   <div class="v12-bar">
     <div>
       <div style="font-size:15px;font-weight:700;">Cali Ecosystem Hub</div>
-      <div style="font-size:11px;opacity:0.6;">v0.12.0 • Flows, Android Data &amp; Agency Memory Bridge</div>
+      <div style="font-size:11px;opacity:0.6;">v0.12.1 • Flows, Android Data &amp; Agency Memory Bridge</div>
     </div>
     <button id="v12-hub-close" type="button" class="v12-mini-btn">Close</button>
   </div>
@@ -363,7 +476,7 @@ body.popup-mode #app-shell {
   <div id="v12-hub-body" class="v12-scroll"></div>
 </div>
 
-<!-- === CALI v0.12.0 FULL-SCREEN SNAPSHOT DIFF VIEWER === -->
+<!-- === CALI v0.12.1 FULL-SCREEN SNAPSHOT DIFF VIEWER === -->
 <div id="v12-diff-screen" class="v12-screen hidden" aria-label="Snapshot Diff Viewer">
   <div class="v12-bar">
     <div>
@@ -375,6 +488,53 @@ body.popup-mode #app-shell {
   <div id="v12-diff-body" class="v12-scroll"></div>
 </div>
 
+<!-- GLOBAL STEALTH TOGGLE (WORKS ON EVERY SCREEN + DIMS ANDROID WINDOW) -->
+<button id="v121-stealth-global" class="v121-stealth-global hidden" type="button" title="Toggle App-Wide Cinema Stealth" aria-label="Cinema Stealth">
+  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+</button>
+
+<!-- GEMINI-CANVAS-STYLE FULL-SCREEN ARTIFACT STUDIO -->
+<div id="v121-canvas-screen" class="hidden" aria-label="Cali Canvas Artifact Viewer">
+  <div class="v121-canvas-head">
+    <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+      <button id="v121-cv-close" type="button" class="v121-btn">Back</button>
+      <div style="min-width:0;">
+        <div id="v121-cv-title" style="font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Artifact</div>
+        <div id="v121-cv-meta" style="font-size:10.5px;opacity:0.6;">CANVAS PREVIEW</div>
+      </div>
+    </div>
+    <div class="v121-row">
+      <button id="v121-cv-copy" type="button" class="v121-btn">Copy</button>
+      <button id="v121-cv-stenn" type="button" class="v121-btn">Stenn</button>
+      <button id="v121-cv-export" type="button" class="v121-btn">Export</button>
+    </div>
+  </div>
+  <div class="v121-canvas-tabs">
+    <button type="button" class="v121-pillar-tab active" data-cv-mode="preview">Preview</button>
+    <button type="button" class="v121-pillar-tab" data-cv-mode="code">Code</button>
+    <button type="button" class="v121-pillar-tab" data-cv-mode="diff">Diff</button>
+    <button id="v121-cv-save" type="button" class="v121-btn v121-btn-accent hidden">Save</button>
+  </div>
+  <div id="v121-cv-stage" class="v121-canvas-stage"></div>
+  <form id="v121-cv-copilot" class="v121-copilot-bar">
+    <input id="v121-cv-input" type="text" placeholder="Ask Cali to revise, redesign, or add features to this artifact..." style="flex:1;padding:9px 13px;border-radius:999px;background:#09080C;border:1px solid rgba(255,255,255,0.16);color:#F2EFE9;font-size:12.5px;outline:none;" />
+    <button id="v121-cv-send" type="submit" class="v121-btn v121-btn-accent" style="padding:9px 14px;">Update</button>
+  </form>
+</div>
+
+<!-- FULL-SCREEN INTERACTIVE LAN DEVICE CONTROL PANEL -->
+<div id="v121-lan-detail" class="hidden" aria-label="LAN Device Controller">
+  <div class="v121-canvas-head">
+    <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+      <button id="v121-ld-close" type="button" class="v121-btn">Back</button>
+      <div style="min-width:0;">
+        <div id="v121-ld-title" style="font-size:14.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">LAN Device</div>
+        <div id="v121-ld-sub" style="font-size:11px;opacity:0.65;">Interactive Local Control</div>
+      </div>
+    </div>
+  </div>
+  <div id="v121-ld-body" class="v12-scroll"></div>
+</div>
 <div id="sight-screen" class="hidden" aria-label="Cali Sight">
   <video id="sight-video" autoplay playsinline muted></video>
   <canvas id="sight-canvas" class="hidden"></canvas>
@@ -561,7 +721,7 @@ body.popup-mode #app-shell {
     <!-- FULL-SCREEN 4-TAB CONTROL CENTER -->
     <div id="settings-drawer" class="absolute inset-0 z-50 hidden flex-col backdrop-blur-2xl p-5">
       <div class="shrink-0 flex items-center justify-between pb-3 border-b border-current/10">
-        <div><h3 class="text-[17px] font-semibold leading-none">Control Center</h3><p class="text-[11px] opacity-60 mt-1">v0.12.0 Release • cali.dev</p></div>
+        <div><h3 class="text-[17px] font-semibold leading-none">Control Center</h3><p class="text-[11px] opacity-60 mt-1">v0.12.1 Release • cali.dev</p></div>
         <span class="text-[10px] opacity-45 font-mono">Back to return</span>
       </div>
       <div class="shrink-0 grid grid-cols-2 gap-2 py-3">
@@ -931,7 +1091,7 @@ body.popup-mode #app-shell {
       }
 
       // FULL-SCREEN ARTIFACT WORKBENCH + CO-PILOT
-      function openArtifactScreen(id) {
+      function openArtifactScreen(id) { if (window.__caliOpenCanvas) { window.__caliOpenCanvas(id); return; }
         const b = window.CaliVault.getBrain(); if (!b) return;
         const art = (b.workspace.artifacts || []).find((x) => x.id === id); if (!art) return;
         state.selectedArtId = art.id; state.artEditing = false; state.artCreating = false; state.artCopilotNote = "";
@@ -2262,7 +2422,7 @@ body.popup-mode #app-shell {
       card.innerHTML = [
         '<div class="flex items-center justify-between">',
         '  <span class="text-[11px] font-semibold uppercase tracking-wider opacity-70">In-App Self-Updater</span>',
-        '  <span id="v12-upd-badge" class="text-[11px] font-mono opacity-75">v0.12.0</span>',
+        '  <span id="v12-upd-badge" class="text-[11px] font-mono opacity-75">v0.12.1</span>',
         '</div>',
         '<p id="v12-upd-note" class="text-[11.5px] opacity-70">Check GitHub Releases (markolybrx/cali-ai-journal) for signed cali.dev updates.</p>',
         '<div class="flex flex-wrap gap-2">',
@@ -2274,7 +2434,7 @@ body.popup-mode #app-shell {
       $('v12-upd-check').addEventListener('click', async () => {
         $('v12-upd-note').textContent = 'Checking GitHub Releases...';
         try {
-          const info = await window.CaliBrain.checkGithubReleaseUpdate('0.12.0');
+          const info = await window.CaliBrain.checkGithubReleaseUpdate('0.12.1');
           v12.updateInfo = info;
           $('v12-upd-badge').textContent = info.hasUpdate ? ('v' + info.latestVersion + ' Available') : ('v' + info.currentVersion + ' Current');
           $('v12-upd-note').textContent = info.hasUpdate
@@ -2651,5 +2811,611 @@ body.popup-mode #app-shell {
 })();
 </script>
 
+<script id="cali-v121-addon">
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const capPlugins = (window.Capacitor && window.Capacitor.Plugins) ? window.Capacitor.Plugins : {};
+
+  const u = {
+    stealth: false,
+    canvasOpen: false,
+    canvasMode: "preview",
+    canvasArtId: null,
+    lanDetailOpen: false,
+    lanDev: null,
+    lastPrompt: "",
+  };
+
+  function h() { return window.__caliHost || {}; }
+  function toast(msg) {
+    if (h().showToast) h().showToast(msg);
+    else if (typeof showToast === "function") showToast(msg);
+  }
+  function escHtml(s) {
+    return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  // =========================================================================
+  // 1. TRUE APP-WIDE OLED CINEMA STEALTH + NATIVE WINDOW BRIGHTNESS DIMMING
+  // =========================================================================
+  async function setGlobalStealth(enabled) {
+    u.stealth = Boolean(enabled);
+    document.body.classList.toggle("cinema-stealth", u.stealth);
+    if (capPlugins.CaliNative && capPlugins.CaliNative.setStealthBrightness) {
+      try { await capPlugins.CaliNative.setStealthBrightness({ enabled: u.stealth, level: 0.02 }); } catch {}
+    }
+    toast(u.stealth ? "App-Wide Cinema Stealth On (OLED + 2% brightness)" : "Cinema Stealth Off");
+  }
+  window.__caliSetGlobalStealth = setGlobalStealth;
+
+  $("v121-stealth-global").addEventListener("click", () => setGlobalStealth(!u.stealth));
+
+  // =========================================================================
+  // 2. CLEAN DASHBOARD DE-CLUTTER + STANDALONE MEDIA CARD + 4-PILLAR WORKSPACES
+  // =========================================================================
+  function reorganizeFrontend() {
+    // Remove old cluttered mixed v12-media-strip (Flows + Calendar + Bridge + Media)
+    const oldStrip = $("v12-media-strip");
+    if (oldStrip) oldStrip.remove();
+
+    // Keep only 3 clean live capture buttons (Sight | Peek | Orb) in parity bar
+    const parity = $("v11-parity-bar");
+    if (parity) {
+      const stBtn = $("v11-dash-stealth");
+      if (stBtn) stBtn.remove();
+      parity.style.gridTemplateColumns = "repeat(3, minmax(0, 1fr))";
+
+      // Add clean standalone Media Controller Card directly below the 3-button Capture Bar
+      if (!$("v121-media-card") && parity.parentElement) {
+        const mc = document.createElement("div");
+        mc.id = "v121-media-card";
+        mc.className = "v121-media-card";
+        mc.innerHTML = [
+          '<div style="display:flex;align-items:center;gap:8px;min-width:0;">',
+          '  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
+          '  <span style="font-size:11.5px;font-weight:600;opacity:0.85;">Media Controls</span>',
+          '</div>',
+          '<div class="v121-row">',
+          '  <button id="v121-m-prev" type="button" class="v121-btn" aria-label="Previous"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg></button>',
+          '  <button id="v121-m-play" type="button" class="v121-btn v121-btn-accent" aria-label="Play Pause"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><polygon points="6 4 14 12 6 20 6 4"/><line x1="18" y1="5" x2="18" y2="19"/></svg></button>',
+          '  <button id="v121-m-next" type="button" class="v121-btn" aria-label="Next"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg></button>',
+          '  <button id="v121-m-vdn" type="button" class="v121-btn" aria-label="Volume Down">-</button>',
+          '  <button id="v121-m-vup" type="button" class="v121-btn" aria-label="Volume Up">+</button>',
+          '</div>',
+        ].join("");
+        parity.parentElement.insertBefore(mc, parity.nextSibling);
+        $("v121-m-prev").addEventListener("click", () => window.CaliBrain.controlMediaNative("previous"));
+        $("v121-m-play").addEventListener("click", () => window.CaliBrain.controlMediaNative("play_pause"));
+        $("v121-m-next").addEventListener("click", () => window.CaliBrain.controlMediaNative("next"));
+        $("v121-m-vdn").addEventListener("click", () => window.CaliBrain.controlMediaNative("volume_down"));
+        $("v121-m-vup").addEventListener("click", () => window.CaliBrain.controlMediaNative("volume_up"));
+      }
+    }
+
+    // Add 4th tab (Watchers) into the Ecosystem/Command Hub so Flows, Calendar, Watchers & Bridge are categorized
+    const hubTabs = document.querySelector("#v12-hub-screen .v12-tabs");
+    if (hubTabs && !hubTabs.querySelector('[data-v12-tab="watchers"]')) {
+      hubTabs.style.gridTemplateColumns = "repeat(4, 1fr)";
+      const wb = document.createElement("button");
+      wb.type = "button";
+      wb.className = "v12-tab";
+      wb.setAttribute("data-v12-tab", "watchers");
+      wb.textContent = "Watchers";
+      hubTabs.appendChild(wb);
+      wb.addEventListener("click", () => openWatchersInHub());
+    }
+
+    // Inject Categorized Pillar Switchers inside the 3 main FAB drawers so the bottom FAB covers 100% of tools
+    // Pillar 1 (Core): Memory Core <-> Agency Bridge
+    const memDrawer = $("memory-drawer");
+    if (memDrawer && !$("v121-core-bar")) {
+      const bar = document.createElement("div");
+      bar.id = "v121-core-bar"; bar.className = "v121-pillar-bar";
+      bar.innerHTML = '<button type="button" class="v121-pillar-tab active">3D Memory Core</button><button id="v121-core-to-bridge" type="button" class="v121-pillar-tab">Agency Bridge</button>';
+      memDrawer.insertBefore(bar, memDrawer.children[1] || null);
+      $("v121-core-to-bridge").addEventListener("click", () => openHubTab("bridge"));
+    }
+
+    // Pillar 2 (Studio): Artifacts Studio <-> Deep Research
+    const artDrawer = $("artifacts-drawer");
+    if (artDrawer && !$("v121-studio-bar")) {
+      const bar = document.createElement("div");
+      bar.id = "v121-studio-bar"; bar.className = "v121-pillar-bar";
+      bar.innerHTML = '<button type="button" class="v121-pillar-tab active">Artifacts (Canvas)</button><button id="v121-studio-to-res" type="button" class="v121-pillar-tab">Deep Research</button>';
+      artDrawer.insertBefore(bar, artDrawer.children[1] || null);
+      $("v121-studio-to-res").addEventListener("click", () => { if (h().openResearchScreen) h().openResearchScreen(); });
+    }
+
+    // Pillar 3 (Command): LAN & Smart Control <-> Cali Flows <-> Watchers <-> Calendar
+    const lanDrawer = $("lan-drawer");
+    if (lanDrawer && !$("v121-cmd-bar")) {
+      const bar = document.createElement("div");
+      bar.id = "v121-cmd-bar"; bar.className = "v121-pillar-bar";
+      bar.innerHTML = '<button type="button" class="v121-pillar-tab active">LAN Control</button><button id="v121-cmd-flows" type="button" class="v121-pillar-tab">Flows</button><button id="v121-cmd-watch" type="button" class="v121-pillar-tab">Watchers</button><button id="v121-cmd-cal" type="button" class="v121-pillar-tab">Calendar</button>';
+      lanDrawer.insertBefore(bar, lanDrawer.children[1] || null);
+      $("v121-cmd-flows").addEventListener("click", () => openHubTab("flows"));
+      $("v121-cmd-watch").addEventListener("click", () => openWatchersInHub());
+      $("v121-cmd-cal").addEventListener("click", () => openHubTab("android"));
+    }
+
+    // Pillar 4 (Control -> Vault): Add 3-Mode Privacy Shield Selector (Off / Sensitive Only / Always On)
+    const vaultPanel = $("cc-panel-vault");
+    if (vaultPanel && !$("v121-shield-card")) {
+      const card = document.createElement("div");
+      card.id = "v121-shield-card";
+      card.className = "rounded-3xl border border-current/15 p-4 space-y-2.5 mt-3";
+      card.innerHTML = [
+        '<div class="flex items-center justify-between">',
+        '  <span class="text-[11px] font-semibold uppercase tracking-wider opacity-70">Screenshot &amp; Privacy Shield</span>',
+        '  <span id="v121-sh-badge" class="text-[11px] font-mono opacity-80">Off</span>',
+        '</div>',
+        '<p class="text-[11.5px] opacity-70">Choose when Android FLAG_SECURE blocks screenshots. Set to Off (default) or Sensitive Only to allow normal screenshots.</p>',
+        '<div class="grid grid-cols-3 gap-1.5">',
+        '  <button type="button" class="v121-btn" data-sh-mode="off">Off</button>',
+        '  <button type="button" class="v121-btn" data-sh-mode="sensitive">Sensitive</button>',
+        '  <button type="button" class="v121-btn" data-sh-mode="always">Always</button>',
+        '</div>',
+      ].join("");
+      vaultPanel.insertBefore(card, vaultPanel.firstChild);
+      card.querySelectorAll("[data-sh-mode]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const mode = btn.getAttribute("data-sh-mode");
+          await window.CaliVault.setPrivacyShieldMode(mode);
+          renderShieldButtons();
+          toast("Screenshot shield set to: " + mode);
+        });
+      });
+    }
+  }
+
+  function renderShieldButtons() {
+    const b = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    const mode = (b && b.profile && b.profile.prefs && b.profile.prefs.privacyShieldMode) || "off";
+    const badge = $("v121-sh-badge");
+    if (badge) badge.textContent = mode === "off" ? "Off (Screenshots Allowed)" : (mode === "sensitive" ? "Sensitive Only" : "Always Blocked");
+    document.querySelectorAll("[data-sh-mode]").forEach((btn) => {
+      btn.classList.toggle("v121-btn-accent", btn.getAttribute("data-sh-mode") === mode);
+    });
+  }
+
+  function openHubTab(tabName) {
+    const scr = $("v12-hub-screen");
+    if (!scr) return;
+    scr.classList.remove("hidden");
+    const btn = scr.querySelector('[data-v12-tab="' + tabName + '"]');
+    if (btn) btn.click();
+  }
+
+  // =========================================================================
+  // 3. DIFF-BASED WEB & PRICE WATCHERS TAB
+  // =========================================================================
+  function openWatchersInHub() {
+    const scr = $("v12-hub-screen");
+    if (!scr) return;
+    scr.classList.remove("hidden");
+    scr.querySelectorAll("[data-v12-tab]").forEach((b) => b.classList.toggle("active", b.getAttribute("data-v12-tab") === "watchers"));
+    renderWatchersTab();
+  }
+
+  function renderWatchersTab() {
+    const body = $("v12-hub-body");
+    const brain = window.CaliVault.getBrain();
+    if (!body || !brain) return;
+    const list = Array.isArray(brain.workspace.watchers) ? brain.workspace.watchers : [];
+    let html = [
+      '<div class="v121-card">',
+      '  <div style="font-size:12.5px;font-weight:700;">Diff-Based Web &amp; Price Watchers (0 LLM Tokens)</div>',
+      '  <div style="font-size:11px;opacity:0.65;">Monitors any URL deterministically and flags only real content/price diffs.</div>',
+      '  <input id="v121-w-name" type="text" placeholder="Label (e.g. PAGASA Bulletin / GPU Price)" style="padding:8px 10px;border-radius:10px;background:#09080C;border:1px solid rgba(255,255,255,0.14);color:#fff;font-size:12px;" />',
+      '  <input id="v121-w-url" type="url" placeholder="https://example.com/page" style="padding:8px 10px;border-radius:10px;background:#09080C;border:1px solid rgba(255,255,255,0.14);color:#fff;font-size:12px;" />',
+      '  <input id="v121-w-kw" type="text" placeholder="Optional keyword focus (e.g. PHP, Signal, Release)" style="padding:8px 10px;border-radius:10px;background:#09080C;border:1px solid rgba(255,255,255,0.14);color:#fff;font-size:12px;" />',
+      '  <button id="v121-w-add" type="button" class="v121-btn v121-btn-accent" style="width:100%;padding:9px;">Add Watcher</button>',
+      '</div>',
+    ].join("");
+
+    if (!list.length) {
+      html += '<div class="v121-card"><div style="font-size:12px;opacity:0.65;">No web watchers configured yet.</div></div>';
+    } else {
+      list.forEach((w) => {
+        html += '<div class="v121-card">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
+            '<div style="min-width:0;"><div style="font-size:13px;font-weight:600;">' + escHtml(w.name) + '</div><div style="font-size:10.5px;opacity:0.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(w.url) + '</div></div>' +
+            (w.changed ? '<span class="v121-btn v12-pill-warn">CHANGED</span>' : '<span class="v121-btn">OK</span>') +
+          '</div>' +
+          '<div style="font-size:11.5px;opacity:0.78;">' + escHtml(w.lastDiffSummary || "Ready") + '</div>' +
+          '<div class="v121-row">' +
+            '<button type="button" class="v121-btn v121-btn-accent" data-w-check="' + escHtml(w.id) + '">Check Now</button>' +
+            '<button type="button" class="v121-btn" data-w-open="' + escHtml(w.url) + '">Open</button>' +
+            '<button type="button" class="v121-btn v121-btn-danger" data-w-del="' + escHtml(w.id) + '">Remove</button>' +
+          '</div></div>';
+      });
+    }
+    body.innerHTML = html;
+
+    $("v121-w-add").addEventListener("click", async () => {
+      try {
+        await window.CaliBrain.addWebWatcher({ name: $("v121-w-name").value, url: $("v121-w-url").value, keyword: $("v121-w-kw").value });
+        renderWatchersTab();
+        toast("Watcher added");
+      } catch (e) { toast(e.message); }
+    });
+    body.querySelectorAll("[data-w-check]").forEach((b) => {
+      b.addEventListener("click", async () => {
+        toast("Checking page diff...");
+        try {
+          const w = await window.CaliBrain.checkWebWatcher(b.getAttribute("data-w-check"));
+          renderWatchersTab();
+          toast(w.changed ? ("Change detected: " + w.name) : "No change detected");
+        } catch (e) { toast("Check failed: " + e.message); }
+      });
+    });
+    body.querySelectorAll("[data-w-open]").forEach((b) => {
+      b.addEventListener("click", () => window.CaliBrain.openUrlNative(b.getAttribute("data-w-open")));
+    });
+    body.querySelectorAll("[data-w-del]").forEach((b) => {
+      b.addEventListener("click", async () => {
+        brain.workspace.watchers = brain.workspace.watchers.filter((x) => x.id !== b.getAttribute("data-w-del"));
+        await window.CaliVault.seal();
+        renderWatchersTab();
+      });
+    });
+  }
+
+  // =========================================================================
+  // 4. GEMINI-CANVAS-STYLE LIVE ARTIFACT VIEWER (HTML IFRAME / MD / CSV / DIFF)
+  // =========================================================================
+  function renderMarkdownToHtml(md) {
+    const safe = escHtml(md);
+    const codeBlocks = [];
+    let out = safe.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
+      const idx = codeBlocks.length;
+      codeBlocks.push("<pre><code>" + code + "</code></pre>");
+      return "@@CODEBLOCK_" + idx + "@@";
+    });
+    out = out.replace(/^###\s+(.+)$/gm, "<h3>$1</h3>");
+    out = out.replace(/^##\s+(.+)$/gm, "<h2>$1</h2>");
+    out = out.replace(/^#\s+(.+)$/gm, "<h1>$1</h1>");
+    out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    out = out.replace(/`([^`]+)`/g, "<code>$1</code>");
+    out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+    out = out.replace(/^- \[x\]\s+(.+)$/gim, "<div style=\"margin:3px 0;\">&#9745; $1</div>");
+    out = out.replace(/^- \[ \]\s+(.+)$/gim, "<div style=\"margin:3px 0;\">&#9744; $1</div>");
+    out = out.replace(/^[-*]\s+(.+)$/gm, "<div style=\"margin:3px 0;padding-left:10px;\">&bull; $1</div>");
+    out = out.replace(/\n/g, "<br/>");
+    codeBlocks.forEach((blk, idx) => { out = out.replace("@@CODEBLOCK_" + idx + "@@", blk); });
+    return out;
+  }
+
+  function renderCsvToTableHtml(csv) {
+    const rows = String(csv || "").trim().split(/\r?\n/).slice(0, 80);
+    if (!rows.length) return "<p>Empty CSV</p>";
+    let html = "<table>";
+    rows.forEach((r, idx) => {
+      const cols = r.split(",");
+      const tag = idx === 0 ? "th" : "td";
+      html += "<tr>" + cols.map((c) => "<" + tag + ">" + escHtml(c.trim()) + "</" + tag + ">").join("") + "</tr>";
+    });
+    return html + "</table>";
+  }
+
+  function openCanvasViewer(artId) {
+    const brain = window.CaliVault.getBrain();
+    const art = brain && (brain.workspace.artifacts || []).find((a) => a.id === artId);
+    if (!art) return;
+    u.canvasOpen = true;
+    u.canvasArtId = art.id;
+    u.canvasMode = "preview";
+    if (h().state) h().state.selectedArtId = art.id;
+    $("v121-canvas-screen").classList.remove("hidden");
+    renderCanvasStage();
+  }
+
+  function closeCanvasViewer() {
+    u.canvasOpen = false;
+    $("v121-canvas-screen").classList.add("hidden");
+    const oldArt = $("artifact-screen");
+    if (oldArt && !oldArt.classList.contains("hidden")) oldArt.classList.replace("flex", "hidden");
+  }
+
+  function renderCanvasStage() {
+    const brain = window.CaliVault.getBrain();
+    const art = brain && (brain.workspace.artifacts || []).find((a) => a.id === u.canvasArtId);
+    if (!art) return closeCanvasViewer();
+
+    const fmt = String(art.format || "md").toLowerCase();
+    const isHtmlLike = fmt === "html" || fmt === "htm" || fmt === "svg" || /^\s*<(!DOCTYPE|html|svg)/i.test(art.content || "");
+    $("v121-cv-title").textContent = art.title || "Artifact";
+    $("v121-cv-meta").textContent = fmt.toUpperCase() + (isHtmlLike ? " • LIVE INTERACTIVE CANVAS" : " • CANVAS VIEWER");
+    $("v121-cv-save").classList.toggle("hidden", u.canvasMode !== "code" || art.is_image);
+    document.querySelectorAll("[data-cv-mode]").forEach((b) => {
+      b.classList.toggle("active", b.getAttribute("data-cv-mode") === u.canvasMode);
+    });
+
+    const stage = $("v121-cv-stage");
+    if (u.canvasMode === "preview") {
+      if (art.is_image) {
+        stage.innerHTML = '<div style="padding:14px;text-align:center;"><img src="' + escHtml(art.content) + '" style="max-width:100%;border-radius:14px;" /></div>';
+      } else if (isHtmlLike) {
+        stage.innerHTML = "";
+        const iframe = document.createElement("iframe");
+        iframe.className = "v121-iframe";
+        iframe.setAttribute("sandbox", "allow-scripts allow-forms allow-modals");
+        iframe.srcdoc = fmt === "svg"
+          ? ("<!doctype html><html><body style=\"margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#0E0D11;\">" + art.content + "</body></html>")
+          : art.content;
+        stage.appendChild(iframe);
+      } else if (fmt === "csv") {
+        stage.innerHTML = '<div class="v121-md-view">' + renderCsvToTableHtml(art.content) + "</div>";
+      } else if (fmt === "json") {
+        let pretty = art.content || "";
+        try { pretty = JSON.stringify(JSON.parse(pretty), null, 2); } catch {}
+        stage.innerHTML = '<div class="v121-md-view"><pre><code>' + escHtml(pretty) + "</code></pre></div>";
+      } else {
+        stage.innerHTML = '<div class="v121-md-view">' + renderMarkdownToHtml(art.content || "") + "</div>";
+      }
+    } else if (u.canvasMode === "code") {
+      if (art.is_image) {
+        stage.innerHTML = '<div class="v121-md-view">Binary image artifact (ask Co-Pilot below to describe or analyze).</div>';
+      } else {
+        stage.innerHTML = '<textarea id="v121-cv-editor" class="v121-code-edit"></textarea>';
+        $("v121-cv-editor").value = art.content || "";
+      }
+    } else {
+      const hist = Array.isArray(art.history) ? art.history : [];
+      if (!hist.length) {
+        stage.innerHTML = '<div class="v121-md-view"><div class="v121-card">No previous snapshots yet. Snapshots save automatically before edits.</div></div>';
+      } else {
+        const snap = hist[0];
+        const diff = window.CaliBrain.computeLineDiff ? window.CaliBrain.computeLineDiff(snap.content, art.content) : [];
+        stage.innerHTML = '<div class="v12-scroll"><div class="v121-card">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;"><span style="font-size:11.5px;opacity:0.75;">Comparing vs ' + escHtml(snap.by || "previous") + '</span><button id="v121-cv-restore" type="button" class="v121-btn v121-btn-accent">Restore Previous</button></div>' +
+          '<pre class="v12-diff-pre">' + diff.map((d) => '<span class="v12-diff-' + d.type + '">' + (d.type === "add" ? "+ " : (d.type === "del" ? "- " : "  ")) + escHtml(d.text) + "</span>").join("") + "</pre></div></div>";
+        $("v121-cv-restore").addEventListener("click", async () => {
+          await window.CaliBrain.restoreArtifactSnapshot(art.id, 0);
+          u.canvasMode = "preview";
+          renderCanvasStage();
+          toast("Restored previous snapshot");
+        });
+      }
+    }
+  }
+
+  $("v121-cv-close").addEventListener("click", closeCanvasViewer);
+  document.querySelectorAll("[data-cv-mode]").forEach((b) => {
+    b.addEventListener("click", () => { u.canvasMode = b.getAttribute("data-cv-mode"); renderCanvasStage(); });
+  });
+  $("v121-cv-save").addEventListener("click", async () => {
+    const ed = $("v121-cv-editor");
+    const brain = window.CaliVault.getBrain();
+    const art = brain && (brain.workspace.artifacts || []).find((a) => a.id === u.canvasArtId);
+    if (ed && art) {
+      await window.CaliBrain.createOrUpdateArtifact(brain, { id: art.id, title: art.title, format: art.format, content: ed.value });
+      u.canvasMode = "preview";
+      renderCanvasStage();
+      toast("Artifact saved");
+    }
+  });
+  $("v121-cv-copy").addEventListener("click", async () => {
+    const brain = window.CaliVault.getBrain();
+    const art = brain && (brain.workspace.artifacts || []).find((a) => a.id === u.canvasArtId);
+    if (art) { await window.CaliBrain.copyToClipboardNative(art.content || ""); toast("Copied to clipboard"); }
+  });
+  $("v121-cv-stenn").addEventListener("click", async () => {
+    const brain = window.CaliVault.getBrain();
+    const art = brain && (brain.workspace.artifacts || []).find((a) => a.id === u.canvasArtId);
+    if (art) {
+      const stennJson = window.CaliBrain.formatStennSnippet(art);
+      await window.CaliBrain.copyToClipboardNative(stennJson);
+      toast("Copied stenn.app JSON snippet to clipboard");
+    }
+  });
+  $("v121-cv-export").addEventListener("click", async () => {
+    const brain = window.CaliVault.getBrain();
+    const art = brain && (brain.workspace.artifacts || []).find((a) => a.id === u.canvasArtId);
+    if (art) { await window.CaliBrain.exportArtifactToDevice(art); toast("Exported artifact"); }
+  });
+  $("v121-cv-copilot").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const inp = $("v121-cv-input"), instr = inp.value.trim();
+    if (!instr || !u.canvasArtId) return;
+    inp.value = "";
+    $("v121-cv-send").textContent = "...";
+    toast("Cali Co-Pilot updating artifact...");
+    try {
+      const r = await window.CaliBrain.editArtifactWithCali(u.canvasArtId, instr);
+      u.canvasMode = "preview";
+      renderCanvasStage();
+      toast(r.reply || "Artifact updated");
+    } catch (err) { toast("Co-Pilot error: " + err.message); }
+    finally { $("v121-cv-send").textContent = "Update"; }
+  });
+
+  // Automatically launch Gemini-Canvas Studio whenever the user opens any Artifact
+  window.__caliOpenCanvas = openCanvasViewer;
+
+  // =========================================================================
+  // 5. INTERACTIVE LAN DEVICE CONTROL PANEL (TAP ANY DISCOVERED DEVICE)
+  // =========================================================================
+  function openLanDevicePanel(dev) {
+    const brain = window.CaliVault.getBrain();
+    const saved = brain && Array.isArray(brain.workspace.lanDevices)
+      ? brain.workspace.lanDevices.find((d) => d.ip === dev.ip)
+      : null;
+    u.lanDev = saved ? Object.assign({}, dev, saved) : Object.assign({ controls: [], mac: "" }, dev);
+    u.lanDetailOpen = true;
+    $("v121-lan-detail").classList.remove("hidden");
+    renderLanDevicePanel();
+  }
+
+  function closeLanDevicePanel() {
+    u.lanDetailOpen = false;
+    $("v121-lan-detail").classList.add("hidden");
+  }
+  $("v121-ld-close").addEventListener("click", closeLanDevicePanel);
+
+  function renderLanDevicePanel() {
+    const d = u.lanDev;
+    if (!d) return;
+    $("v121-ld-title").textContent = d.name || d.ip;
+    $("v121-ld-sub").textContent = d.ip + (d.port ? (":" + d.port) : "") + " • " + (d.service || "LAN");
+    const ctrls = Array.isArray(d.controls) ? d.controls : [];
+    const body = $("v121-ld-body");
+    body.innerHTML = [
+      '<div class="v121-card">',
+      '  <div style="font-size:12px;font-weight:700;">Quick Local Actions</div>',
+      '  <div class="v121-row">',
+      '    <button id="v121-ld-probe" type="button" class="v121-btn v121-btn-accent">Ping &amp; Port Probe</button>',
+      '    <button id="v121-ld-admin" type="button" class="v121-btn">Open Web Admin</button>',
+      '    <button id="v121-ld-cast" type="button" class="v121-btn">Inspect Cast/TV</button>',
+      '    <button id="v121-ld-wol" type="button" class="v121-btn">Wake-on-LAN</button>',
+      '  </div>',
+      '  <div id="v121-ld-out" style="font-size:11.5px;opacity:0.8;font-family:ui-monospace,monospace;"></div>',
+      '</div>',
+      '<div class="v121-card">',
+      '  <div style="font-size:12px;font-weight:700;">Save &amp; Nickname Device (Encrypted Vault)</div>',
+      '  <input id="v121-ld-name" type="text" value="' + escHtml(d.name || "") + '" placeholder="Nickname (e.g. Main PC, Living Room TV)" style="padding:8px 10px;border-radius:10px;background:#09080C;border:1px solid rgba(255,255,255,0.14);color:#fff;font-size:12px;" />',
+      '  <input id="v121-ld-mac" type="text" value="' + escHtml(d.mac || "") + '" placeholder="MAC Address for Wake-on-LAN (AA:BB:CC:DD:EE:FF)" style="padding:8px 10px;border-radius:10px;background:#09080C;border:1px solid rgba(255,255,255,0.14);color:#fff;font-size:12px;" />',
+      '  <button id="v121-ld-save" type="button" class="v121-btn v121-btn-accent" style="width:100%;padding:9px;">Save Device Profile</button>',
+      '</div>',
+      '<div class="v121-card">',
+      '  <div style="font-size:12px;font-weight:700;">Custom 1-Tap Local Smart Controls (HA / WLED / Shelly / PC)</div>',
+      ctrls.map((c, idx) => '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:7px 9px;border-radius:10px;background:rgba(255,255,255,0.04);"><div style="min-width:0;"><div style="font-size:12px;font-weight:600;">' + escHtml(c.label) + '</div><div style="font-size:10px;opacity:0.6;overflow:hidden;text-overflow:ellipsis;">' + escHtml(c.method) + " " + escHtml(c.url) + '</div></div><div class="v121-row"><button type="button" class="v121-btn v121-btn-accent" data-lc-run="' + idx + '">Run</button><button type="button" class="v121-btn v121-btn-danger" data-lc-del="' + idx + '">Del</button></div></div>').join(""),
+      '  <input id="v121-lc-lbl" type="text" placeholder="Button name (e.g. Toggle Desk Lamp)" style="padding:8px 10px;border-radius:10px;background:#09080C;border:1px solid rgba(255,255,255,0.14);color:#fff;font-size:12px;" />',
+      '  <div style="display:grid;grid-template-columns:80px 1fr;gap:6px;"><select id="v121-lc-meth" style="padding:8px;border-radius:10px;background:#09080C;border:1px solid rgba(255,255,255,0.14);color:#fff;font-size:12px;"><option value="POST">POST</option><option value="GET">GET</option></select><input id="v121-lc-url" type="text" value="http://' + escHtml(d.ip) + '" placeholder="http://192.168.x.x/..." style="padding:8px 10px;border-radius:10px;background:#09080C;border:1px solid rgba(255,255,255,0.14);color:#fff;font-size:12px;" /></div>',
+      '  <input id="v121-lc-body" type="text" placeholder="Optional JSON body (e.g. {&quot;on&quot;:true})" style="padding:8px 10px;border-radius:10px;background:#09080C;border:1px solid rgba(255,255,255,0.14);color:#fff;font-size:12px;" />',
+      '  <input id="v121-lc-tok" type="password" placeholder="Optional Bearer Token (e.g. Home Assistant)" style="padding:8px 10px;border-radius:10px;background:#09080C;border:1px solid rgba(255,255,255,0.14);color:#fff;font-size:12px;" />',
+      '  <button id="v121-lc-add" type="button" class="v121-btn" style="width:100%;padding:8px;">+ Add Smart Control Button</button>',
+      '</div>',
+    ].join("");
+
+    $("v121-ld-probe").addEventListener("click", async () => {
+      $("v121-ld-out").textContent = "Probing " + d.ip + "...";
+      const r = await window.CaliBrain.probeLanDevice(d.ip);
+      $("v121-ld-out").textContent = r.ok ? ("Reachable: " + r.reachable + " | Ping: " + r.latencyMs + "ms | Ports: " + (r.openPorts && r.openPorts.length ? r.openPorts.join(", ") : "none")) : ("Error: " + r.error);
+    });
+    $("v121-ld-admin").addEventListener("click", () => {
+      const port = d.port && d.port !== 80 && d.port !== 443 ? (":" + d.port) : "";
+      const proto = d.port === 443 ? "https://" : "http://";
+      window.CaliBrain.openUrlNative(proto + d.ip + port);
+    });
+    $("v121-ld-cast").addEventListener("click", async () => {
+      $("v121-ld-out").textContent = "Checking Chromecast/DIAL on port 8008...";
+      const r = await window.CaliBrain.inspectCastDevice(d.ip);
+      $("v121-ld-out").textContent = r.ok ? ("Cast Device: " + r.name + (r.build ? " (build " + r.build + ")" : "")) : ("Not a Cast device: " + r.error);
+    });
+    $("v121-ld-wol").addEventListener("click", async () => {
+      const mac = $("v121-ld-mac").value.trim() || d.mac;
+      if (!mac) return toast("Enter and save the device MAC address first");
+      const r = await window.CaliBrain.wakeLanDevice(mac);
+      $("v121-ld-out").textContent = r.ok ? ("Wake-on-LAN packet sent to " + mac) : ("WoL error: " + r.error);
+    });
+    $("v121-ld-save").addEventListener("click", async () => {
+      d.name = $("v121-ld-name").value.trim() || d.ip;
+      d.mac = $("v121-ld-mac").value.trim();
+      u.lanDev = await window.CaliBrain.saveLanDeviceProfile(d);
+      renderLanDevicePanel();
+      toast("Saved " + u.lanDev.name + " to encrypted vault");
+    });
+    $("v121-lc-add").addEventListener("click", async () => {
+      const lbl = $("v121-lc-lbl").value.trim(), url = $("v121-lc-url").value.trim();
+      if (!lbl || !url) return toast("Enter button name and URL");
+      d.controls = Array.isArray(d.controls) ? d.controls : [];
+      d.controls.push({ label: lbl, method: $("v121-lc-meth").value, url, body: $("v121-lc-body").value.trim(), token: $("v121-lc-tok").value.trim() });
+      u.lanDev = await window.CaliBrain.saveLanDeviceProfile(d);
+      renderLanDevicePanel();
+      toast("Added smart control: " + lbl);
+    });
+    body.querySelectorAll("[data-lc-run]").forEach((b) => {
+      b.addEventListener("click", async () => {
+        const ctrl = d.controls[parseInt(b.getAttribute("data-lc-run"), 10)];
+        $("v121-ld-out").textContent = "Sending " + ctrl.method + " " + ctrl.url + "...";
+        const r = await window.CaliBrain.executeLanHttpControl(ctrl);
+        $("v121-ld-out").textContent = r.ok ? ("HTTP " + r.status + " (" + r.latencyMs + "ms): " + (r.body || "OK").slice(0, 120)) : ("Failed: " + (r.error || "HTTP " + r.status));
+      });
+    });
+    body.querySelectorAll("[data-lc-del]").forEach((b) => {
+      b.addEventListener("click", async () => {
+        d.controls.splice(parseInt(b.getAttribute("data-lc-del"), 10), 1);
+        u.lanDev = await window.CaliBrain.saveLanDeviceProfile(d);
+        renderLanDevicePanel();
+      });
+    });
+  }
+
+  // Make every discovered device card inside #lan-drawer tappable!
+  const lanDrawerEl = $("lan-drawer");
+  if (lanDrawerEl) {
+    lanDrawerEl.addEventListener("click", (e) => {
+      if (e.target.closest("button, input, a")) return;
+      const card = e.target.closest("div");
+      if (!card) return;
+      const m = (card.textContent || "").match(/\b(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\b/);
+      if (!m) return;
+      const ip = m[1];
+      const devs = (h().state && Array.isArray(h().state.lanDevices)) ? h().state.lanDevices : [];
+      const found = devs.find((x) => x.ip === ip) || { ip, name: "LAN Device (" + ip + ")", port: 80, service: "lan" };
+      openLanDevicePanel(found);
+    });
+  }
+
+  // =========================================================================
+  // 6. LIVE CHAT THINKING STATUS BAR + CANCEL + RETRY
+  // =========================================================================
+  function ensureThinkingBar() {
+    const sheet = $("chat-sheet");
+    const feed = $("chat-feed");
+    if (!sheet || !feed || $("v121-thinking-bar")) return;
+    const bar = document.createElement("div");
+    bar.id = "v121-thinking-bar";
+    bar.className = "v121-thinking-bar hidden";
+    bar.innerHTML = '<span id="v121-think-text">Thinking...</span><button id="v121-think-cancel" type="button" class="v121-btn v121-btn-danger" style="padding:4px 10px;">Cancel</button>';
+    feed.parentElement.insertBefore(bar, feed.nextSibling);
+    $("v121-think-cancel").addEventListener("click", () => {
+      if (window.CaliBrain && window.CaliBrain.cancelActiveTurn) window.CaliBrain.cancelActiveTurn();
+      bar.classList.add("hidden");
+    });
+  }
+
+  if (window.CaliBrain && window.CaliBrain.setThinkingListener) {
+    window.CaliBrain.setThinkingListener((msg) => {
+      const bar = $("v121-thinking-bar");
+      const txt = $("v121-think-text");
+      if (bar && txt) {
+        txt.textContent = msg;
+        bar.classList.remove("hidden");
+      }
+    });
+  }
+
+  // Sync thinking bar visibility, global stealth button, and sensitive-only FLAG_SECURE
+  setInterval(() => {
+    const unlocked = Boolean(window.CaliVault && window.CaliVault.isUnlocked && window.CaliVault.isUnlocked());
+    const gBtn = $("v121-stealth-global");
+    if (gBtn) gBtn.classList.toggle("hidden", !unlocked);
+    const bar = $("v121-thinking-bar");
+    if (bar && h().state && !h().state.loading) bar.classList.add("hidden");
+    if (unlocked && window.CaliVault.applyScreenSecurity) {
+      const onSensitive = Boolean(
+        ($("settings-drawer") && !$("settings-drawer").classList.contains("hidden") && $("cc-panel-brain") && !$("cc-panel-brain").classList.contains("hidden"))
+        || (h().state && h().state.wsTab === "journal")
+      );
+      window.CaliVault.applyScreenSecurity(onSensitive);
+    }
+  }, 700);
+
+  // Back-stack hook for Canvas Studio & LAN Detail
+  const prevBack = window.__caliV11Back;
+  window.__caliV11Back = () => {
+    if (u.lanDetailOpen) { closeLanDevicePanel(); return true; }
+    if (u.canvasOpen) { closeCanvasViewer(); return true; }
+    return prevBack ? prevBack() : false;
+  };
+
+  reorganizeFrontend();
+  ensureThinkingBar();
+  setTimeout(renderShieldButtons, 600);
+})();
+</script>
 </body>
 </html>

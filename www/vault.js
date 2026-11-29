@@ -576,4 +576,78 @@
     };
   };
 })();
+/* CALI_V121_VAULT */
+(function () {
+  "use strict";
+  const V = window.CaliVault;
+  if (!V) return;
 
+  function getPlugins() {
+    return (window.Capacitor && window.Capacitor.Plugins) ? window.Capacitor.Plugins : {};
+  }
+
+  async function applyNativeFlagSecure(enabled) {
+    const { CaliNative } = getPlugins();
+    if (CaliNative && CaliNative.setPrivacyShield) {
+      try { await CaliNative.setPrivacyShield({ enabled: Boolean(enabled) }); } catch {}
+    }
+  }
+
+  function ensureV121Schema(brain) {
+    if (!brain || typeof brain !== "object") return brain;
+    brain.profile = brain.profile || {};
+    brain.profile.prefs = brain.profile.prefs || {};
+    const p = brain.profile.prefs;
+    // Migrate legacy global FLAG_SECURE lock -> default "off" so screenshots work immediately
+    if (!p.privacyShieldMode) {
+      p.privacyShieldMode = "off";
+      p.privacyShield = false;
+    }
+    brain.workspace = brain.workspace || {};
+    if (!Array.isArray(brain.workspace.lanDevices)) brain.workspace.lanDevices = [];
+    if (!Array.isArray(brain.workspace.watchers)) brain.workspace.watchers = [];
+    return brain;
+  }
+
+  const prevUnlock = V.unlock.bind(V);
+  const prevInit = V.initialize.bind(V);
+  const prevSeal = V.seal.bind(V);
+
+  V.initialize = async function (passphrase, seed) {
+    const b = ensureV121Schema(await prevInit(passphrase, seed));
+    await applyNativeFlagSecure(b.profile.prefs.privacyShieldMode === "always");
+    return b;
+  };
+
+  V.unlock = async function (passphrase, importedEnv) {
+    const b = ensureV121Schema(await prevUnlock(passphrase, importedEnv));
+    await applyNativeFlagSecure(b.profile.prefs.privacyShieldMode === "always");
+    return b;
+  };
+
+  V.seal = async function (opts) {
+    const b = V.getBrain();
+    if (b) ensureV121Schema(b);
+    return await prevSeal(opts);
+  };
+
+  V.setPrivacyShieldMode = async function (mode) {
+    const valid = ["off", "sensitive", "always"].includes(mode) ? mode : "off";
+    const b = V.getBrain();
+    if (b) {
+      ensureV121Schema(b);
+      b.profile.prefs.privacyShieldMode = valid;
+      b.profile.prefs.privacyShield = (valid === "always");
+      await V.seal();
+    }
+    await applyNativeFlagSecure(valid === "always");
+    return valid;
+  };
+
+  V.applyScreenSecurity = async function (isSensitiveScreen) {
+    const b = V.getBrain();
+    const mode = (b && b.profile && b.profile.prefs && b.profile.prefs.privacyShieldMode) || "off";
+    const shouldLock = mode === "always" || (mode === "sensitive" && Boolean(isSensitiveScreen));
+    await applyNativeFlagSecure(shouldLock);
+  };
+})();

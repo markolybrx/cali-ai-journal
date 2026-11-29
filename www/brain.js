@@ -156,7 +156,7 @@
         const apiKey = keys[kIdx];
         if (o.skipCoolingKeys && getKeyCooldownRemainingMs(apiKey) > 0) continue;
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const ctrl = new AbortController(), tm = setTimeout(() => ctrl.abort(), o.timeoutMs || 28000);
+        const ctrl = new AbortController(), tm = setTimeout(() => ctrl.abort(), o.timeoutMs || 14000); if (window.__caliThinkingEmit) window.__caliThinkingEmit("Asking " + (kIdx === 0 ? "K0" : "K" + kIdx) + " (" + model + ")..."); if (window.__caliActiveAbortCtrl) { const ac = window.__caliActiveAbortCtrl; if (ac.signal.aborted) ctrl.abort(); else ac.signal.addEventListener("abort", () => ctrl.abort(), { once: true }); }
         try {
           const bodyObj = { contents: [{ role: "user", parts }], generationConfig: genCfg };
           if (sysPrompt) bodyObj.systemInstruction = { parts: [{ text: sysPrompt }] };
@@ -166,7 +166,7 @@
             recordKeyHit(apiKey, res.status, res.headers.get("retry-after"));
             const errTxt = await res.text().catch(() => "");
             lastErrorMsg = `${model} (HTTP ${res.status}): ${errTxt.slice(0, 120)}`;
-            if (res.status !== 429 && res.status !== 503 && res.status < 500) quotaExhausted = false;
+            if (res.status !== 429 && res.status !== 503 && res.status < 500) quotaExhausted = false; if (window.__caliThinkingEmit) window.__caliThinkingEmit((kIdx === 0 ? "K0" : "K" + kIdx) + " hit HTTP " + res.status + " -> failing over..."); if (window.__caliThinkingEmit) window.__caliThinkingEmit((kIdx === 0 ? "K0" : "K" + kIdx) + " hit HTTP " + res.status + " -> failing over...");
             if (res.status === 404 || res.status === 400) break;
             await sleep(220); continue;
           }
@@ -810,7 +810,12 @@
       const o = opts || {}, brain = window.CaliVault.getBrain();
       if (!brain) throw new Error("Unlock your encrypted vault first.");
       if (!o.imageDataUrl) { const fast = await tryTier0FastPath(brain, userMessage); if (fast) return fast; }
-      const [telemetry, wxBundle] = await Promise.all([getNativeTelemetry(), fetchWeatherAndCalamity(brain.profile.location || {})]);
+      if (window.__caliThinkingEmit) window.__caliThinkingEmit("Checking live sensors...");
+      const _withCap = (p, fb, ms) => Promise.race([p.catch(() => fb), new Promise((r) => setTimeout(() => r(fb), ms))]);
+      const [telemetry, wxBundle] = await Promise.all([
+        _withCap(getNativeTelemetry(), { batteryPct: null, isCharging: false, networkConnected: navigator.onLine !== false }, 2200),
+        _withCap(fetchWeatherAndCalamity(brain.profile.location || {}), { weather: { status: "Unknown", temp: 29, location: (brain.profile.location && brain.profile.location.label) || "Local" }, calamity: { active: false } }, 3500)
+      ]);
       recentTurns.push({ role: "user", text: userMessage }); if (recentTurns.length > 10) recentTurns.shift();
       const buildPayload = (extra) => ({
         user_name: brain.profile.userName || null,
@@ -1121,4 +1126,201 @@
     return await origChatTurn(userMessage, opts);
   };
 })();
+/* CALI_V121_BRAIN */
+(function () {
+  "use strict";
+  const B = window.CaliBrain;
+  if (!B) return;
 
+  let thinkingListener = null;
+  function getPlugins() {
+    return (window.Capacitor && window.Capacitor.Plugins) ? window.Capacitor.Plugins : {};
+  }
+
+  window.__caliThinkingEmit = function (msg) {
+    if (typeof thinkingListener === "function") {
+      try { thinkingListener(String(msg || "")); } catch {}
+    }
+  };
+
+  B.setThinkingListener = function (fn) { thinkingListener = fn; };
+  B.cancelActiveTurn = function () {
+    if (window.__caliActiveAbortCtrl) {
+      try { window.__caliActiveAbortCtrl.abort(); } catch {}
+    }
+  };
+
+  // Wrap runChatTurn with a hard 45s watchdog & clear diagnostic error messages
+  const prevRunChatTurn = B.runChatTurn.bind(B);
+  B.runChatTurn = async function (userMessage, opts) {
+    if (navigator.onLine === false) {
+      throw new Error("Offline: No internet connection detected. Check Wi-Fi or mobile data and tap Retry.");
+    }
+    const ac = new AbortController();
+    window.__caliActiveAbortCtrl = ac;
+    let watchdogId = null;
+    try {
+      const watchdog = new Promise((_, reject) => {
+        watchdogId = setTimeout(() => {
+          try { ac.abort(); } catch {}
+          reject(new Error("Request timed out after 45s. All API keys or network routes stalled — tap Retry or check Control -> Brain."));
+        }, 45000);
+      });
+      const abortPromise = new Promise((_, reject) => {
+        ac.signal.addEventListener("abort", () => reject(new Error("Canceled by user.")), { once: true });
+      });
+      return await Promise.race([prevRunChatTurn(userMessage, opts), watchdog, abortPromise]);
+    } finally {
+      if (watchdogId) clearTimeout(watchdogId);
+      if (window.__caliActiveAbortCtrl === ac) window.__caliActiveAbortCtrl = null;
+    }
+  };
+
+  // === EXPANDED LAN HUB (PROBE, CAST INSPECT, LOCAL HTTP SMART CONTROLS) ===
+  B.probeLanDevice = async function (ip) {
+    const { CaliLan } = getPlugins();
+    if (!CaliLan || !CaliLan.probeDevice) return { ok: false, error: "Native LAN probe requires installed Android APK." };
+    return await CaliLan.probeDevice({ ip: String(ip || "").trim() });
+  };
+
+  B.executeLanHttpControl = async function (ctrl) {
+    if (!ctrl || !ctrl.url) return { ok: false, error: "Missing target URL" };
+    const { CaliLan } = getPlugins();
+    const headers = {};
+    if (ctrl.token && String(ctrl.token).trim()) {
+      headers["Authorization"] = "Bearer " + String(ctrl.token).trim();
+    }
+    if (CaliLan && CaliLan.httpRequest) {
+      return await CaliLan.httpRequest({
+        url: String(ctrl.url).trim(),
+        method: String(ctrl.method || "GET").toUpperCase(),
+        headers,
+        body: String(ctrl.body || ""),
+        timeoutMs: 5000
+      });
+    }
+    try {
+      const res = await fetch(ctrl.url, { method: ctrl.method || "GET", headers, body: ctrl.body || undefined });
+      const text = await res.text().catch(() => "");
+      return { ok: res.ok, status: res.status, body: text.slice(0, 1000) };
+    } catch (err) {
+      return { ok: false, status: 0, error: err.message };
+    }
+  };
+
+  B.inspectCastDevice = async function (ip) {
+    const cleanIp = String(ip || "").trim();
+    if (!cleanIp) return { ok: false, error: "Missing IP" };
+    const r = await B.executeLanHttpControl({ url: "http://" + cleanIp + ":8008/setup/eureka_info", method: "GET" });
+    if (!r || !r.ok) return { ok: false, error: (r && r.error) || ("HTTP " + (r && r.status)) };
+    try {
+      const j = JSON.parse(r.body);
+      return { ok: true, name: j.name || cleanIp, ssid: j.ssid || "", ip: cleanIp, build: j.cast_build_revision || "", raw: j };
+    } catch {
+      return { ok: true, name: cleanIp, body: (r.body || "").slice(0, 300) };
+    }
+  };
+
+  B.saveLanDeviceProfile = async function (profile) {
+    const brain = window.CaliVault.getBrain();
+    if (!brain) throw new Error("Unlock vault first.");
+    brain.workspace.lanDevices = Array.isArray(brain.workspace.lanDevices) ? brain.workspace.lanDevices : [];
+    const ip = String(profile.ip || "").trim();
+    let dev = brain.workspace.lanDevices.find((d) => (profile.id && d.id === profile.id) || (ip && d.ip === ip));
+    if (dev) {
+      Object.assign(dev, profile, { updatedAt: new Date().toISOString() });
+    } else {
+      dev = {
+        id: "dev_" + Math.random().toString(36).slice(2, 9),
+        name: profile.name || ip || "LAN Device",
+        ip,
+        mac: profile.mac || "",
+        port: profile.port || 80,
+        service: profile.service || "lan",
+        controls: Array.isArray(profile.controls) ? profile.controls : [],
+        updatedAt: new Date().toISOString()
+      };
+      brain.workspace.lanDevices.unshift(dev);
+    }
+    await window.CaliVault.seal();
+    return dev;
+  };
+
+  // === DIFF-BASED WEB & PRICE WATCHERS (0 LLM TOKENS UNTIL CONTENT CHANGES) ===
+  B.addWebWatcher = async function (input) {
+    const brain = window.CaliVault.getBrain();
+    if (!brain) throw new Error("Unlock vault first.");
+    const url = String(input.url || "").trim();
+    if (!/^https?:\/\//i.test(url)) throw new Error("Enter a valid http:// or https:// URL.");
+    brain.workspace.watchers = Array.isArray(brain.workspace.watchers) ? brain.workspace.watchers : [];
+    const w = {
+      id: "wat_" + Math.random().toString(36).slice(2, 9),
+      name: String(input.name || url.replace(/^https?:\/\//i, "").slice(0, 32)).trim(),
+      url,
+      keyword: String(input.keyword || "").trim(),
+      lastSnapshot: "",
+      lastCheckedAt: null,
+      lastChangedAt: null,
+      lastDiffSummary: "Not checked yet",
+      changed: false
+    };
+    brain.workspace.watchers.unshift(w);
+    await window.CaliVault.seal();
+    return w;
+  };
+
+  B.checkWebWatcher = async function (watcherId) {
+    const brain = window.CaliVault.getBrain();
+    if (!brain) throw new Error("Unlock vault first.");
+    const w = (brain.workspace.watchers || []).find((x) => x.id === watcherId);
+    if (!w) throw new Error("Watcher not found.");
+    const { CapacitorHttp } = getPlugins();
+    let html = "";
+    if (CapacitorHttp && CapacitorHttp.get) {
+      const res = await CapacitorHttp.get({ url: w.url, connectTimeout: 7000, readTimeout: 7000, headers: { "User-Agent": "Mozilla/5.0 (Android 16; Mobile) Firefox/128.0" } });
+      html = String(res.data || "");
+    } else {
+      const res = await fetch(w.url);
+      html = await res.text();
+    }
+    const clean = html.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, "\n").replace(/[ \t]+/g, " ").replace(/\n{2,}/g, "\n").trim();
+    let snippet = clean.slice(0, 2200);
+    if (w.keyword) {
+      const idx = clean.toLowerCase().indexOf(w.keyword.toLowerCase());
+      if (idx >= 0) snippet = clean.slice(Math.max(0, idx - 180), idx + 800);
+    }
+    const now = new Date().toISOString();
+    w.lastCheckedAt = now;
+    if (!w.lastSnapshot) {
+      w.lastSnapshot = snippet;
+      w.changed = false;
+      w.lastDiffSummary = "Baseline captured (" + snippet.length + " chars)";
+    } else if (w.lastSnapshot !== snippet) {
+      const diff = B.computeLineDiff ? B.computeLineDiff(w.lastSnapshot, snippet) : [];
+      const adds = diff.filter((d) => d.type === "add").map((d) => d.text).slice(0, 3);
+      w.lastSnapshot = snippet;
+      w.changed = true;
+      w.lastChangedAt = now;
+      w.lastDiffSummary = adds.length ? ("Changed: " + adds.join(" | ").slice(0, 140)) : "Page content changed";
+    } else {
+      w.changed = false;
+      w.lastDiffSummary = "No changes detected";
+    }
+    await window.CaliVault.seal();
+    return w;
+  };
+
+  // === STENN.APP SNIPPET FORMATTER ===
+  B.formatStennSnippet = function (art) {
+    if (!art) return "";
+    const slug = String(art.title || "snippet").toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 14) || "snip";
+    return JSON.stringify({
+      source: "cali.dev",
+      format: "stenn-snippet-v1",
+      shortcut: ";" + slug,
+      label: art.title || "Cali Snippet",
+      content: art.is_image ? "[Image Artifact]" : String(art.content || ""),
+      updatedAt: art.updated_at || new Date().toISOString()
+    }, null, 2);
+  };
+})();
