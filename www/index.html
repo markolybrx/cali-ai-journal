@@ -22,7 +22,7 @@
     .text-accent { color: var(--text-accent, #FFB732); }
     .chat-box:empty::before { content: attr(data-placeholder); opacity: 0.48; pointer-events: none; }
   
-/* === Cali v0.11.3 Addon Styles === */
+/* === Cali v0.11.4 Addon Styles === */
 body.cinema-stealth, body.cinema-stealth #app-shell {
   background-color: #000000 !important;
   color: #8E8C88 !important;
@@ -130,7 +130,7 @@ body.popup-mode #app-shell {
           <button id="vault-submit-btn" type="submit" class="w-full py-3 rounded-full bg-[#E7D5B8] text-[#141210] text-[13px] font-semibold cursor-pointer">Create &amp; Seal Vault</button>
           <div class="flex items-center justify-between pt-1">
             <label class="inline-flex items-center gap-1.5 text-[11px] text-amber-300 underline cursor-pointer"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span>Import cali-vault.enc.json</span><input id="vault-import-input" type="file" accept=".json" class="hidden" /></label>
-            <span class="text-[11px] opacity-55 font-mono">cali.dev • v0.11.3</span>
+            <span class="text-[11px] opacity-55 font-mono">cali.dev • v0.11.4</span>
           </div>
         </form>
       </div>
@@ -475,7 +475,7 @@ body.popup-mode #app-shell {
     <!-- FULL-SCREEN 4-TAB CONTROL CENTER -->
     <div id="settings-drawer" class="absolute inset-0 z-50 hidden flex-col backdrop-blur-2xl p-5">
       <div class="shrink-0 flex items-center justify-between pb-3 border-b border-current/10">
-        <div><h3 class="text-[17px] font-semibold leading-none">Control Center</h3><p class="text-[11px] opacity-60 mt-1">v0.11.3 Release • cali.dev</p></div>
+        <div><h3 class="text-[17px] font-semibold leading-none">Control Center</h3><p class="text-[11px] opacity-60 mt-1">v0.11.4 Release • cali.dev</p></div>
         <span class="text-[10px] opacity-45 font-mono">Back to return</span>
       </div>
       <div class="shrink-0 grid grid-cols-2 gap-2 py-3">
@@ -700,7 +700,8 @@ body.popup-mode #app-shell {
         try { updateTodayDateLabel(); state.telemetry = await window.CaliBrain.getNativeTelemetry(); render(); } catch {}
       }
 
-      function executeLaunchAction(action) { if (window.__caliV11Launch && window.__caliV11Launch(action)) return;
+      window.__caliHost = { state, render, showToast, sendChatMessage, openResearchScreen };
+      function executeLaunchAction(action) { if (window.__caliV11Launch && window.__caliV11Launch(action, arguments[1])) return;
         if (!action || !window.CaliVault.isUnlocked()) return;
         if (action === "chat") { document.getElementById("chat-sheet").classList.replace("hidden", "flex"); render(); setTimeout(() => document.getElementById("chat-input").focus(), 80); }
         else if (action === "voice") { launchVoiceHud(null); }
@@ -1300,7 +1301,7 @@ body.popup-mode #app-shell {
         capPlugins.App.addListener("appStateChange", ({ isActive }) => { if (isActive && window.CaliVault.isUnlocked()) { refreshLiveTelemetryOnly(); window.CaliBrain.resumePendingResearch(); } });
       }
       if (capPlugins.CaliNative && capPlugins.CaliNative.addListener) {
-        capPlugins.CaliNative.addListener("launchAction", ({ action }) => { if (window.CaliVault.isUnlocked()) executeLaunchAction(action); else state.pendingLaunchAction = action; });
+        capPlugins.CaliNative.addListener("launchAction", ({ action, popup }) => { if (window.CaliVault.isUnlocked()) executeLaunchAction(action, popup); else state.pendingLaunchAction = action; });
       }
       window.addEventListener("keydown", (e) => { if (e.key === "Escape") handleBackNavigation(); });
 
@@ -1482,6 +1483,7 @@ body.popup-mode #app-shell {
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
+  const capPlugins = (window.Capacitor && window.Capacitor.Plugins) ? window.Capacitor.Plugins : {};
   const s = {
     sightActive: false,
     sightMode: 'guide',
@@ -1498,20 +1500,34 @@ body.popup-mode #app-shell {
     resumeHandle: null,
     popupMode: false,
     stealthMode: false,
-    ov: { hasOverlayPerm: false, orbRunning: false, isPopup: false, isSilentOrDnd: false },
+    peekBusy: false,
+    ov: { overlayGranted: false, orbRunning: false, isPopup: false, ringerSilent: false, dndActive: false },
   };
 
+  function host() { return window.__caliHost || {}; }
   function toast(msg) {
-    if (typeof showToast === 'function') showToast(msg);
+    const h = host();
+    if (typeof h.showToast === 'function') h.showToast(msg);
+    else if (typeof showToast === 'function') showToast(msg);
+  }
+
+  function isOverlayGranted(ov) {
+    const o = ov || s.ov || {};
+    return Boolean(o.overlayGranted ?? o.hasOverlayPerm);
+  }
+
+  function isQuietOrSilent(ov) {
+    const o = ov || s.ov || {};
+    return Boolean(o.ringerSilent || o.dndActive || o.isSilentOrDnd);
   }
 
   function getKeysFromBrain(brain) {
     if (!brain) return [];
     const lists = [
+      brain.keys && brain.keys.K0 ? [brain.keys.K0] : [],
+      brain.keys && brain.keys.pool,
       brain.apiKeys,
-      brain.keys,
       brain.settings && brain.settings.apiKeys,
-      brain.profile && brain.profile.apiKeys,
       brain.apiKey ? [brain.apiKey] : [],
     ];
     const out = [];
@@ -1546,41 +1562,115 @@ body.popup-mode #app-shell {
         if (ov) s.ov = ov;
       }
     } catch {}
-    if (s.ov.isPopup) applyPopup(true);
-    if (s.ov.isSilentOrDnd) applyStealth(true);
+    const granted = isOverlayGranted(s.ov);
+    const running = Boolean(s.ov && s.ov.orbRunning);
+    if (s.ov && s.ov.isPopup) applyPopup(true);
+    if (s.ov && s.ov.isPopup && isQuietOrSilent(s.ov)) applyStealth(true);
+
     const orbBtn = $('v11-dash-orb');
-    if (orbBtn) orbBtn.classList.toggle('v11-active', Boolean(s.ov.orbRunning));
+    if (orbBtn) orbBtn.classList.toggle('v11-active', running);
     const orbLbl = $('v11-dash-orb-lbl');
-    if (orbLbl) orbLbl.textContent = s.ov.orbRunning ? 'Orb On' : 'Float Orb';
+    if (orbLbl) orbLbl.textContent = running ? 'Orb On' : 'Orb';
+
     const setBadge = $('v11-orb-status');
-    if (setBadge) setBadge.textContent = s.ov.orbRunning ? 'Active' : (s.ov.hasOverlayPerm ? 'Ready' : 'Permission Needed');
+    if (setBadge) setBadge.textContent = running ? 'Active' : (granted ? 'Permission Granted' : 'Permission Needed');
+    const permBtn = $('v11-orb-perm');
+    if (permBtn) permBtn.textContent = granted ? '1. Display Over Apps (Granted)' : '1. Display Over Apps';
     const setToggle = $('v11-orb-toggle');
-    if (setToggle) setToggle.textContent = s.ov.orbRunning ? 'Stop Floating Orb' : 'Start Floating Orb';
+    if (setToggle) setToggle.textContent = running ? 'Stop Floating Orb' : 'Start Floating Orb';
   }
 
   async function toggleFloatingOrb() {
     try {
       await refreshOverlayState();
-      const next = !s.ov.orbRunning;
-      if (next && !s.ov.hasOverlayPerm && window.CaliBrain.requestOverlayPermission) {
-        await window.CaliBrain.requestOverlayPermission();
-        toast('Grant Display Over Apps for Cali, then tap Float Orb again');
+      const granted = isOverlayGranted(s.ov);
+      const next = !Boolean(s.ov && s.ov.orbRunning);
+      if (next && !granted) {
+        if (window.CaliBrain && window.CaliBrain.requestOverlayPermission) {
+          await window.CaliBrain.requestOverlayPermission();
+          toast('Enable Display Over Other Apps for Cali, then return and tap Orb again.');
+        }
         return;
       }
-      if (window.CaliBrain.setFloatingOrbRunning) {
-        await window.CaliBrain.setFloatingOrbRunning(next);
+      if (window.CaliBrain && window.CaliBrain.setFloatingOrbRunning) {
+        const res = await window.CaliBrain.setFloatingOrbRunning(next);
         await refreshOverlayState();
-        toast(s.ov.orbRunning ? 'Floating Accessibility Orb Active' : 'Floating Orb Stopped');
+        if (res && res.ok === false && res.error) {
+          toast(res.error);
+        } else {
+          toast(next ? 'Floating Orb active over other apps' : 'Floating Orb stopped');
+        }
       }
     } catch (e) {
       toast('Orb error: ' + e.message);
     }
   }
 
-  // === CALI SIGHT ===
+  // === OPTION B: PROACTIVE SCREEN PEEK & SHARE-TO-CALI HANDLER ===
+  async function triggerOneTapScreenPeek() {
+    try {
+      if (!window.CaliBrain || !window.CaliBrain.triggerScreenPeekNative) {
+        toast('Screen Peek requires the installed Android APK.');
+        return;
+      }
+      const res = await window.CaliBrain.triggerScreenPeekNative();
+      if (res && res.ok === false && res.error) toast(res.error);
+    } catch (err) {
+      toast('Screen Peek error: ' + err.message);
+    }
+  }
+
+  async function handleProactiveScreenPeek() {
+    if (s.peekBusy) return false;
+    if (!window.CaliVault || !window.CaliVault.isUnlocked()) return false;
+    if (!window.CaliBrain || !window.CaliBrain.consumeScreenPeekNative) return false;
+    const cap = await window.CaliBrain.consumeScreenPeekNative();
+    if (!cap || !cap.hasCapture) return false;
+
+    s.peekBusy = true;
+    const h = host();
+    const cs = $('chat-sheet');
+    if (cs) cs.classList.replace('hidden', 'flex');
+    const isShare = cap.sourcePackage === "share_sheet";
+    const userLabel = isShare
+      ? (cap.screenText ? `Shared to Cali:\n${String(cap.screenText).slice(0, 260)}` : "Shared photo to Cali")
+      : "Screen Peek Capture";
+    const tid = "peek_" + Date.now();
+
+    if (h.state && Array.isArray(h.state.messages)) {
+      h.state.messages.push({ role: "user", text: userLabel, image: cap.imageDataUrl || undefined });
+      h.state.messages.push({ id: tid, role: "cali", text: isShare ? "Reading what you shared..." : "Inspecting your screen...", meta: isShare ? "Share-to-Cali" : "Screen Peek" });
+      h.state.loading = true;
+      h.state.replyChips = [];
+      if (typeof h.render === "function") h.render();
+      const feed = $("chat-feed"); if (feed) feed.scrollTop = feed.scrollHeight;
+    }
+
+    try {
+      if (window.CaliBrain.hapticTap) window.CaliBrain.hapticTap("single");
+      const out = await window.CaliBrain.analyzeScreenPeek(cap);
+      if (h.state && Array.isArray(h.state.messages)) {
+        h.state.messages = h.state.messages.filter((m) => m.id !== tid);
+        h.state.messages.push({ role: "cali", text: out.message, meta: `${out.model || "Cali"} • ${isShare ? "Shared" : "Screen Peek"}` });
+        h.state.replyChips = Array.isArray(out.chips) ? out.chips : [];
+      }
+    } catch (err) {
+      if (h.state && Array.isArray(h.state.messages)) {
+        h.state.messages = h.state.messages.filter((m) => m.id !== tid);
+        h.state.messages.push({ role: "cali", text: "Capture analysis error: " + err.message, meta: "Notice" });
+      }
+    } finally {
+      s.peekBusy = false;
+      if (h.state) h.state.loading = false;
+      if (typeof h.render === "function") h.render();
+      const feed = $("chat-feed"); if (feed) feed.scrollTop = feed.scrollHeight;
+    }
+    return true;
+  }
+
+  // === CALI SIGHT (REAR CAMERA GUIDE & VERIFIER) ===
   function updateSightButtons() {
-    const g = $('btn-sight-guide');
-    const c = $('btn-sight-confirm');
+    const g = $('btn-sight-guide'), c = $('btn-sight-confirm');
     if (g && c) {
       g.style.background = s.sightMode === 'guide' ? '#E5CFA8' : 'transparent';
       g.style.color = s.sightMode === 'guide' ? '#17141C' : '#BBB';
@@ -1590,8 +1680,8 @@ body.popup-mode #app-shell {
     const badge = $('sight-fps-badge');
     if (badge) {
       badge.textContent = s.sightLiveOn
-        ? 'Live ' + s.sightMode.toUpperCase() + ' · Motion-aware FPS'
-        : (s.sightMode === 'guide' ? 'Guide Mode' : 'Confirm Mode') + ' · Tap screen or Confirm';
+        ? 'Live ' + s.sightMode.toUpperCase() + ' • Motion-aware FPS'
+        : (s.sightMode === 'guide' ? 'Guide Mode' : 'Confirm Mode') + ' • Tap screen or Confirm';
     }
   }
 
@@ -1617,14 +1707,12 @@ body.popup-mode #app-shell {
   }
 
   function captureSightFrame(maxDim = 640, quality = 0.72) {
-    const vid = $('sight-video');
-    const canvas = $('sight-canvas');
+    const vid = $('sight-video'), canvas = $('sight-canvas');
     if (!vid || !vid.videoWidth || !vid.videoHeight) return null;
     const scale = Math.min(1, maxDim / Math.max(vid.videoWidth, vid.videoHeight));
     const w = Math.max(16, Math.round(vid.videoWidth * scale));
     const h = Math.max(16, Math.round(vid.videoHeight * scale));
-    canvas.width = w;
-    canvas.height = h;
+    canvas.width = w; canvas.height = h;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     ctx.drawImage(vid, 0, 0, w, h);
     const imgData = ctx.getImageData(0, 0, Math.min(w, 64), Math.min(h, 64)).data;
@@ -1638,12 +1726,12 @@ body.popup-mode #app-shell {
   async function confirmSightFrame() {
     const frame = captureSightFrame(768, 0.78);
     if (!frame) return toast('Camera still starting...');
-    if (window.CaliBrain && window.CaliBrain.hapticTap) window.CaliBrain.hapticTap('medium');
+    if (window.CaliBrain && window.CaliBrain.hapticTap) window.CaliBrain.hapticTap('single');
     const q = ($('input-sight-question').value || '').trim();
     $('sight-transcript').textContent = 'Analyzing frame...';
     try {
       const res = await window.CaliBrain.analyzeSightSnapshot(frame.dataUrl, s.sightMode, q);
-      const txt = typeof res === 'string' ? res : (res && (res.text || res.description || res.answer)) || 'No details returned.';
+      const txt = typeof res === 'string' ? res : (res && (res.summary || res.text || res.description)) || 'No details returned.';
       $('sight-transcript').textContent = txt;
       if (!s.stealthMode && !s.sightLiveOn && 'speechSynthesis' in window) {
         try {
@@ -1676,42 +1764,24 @@ body.popup-mode #app-shell {
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!s.audioCtx) s.audioCtx = new AudioCtx({ sampleRate: 24000 });
-      const bin = atob(b64);
-      const bytes = new Uint8Array(bin.length);
+      const bin = atob(b64), bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      const view = new DataView(bytes.buffer);
-      const samples = bytes.length / 2;
-      const buf = s.audioCtx.createBuffer(1, samples, 24000);
-      const ch = buf.getChannelData(0);
+      const view = new DataView(bytes.buffer), samples = bytes.length / 2;
+      const buf = s.audioCtx.createBuffer(1, samples, 24000), ch = buf.getChannelData(0);
       for (let i = 0; i < samples; i++) ch[i] = view.getInt16(i * 2, true) / 32768;
-      const src = s.audioCtx.createBufferSource();
-      src.buffer = buf;
-      src.connect(s.audioCtx.destination);
-      const startAt = Math.max(s.audioCtx.currentTime, s.nextPlay);
-      src.start(startAt);
-      s.nextPlay = startAt + buf.duration;
+      const src = s.audioCtx.createBufferSource(); src.buffer = buf; src.connect(s.audioCtx.destination);
+      const startAt = Math.max(s.audioCtx.currentTime, s.nextPlay); src.start(startAt); s.nextPlay = startAt + buf.duration;
     } catch {}
   }
 
   function stopSightLive() {
-    s.sightLiveOn = false;
-    clearTimeout(s.sightTimer);
-    try { if (s.ws) s.ws.close(); } catch {}
-    s.ws = null;
-    try { if (s.proc) s.proc.disconnect(); } catch {}
-    s.proc = null;
-    try { if (s.micStream) s.micStream.getTracks().forEach((t) => t.stop()); } catch {}
-    s.micStream = null;
-    try { if (s.audioCtx) s.audioCtx.close(); } catch {}
-    s.audioCtx = null;
-    s.nextPlay = 0;
-    try {
-      if (window.CaliBrain && window.CaliBrain.setVoiceForegroundActive) {
-        window.CaliBrain.setVoiceForegroundActive(false, '');
-      }
-    } catch {}
-    const btn = $('btn-sight-live-toggle');
-    if (btn) btn.textContent = 'Start Live Voice + Vision Guide';
+    s.sightLiveOn = false; clearTimeout(s.sightTimer);
+    try { if (s.ws) s.ws.close(); } catch {} s.ws = null;
+    try { if (s.proc) s.proc.disconnect(); } catch {} s.proc = null;
+    try { if (s.micStream) s.micStream.getTracks().forEach((t) => t.stop()); } catch {} s.micStream = null;
+    try { if (s.audioCtx) s.audioCtx.close(); } catch {} s.audioCtx = null; s.nextPlay = 0;
+    try { if (window.CaliBrain && window.CaliBrain.setVoiceForegroundActive) window.CaliBrain.setVoiceForegroundActive(false, ''); } catch {}
+    const btn = $('btn-sight-live-toggle'); if (btn) btn.textContent = 'Start Live Voice + Vision Guide';
     updateSightButtons();
   }
 
@@ -1720,23 +1790,20 @@ body.popup-mode #app-shell {
     const brain = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
     const keys = getKeysFromBrain(brain);
     if (!keys.length) return toast('Add a Gemini API key in Control Center -> Brain first');
-    const cands = window.CaliBrain && window.CaliBrain.getVoiceCandidates ? window.CaliBrain.getVoiceCandidates(brain) : [];
-    const model = cands[0] || (brain && brain.models && brain.models.voicePrimary) || (brain && brain.voiceModel);
+    const cands = window.CaliBrain && window.CaliBrain.getVoiceCandidates ? await window.CaliBrain.getVoiceCandidates(brain) : [];
+    const first = cands[0];
+    const model = (first && first.model) || (brain && brain.profile && brain.profile.models && brain.profile.models.voicePrimary);
+    const apiKey = (first && first.key) || keys[0];
     if (!model) return toast('Detect and select a Voice model in Control Center -> Brain');
 
     s.sightLiveOn = true;
     $('btn-sight-live-toggle').textContent = 'Stop Live Guide';
     updateSightButtons();
     $('sight-transcript').textContent = 'Connecting Live Sight (' + model + ')...';
-
-    try {
-      if (window.CaliBrain.setVoiceForegroundActive) {
-        await window.CaliBrain.setVoiceForegroundActive(true, 'Cali Sight Live Guide');
-      }
-    } catch {}
+    try { if (window.CaliBrain.setVoiceForegroundActive) await window.CaliBrain.setVoiceForegroundActive(true, 'Cali Sight Live Guide'); } catch {}
 
     const normModel = model.startsWith('models/') ? model : 'models/' + model;
-    const ws = new WebSocket('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=' + encodeURIComponent(keys[0]));
+    const ws = new WebSocket('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=' + encodeURIComponent(apiKey));
     s.ws = ws;
 
     ws.onopen = async () => {
@@ -1752,52 +1819,35 @@ body.popup-mode #app-shell {
           sessionResumption: s.resumeHandle ? { handle: s.resumeHandle } : {},
         },
       };
-      if (window.CaliBrain.LIVE_VOICE_TOOLS && window.CaliBrain.LIVE_VOICE_TOOLS.length) {
-        setup.setup.tools = window.CaliBrain.LIVE_VOICE_TOOLS;
-      }
+      if (window.CaliBrain.LIVE_VOICE_TOOLS && window.CaliBrain.LIVE_VOICE_TOOLS.length) setup.setup.tools = window.CaliBrain.LIVE_VOICE_TOOLS;
       ws.send(JSON.stringify(setup));
       $('sight-transcript').textContent = 'Live Sight active. Point your camera and speak anytime.';
-
       try {
         const mic = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, sampleRate: 16000, echoCancellation: true } });
         s.micStream = mic;
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         s.audioCtx = new AudioCtx({ sampleRate: 16000 });
-        const src = s.audioCtx.createMediaStreamSource(mic);
-        const proc = s.audioCtx.createScriptProcessor(4096, 1, 1);
+        const src = s.audioCtx.createMediaStreamSource(mic), proc = s.audioCtx.createScriptProcessor(4096, 1, 1);
         s.proc = proc;
         proc.onaudioprocess = (e) => {
           if (!s.ws || s.ws.readyState !== WebSocket.OPEN) return;
-          const f32 = e.inputBuffer.getChannelData(0);
-          const pcm = new Int16Array(f32.length);
-          for (let i = 0; i < f32.length; i++) {
-            const v = Math.max(-1, Math.min(1, f32[i]));
-            pcm[i] = v < 0 ? v * 0x8000 : v * 0x7FFF;
-          }
-          const bytes = new Uint8Array(pcm.buffer);
-          let bin = '';
+          const f32 = e.inputBuffer.getChannelData(0), pcm = new Int16Array(f32.length);
+          for (let i = 0; i < f32.length; i++) { const v = Math.max(-1, Math.min(1, f32[i])); pcm[i] = v < 0 ? v * 0x8000 : v * 0x7FFF; }
+          const bytes = new Uint8Array(pcm.buffer); let bin = '';
           for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
           s.ws.send(JSON.stringify({ realtimeInput: { mediaChunks: [{ mimeType: 'audio/pcm;rate=16000', data: btoa(bin) }] } }));
         };
-        src.connect(proc);
-        proc.connect(s.audioCtx.destination);
-      } catch (err) {
-        toast('Mic error: ' + err.message);
-      }
-
+        src.connect(proc); proc.connect(s.audioCtx.destination);
+      } catch (err) { toast('Mic error: ' + err.message); }
       const tick = () => {
         if (!s.sightActive || !s.sightLiveOn) return;
-        const frame = captureSightFrame(512, 0.65);
-        let delay = 1000;
+        const frame = captureSightFrame(512, 0.65); let delay = 1000;
         if (frame && s.ws && s.ws.readyState === WebSocket.OPEN) {
           let diff = 100;
-          if (s.sightPrevGray && window.CaliBrain.computeGrayDiff) {
-            try { diff = window.CaliBrain.computeGrayDiff(s.sightPrevGray, frame.gray); } catch {}
-          }
+          if (s.sightPrevGray && window.CaliBrain.computeGrayDiff) { try { diff = window.CaliBrain.computeGrayDiff(s.sightPrevGray, frame.gray); } catch {} }
           s.sightPrevGray = frame.gray;
-          const moving = diff > 8;
-          delay = moving ? 1000 : 4000;
-          $('sight-fps-badge').textContent = 'Live ' + s.sightMode.toUpperCase() + ' · ' + (moving ? '1.0 fps (moving)' : '0.25 fps (steady)');
+          const moving = diff > 8; delay = moving ? 1000 : 4000;
+          $('sight-fps-badge').textContent = 'Live ' + s.sightMode.toUpperCase() + ' • ' + (moving ? '1.0 fps (moving)' : '0.25 fps (steady)');
           s.ws.send(JSON.stringify({ realtimeInput: { mediaChunks: [{ mimeType: 'image/jpeg', data: frame.dataUrl.split(',')[1] }] } }));
         }
         s.sightTimer = setTimeout(tick, delay);
@@ -1807,16 +1857,13 @@ body.popup-mode #app-shell {
 
     ws.onmessage = async (evt) => {
       try {
-        const raw = evt.data instanceof Blob ? await evt.data.text() : evt.data;
-        const msg = JSON.parse(raw);
-        if (msg.sessionResumptionUpdate && msg.sessionResumptionUpdate.newHandle) {
-          s.resumeHandle = msg.sessionResumptionUpdate.newHandle;
-        }
+        const raw = evt.data instanceof Blob ? await evt.data.text() : evt.data, msg = JSON.parse(raw);
+        if (msg.sessionResumptionUpdate && msg.sessionResumptionUpdate.newHandle) s.resumeHandle = msg.sessionResumptionUpdate.newHandle;
         if (msg.toolCall && Array.isArray(msg.toolCall.functionCalls)) {
           const responses = [];
           for (const fc of msg.toolCall.functionCalls) {
             const out = await window.CaliBrain.executeVoiceTool(fc.name, fc.args || {});
-            responses.push({ id: fc.id, name: fc.name, response: { result: out } });
+            responses.push({ id: fc.id, name: fc.name, response: out.result || out });
           }
           ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
         }
@@ -1834,20 +1881,14 @@ body.popup-mode #app-shell {
   function closeSight() {
     s.sightActive = false;
     stopSightLive();
-    if (s.sightStream) {
-      s.sightStream.getTracks().forEach((t) => t.stop());
-      s.sightStream = null;
-    }
+    if (s.sightStream) { s.sightStream.getTracks().forEach((t) => t.stop()); s.sightStream = null; }
     s.sightTorch = false;
-    if ('speechSynthesis' in window) {
-      try { window.speechSynthesis.cancel(); } catch {}
-    }
+    if ('speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch {} }
     $('sight-screen').classList.add('hidden');
   }
 
-  // === INJECT NATIVE-MATCHING IN-APP CONTROLS INTO v0.10.0 DOM ===
+  // === IN-FLOW 4-BUTTON DASHBOARD QUICK ROW & CONTROL CENTER CARD ===
   function mountInAppControls() {
-    // 1. In-flow quick row inside scrollable dashboard (never blocks bottom FAB/nav)
     const fab = $('voice-chat-fab');
     const shell = $('app-shell') || (fab && fab.parentElement);
     if (shell && !$('v11-parity-bar')) {
@@ -1857,36 +1898,37 @@ body.popup-mode #app-shell {
         if (fab && !(el.compareDocumentPosition(fab) & Node.DOCUMENT_POSITION_FOLLOWING)) return false;
         return true;
       });
-      const host = candidates[0] || shell.querySelector('main');
-      if (host) {
+      const hostEl = candidates[0] || shell.querySelector('main');
+      if (hostEl) {
         const bar = document.createElement('div');
         bar.id = 'v11-parity-bar';
         bar.className = 'v11-parity-bar';
+        bar.style.gridTemplateColumns = 'repeat(4, minmax(0, 1fr))';
         bar.innerHTML = [
           '<button id="v11-dash-sight" type="button" class="v11-quick-btn">',
           '  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
-          '  <span>Cali Sight</span>',
+          '  <span>Sight</span>',
           '</button>',
           '<button id="v11-dash-orb" type="button" class="v11-quick-btn">',
           '  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7l1.3 3.7L17 12l-3.7 1.3L12 17l-1.3-3.7L7 12l3.7-1.3L12 7z"/></svg>',
-          '  <span id="v11-dash-orb-lbl">Float Orb</span>',
+          '  <span id="v11-dash-orb-lbl">Orb</span>',
+          '</button>',
+          '<button id="v11-dash-peek" type="button" class="v11-quick-btn">',
+          '  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+          '  <span>Peek</span>',
           '</button>',
           '<button id="v11-dash-stealth" type="button" class="v11-quick-btn">',
           '  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
           '  <span id="v11-dash-stealth-lbl">Stealth</span>',
           '</button>',
         ].join('');
-        const container = (host.children.length === 1 && host.firstElementChild.tagName === 'DIV')
-          ? host.firstElementChild
-          : host;
+        const container = (hostEl.children.length === 1 && hostEl.firstElementChild.tagName === 'DIV') ? hostEl.firstElementChild : hostEl;
         const hero = container.firstElementChild;
-        if (hero && hero.nextSibling) {
-          container.insertBefore(bar, hero.nextSibling);
-        } else {
-          container.prepend(bar);
-        }
+        if (hero && hero.nextSibling) container.insertBefore(bar, hero.nextSibling);
+        else container.prepend(bar);
         $('v11-dash-sight').addEventListener('click', () => openSight('guide'));
         $('v11-dash-orb').addEventListener('click', toggleFloatingOrb);
+        $('v11-dash-peek').addEventListener('click', triggerOneTapScreenPeek);
         $('v11-dash-stealth').addEventListener('click', () => {
           applyStealth(!s.stealthMode);
           toast(s.stealthMode ? 'Cinema OLED Stealth On' : 'Cinema Stealth Off');
@@ -1894,20 +1936,16 @@ body.popup-mode #app-shell {
       }
     }
 
-    // 2. Cali Sight button inside Chat Sheet header
     const chatSub = $('chat-subtitle') || $('chat-subtit');
     if (chatSub && chatSub.parentElement && chatSub.parentElement.parentElement && !$('v11-chat-sight-btn')) {
       const btn = document.createElement('button');
-      btn.id = 'v11-chat-sight-btn';
-      btn.type = 'button';
-      btn.textContent = 'Sight';
+      btn.id = 'v11-chat-sight-btn'; btn.type = 'button'; btn.textContent = 'Sight';
       btn.className = 'px-2.5 py-1 rounded-full text-[11px] font-medium border border-current/15';
       btn.style.marginLeft = 'auto';
       btn.addEventListener('click', () => openSight('guide'));
       chatSub.parentElement.parentElement.appendChild(btn);
     }
 
-    // 3. Floating Accessibility Orb card inside Control Center -> System (next to Widget card)
     const widgetBtn = $('sync-widget-btn');
     if (widgetBtn && !$('v11-orb-card')) {
       const widgetCard = widgetBtn.closest('div.rounded-2xl, div.rounded-xl, div.p-4, div.border') || widgetBtn.parentElement;
@@ -1917,13 +1955,14 @@ body.popup-mode #app-shell {
         card.className = widgetCard.className;
         card.innerHTML = [
           '<div class="flex items-center justify-between mb-1">',
-          '  <span class="text-[11px] font-semibold uppercase tracking-wider opacity-70">Floating Accessibility Orb</span>',
+          '  <span class="text-[11px] font-semibold uppercase tracking-wider opacity-70">Floating Orb &amp; Option B Peek</span>',
           '  <span id="v11-orb-status" class="text-[11px] font-medium opacity-80">Checking...</span>',
           '</div>',
-          '<p class="text-[12px] opacity-75 mb-3">Messenger-style floating Cali icon for Pop-Up Chat, Live Voice, and Cali Sight over any app. (Silent Screen Peek paused to avoid Play Protect blocks.)</p>',
+          '<p class="text-[12px] opacity-75 mb-3">Messenger-style floating orb for Pop-Up Chat, Live Voice, 1-Tap MediaProjection Screen Peek, and Cali Sight. Also supports Android Share-to-Cali from any app (Play-Protect-safe, no Accessibility needed).</p>',
           '<div class="flex flex-wrap gap-2">',
           '  <button id="v11-orb-perm" type="button" class="px-3 py-2 rounded-full text-[12px] font-medium border border-current/20">1. Display Over Apps</button>',
           '  <button id="v11-orb-toggle" type="button" class="px-3 py-2 rounded-full text-[12px] font-semibold border border-current/25">Start Floating Orb</button>',
+          '  <button id="v11-orb-peek" type="button" class="px-3 py-2 rounded-full text-[12px] font-medium border border-current/20">Test Screen Peek</button>',
           '</div>',
         ].join('');
         widgetCard.parentElement.insertBefore(card, widgetCard);
@@ -1934,11 +1973,11 @@ body.popup-mode #app-shell {
           }
         });
         $('v11-orb-toggle').addEventListener('click', toggleFloatingOrb);
+        $('v11-orb-peek').addEventListener('click', triggerOneTapScreenPeek);
       }
     }
   }
 
-  // Sight UI bindings
   $('btn-sight-close').addEventListener('click', (e) => { e.stopPropagation(); closeSight(); });
   $('btn-sight-guide').addEventListener('click', (e) => { e.stopPropagation(); s.sightMode = 'guide'; updateSightButtons(); });
   $('btn-sight-confirm').addEventListener('click', (e) => { e.stopPropagation(); s.sightMode = 'confirm'; updateSightButtons(); });
@@ -1946,31 +1985,29 @@ body.popup-mode #app-shell {
   $('btn-sight-snap').addEventListener('click', (e) => { e.stopPropagation(); confirmSightFrame(); });
   $('btn-sight-live-toggle').addEventListener('click', (e) => { e.stopPropagation(); toggleSightLive(); });
   $('input-sight-question').addEventListener('click', (e) => e.stopPropagation());
-  $('sight-tap-zone').addEventListener('click', (e) => {
-    if (e.target === $('sight-tap-zone')) confirmSightFrame();
-  });
+  $('sight-tap-zone').addEventListener('click', (e) => { if (e.target === $('sight-tap-zone')) confirmSightFrame(); });
 
-  // Hooks into v0.10.0 navigation & launch actions
-  window.__caliV11Launch = (action) => {
+  window.__caliV11Launch = (action, isPopup) => {
     refreshOverlayState();
-    if (action === 'sight' || action === 'camera') {
-      openSight('guide');
+    if (isPopup || action === "popup_chat" || action === "screen_peek") applyPopup(true);
+    if (action === "sight" || action === "camera") {
+      applyPopup(false); openSight("guide"); return true;
+    }
+    if (action === "popup_chat") {
+      const cs = $("chat-sheet"); if (cs) cs.classList.replace("hidden", "flex");
+      const h = host(); if (typeof h.render === "function") h.render();
+      setTimeout(() => { const inp = $("chat-input"); if (inp) inp.focus(); }, 80);
       return true;
     }
-    if (action === 'peek' || action === 'screen_peek') {
-      toast('Silent Screen Peek is paused in v0.11.3. Attach a screenshot in Chat.');
-      const cs = $('chat-sheet');
-      if (cs) cs.classList.remove('hidden');
+    if (action === "peek" || action === "screen_peek") {
+      handleProactiveScreenPeek();
       return true;
     }
     return false;
   };
 
   window.__caliV11Back = () => {
-    if (s.sightActive) {
-      closeSight();
-      return true;
-    }
+    if (s.sightActive) { closeSight(); return true; }
     if (s.popupMode && window.CaliBrain && window.CaliBrain.closePopupIfActive) {
       window.CaliBrain.closePopupIfActive();
       return true;
@@ -1978,7 +2015,21 @@ body.popup-mode #app-shell {
     return false;
   };
 
-  window.CaliSightUI = { open: openSight, close: closeSight };
+  // Refresh overlay permission state immediately when returning from Android Settings
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      refreshOverlayState();
+      handleProactiveScreenPeek();
+    }
+  });
+  window.addEventListener('focus', refreshOverlayState);
+  if (capPlugins.App && capPlugins.App.addListener) {
+    capPlugins.App.addListener('appStateChange', ({ isActive }) => {
+      if (isActive) { refreshOverlayState(); handleProactiveScreenPeek(); }
+    });
+  }
+
+  window.CaliSightUI = { open: openSight, close: closeSight, triggerPeek: triggerOneTapScreenPeek };
   mountInAppControls();
   refreshOverlayState();
 })();
