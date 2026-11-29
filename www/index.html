@@ -22,7 +22,7 @@
     .text-accent { color: var(--text-accent, #FFB732); }
     .chat-box:empty::before { content: attr(data-placeholder); opacity: 0.48; pointer-events: none; }
   
-/* === Cali v0.12.1 Addon Styles === */
+/* === Cali v0.13.0 Addon Styles === */
 body.cinema-stealth, body.cinema-stealth #app-shell {
   background-color: #000000 !important;
   color: #8E8C88 !important;
@@ -99,7 +99,7 @@ body.popup-mode #app-shell {
 }
 
 
-/* === Cali v0.12.1 Tracks A+B+C Styles === */
+/* === Cali v0.13.0 Tracks A+B+C Styles === */
 .v12-media-strip {
   display: flex;
   align-items: center;
@@ -154,7 +154,7 @@ body.popup-mode #app-shell {
 .v12-pill-ok { color: #34D399; border-color: rgba(52,211,153,0.35); background: rgba(52,211,153,0.12); }
 .v12-pill-warn { color: #FBBF24; border-color: rgba(251,191,36,0.35); background: rgba(251,191,36,0.12); }
 
-/* === Cali v0.12.1 UX Overhaul, App-Wide Stealth & Canvas Studio === */
+/* === Cali v0.13.0 UX Overhaul, App-Wide Stealth & Canvas Studio === */
 /* True App-Wide OLED Black Cinema Stealth across EVERY screen & drawer */
 body.cinema-stealth,
 body.cinema-stealth #app-shell,
@@ -267,6 +267,21 @@ body.cinema-stealth .v121-stealth-global {
   padding: 8px 12px; margin: 0 12px 6px; border-radius: 12px;
   background: rgba(229,207,168,0.12); border: 1px solid rgba(229,207,168,0.3); font-size: 11.5px;
 }
+/* === Cali v0.13.0 Skills Studio, Dream & Local LLM Styles === */
+#v130-skills-screen {
+  position: absolute; inset: 0; z-index: 79;
+  display: flex; flex-direction: column;
+  background: #0E0D11; color: #F2EFE9;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+#v130-skills-screen.hidden { display: none !important; }
+body.cinema-stealth #v130-skills-screen { background-color: #000000 !important; color: #82807A !important; }
+.v130-skill-strip {
+  display: flex; align-items: center; gap: 6px; padding: 6px 12px;
+  border-top: 1px solid rgba(255,255,255,0.08); background: #111016;
+  overflow-x: auto; flex-shrink: 0;
+}
 </style>
 </head>
 <body class="bg-[#09090B] text-[#F5F2EB] font-sans antialiased flex justify-center select-none">
@@ -299,7 +314,7 @@ body.cinema-stealth .v121-stealth-global {
           <button id="vault-submit-btn" type="submit" class="w-full py-3 rounded-full bg-[#E7D5B8] text-[#141210] text-[13px] font-semibold cursor-pointer">Create &amp; Seal Vault</button>
           <div class="flex items-center justify-between pt-1">
             <label class="inline-flex items-center gap-1.5 text-[11px] text-amber-300 underline cursor-pointer"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span>Import cali-vault.enc.json</span><input id="vault-import-input" type="file" accept=".json" class="hidden" /></label>
-            <span class="text-[11px] opacity-55 font-mono">cali.dev • v0.12.1</span>
+            <span class="text-[11px] opacity-55 font-mono">cali.dev • v0.13.0</span>
           </div>
         </form>
       </div>
@@ -459,12 +474,12 @@ body.cinema-stealth .v121-stealth-global {
     <!-- FULL-SCREEN LIVE VOICE OVERLAY -->
     
 
-<!-- === CALI v0.12.1 FULL-SCREEN HUB (FLOWS / CALENDAR & CONTACTS / AGENCY BRIDGE) === -->
+<!-- === CALI v0.13.0 FULL-SCREEN HUB (FLOWS / CALENDAR & CONTACTS / AGENCY BRIDGE) === -->
 <div id="v12-hub-screen" class="v12-screen hidden" aria-label="Cali Ecosystem Hub">
   <div class="v12-bar">
     <div>
       <div style="font-size:15px;font-weight:700;">Cali Ecosystem Hub</div>
-      <div style="font-size:11px;opacity:0.6;">v0.12.1 • Flows, Android Data &amp; Agency Memory Bridge</div>
+      <div style="font-size:11px;opacity:0.6;">v0.13.0 • Flows, Android Data &amp; Agency Memory Bridge</div>
     </div>
     <button id="v12-hub-close" type="button" class="v12-mini-btn">Close</button>
   </div>
@@ -476,7 +491,7 @@ body.cinema-stealth .v121-stealth-global {
   <div id="v12-hub-body" class="v12-scroll"></div>
 </div>
 
-<!-- === CALI v0.12.1 FULL-SCREEN SNAPSHOT DIFF VIEWER === -->
+<!-- === CALI v0.13.0 FULL-SCREEN SNAPSHOT DIFF VIEWER === -->
 <div id="v12-diff-screen" class="v12-screen hidden" aria-label="Snapshot Diff Viewer">
   <div class="v12-bar">
     <div>
@@ -534,6 +549,25 @@ body.cinema-stealth .v121-stealth-global {
     </div>
   </div>
   <div id="v121-ld-body" class="v12-scroll"></div>
+</div>
+<!-- === CALI v0.13.0 FULL-SCREEN SKILLS STUDIO (GITHUB AGENCY-AGENTS + CUSTOM SKILL.MD) === -->
+<div id="v130-skills-screen" class="hidden" aria-label="Cali Skills Studio">
+  <div class="v121-canvas-head">
+    <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+      <button id="v130-sk-close" type="button" class="v121-btn">Back</button>
+      <div style="min-width:0;">
+        <div style="font-size:14.5px;font-weight:700;">Skills Studio</div>
+        <div style="font-size:10.5px;opacity:0.65;">msitarzewski/agency-agents &amp; Custom SKILL.md (On-Demand)</div>
+      </div>
+    </div>
+    <button id="v130-sk-starter" type="button" class="v121-btn v121-btn-accent">Starter Pack</button>
+  </div>
+  <div class="v12-tabs" style="grid-template-columns:repeat(3,1fr);">
+    <button type="button" class="v12-tab active" data-sk-tab="installed">Installed</button>
+    <button type="button" class="v12-tab" data-sk-tab="github">Agency Catalog</button>
+    <button type="button" class="v12-tab" data-sk-tab="import">Custom URL</button>
+  </div>
+  <div id="v130-sk-body" class="v12-scroll"></div>
 </div>
 <div id="sight-screen" class="hidden" aria-label="Cali Sight">
   <video id="sight-video" autoplay playsinline muted></video>
@@ -721,7 +755,7 @@ body.cinema-stealth .v121-stealth-global {
     <!-- FULL-SCREEN 4-TAB CONTROL CENTER -->
     <div id="settings-drawer" class="absolute inset-0 z-50 hidden flex-col backdrop-blur-2xl p-5">
       <div class="shrink-0 flex items-center justify-between pb-3 border-b border-current/10">
-        <div><h3 class="text-[17px] font-semibold leading-none">Control Center</h3><p class="text-[11px] opacity-60 mt-1">v0.12.1 Release • cali.dev</p></div>
+        <div><h3 class="text-[17px] font-semibold leading-none">Control Center</h3><p class="text-[11px] opacity-60 mt-1">v0.13.0 Release • cali.dev</p></div>
         <span class="text-[10px] opacity-45 font-mono">Back to return</span>
       </div>
       <div class="shrink-0 grid grid-cols-2 gap-2 py-3">
@@ -2422,7 +2456,7 @@ body.cinema-stealth .v121-stealth-global {
       card.innerHTML = [
         '<div class="flex items-center justify-between">',
         '  <span class="text-[11px] font-semibold uppercase tracking-wider opacity-70">In-App Self-Updater</span>',
-        '  <span id="v12-upd-badge" class="text-[11px] font-mono opacity-75">v0.12.1</span>',
+        '  <span id="v12-upd-badge" class="text-[11px] font-mono opacity-75">v0.13.0</span>',
         '</div>',
         '<p id="v12-upd-note" class="text-[11.5px] opacity-70">Check GitHub Releases (markolybrx/cali-ai-journal) for signed cali.dev updates.</p>',
         '<div class="flex flex-wrap gap-2">',
@@ -2434,7 +2468,7 @@ body.cinema-stealth .v121-stealth-global {
       $('v12-upd-check').addEventListener('click', async () => {
         $('v12-upd-note').textContent = 'Checking GitHub Releases...';
         try {
-          const info = await window.CaliBrain.checkGithubReleaseUpdate('0.12.1');
+          const info = await window.CaliBrain.checkGithubReleaseUpdate('0.13.0');
           v12.updateInfo = info;
           $('v12-upd-badge').textContent = info.hasUpdate ? ('v' + info.latestVersion + ' Available') : ('v' + info.currentVersion + ' Current');
           $('v12-upd-note').textContent = info.hasUpdate
@@ -3415,6 +3449,435 @@ body.cinema-stealth .v121-stealth-global {
   reorganizeFrontend();
   ensureThinkingBar();
   setTimeout(renderShieldButtons, 600);
+})();
+</script>
+<script id="cali-v130-addon">
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const st = {
+    skillsOpen: false,
+    skillsTab: "installed",
+    githubDiv: "engineering",
+    githubItems: [],
+    activeCanvasSkill: "",
+    canvasTwoPass: true,
+  };
+
+  function h() { return window.__caliHost || {}; }
+  function toast(msg) {
+    if (h().showToast) h().showToast(msg);
+    else if (typeof showToast === "function") showToast(msg);
+  }
+  function escHtml(s) {
+    return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  // =========================================================================
+  // 1. STUDIO SKILLS TAB, NEW AI APP BUTTON & CANVAS SKILL PICKER
+  // =========================================================================
+  function mountV130Controls() {
+    // A. Add "Skills" tab into Studio pillar bar (Artifacts | Deep Research | Skills)
+    const studioBar = $("v121-studio-bar");
+    if (studioBar && !$("v130-studio-skills")) {
+      const sb = document.createElement("button");
+      sb.id = "v130-studio-skills";
+      sb.type = "button";
+      sb.className = "v121-pillar-tab";
+      sb.textContent = "Skills";
+      studioBar.appendChild(sb);
+      sb.addEventListener("click", () => openSkillsStudio("installed"));
+    }
+
+    // B. Add "Dream" button into Core pillar bar (3D Memory Core | Agency Bridge | Dream)
+    const coreBar = $("v121-core-bar");
+    if (coreBar && !$("v130-core-dream")) {
+      const db = document.createElement("button");
+      db.id = "v130-core-dream";
+      db.type = "button";
+      db.className = "v121-pillar-tab";
+      db.textContent = "Dream Sync";
+      coreBar.appendChild(db);
+      db.addEventListener("click", async () => {
+        toast("Running Dream Memory Consolidation & Semantic Indexing...");
+        try {
+          const r = await window.CaliBrain.runDreamConsolidation();
+          toast("Dream complete: " + r.mergedDupes + " merged, " + r.newLinks + " semantic links, " + r.embeddedCount + " vectors.");
+          if (h().render) h().render();
+        } catch (err) { toast("Dream error: " + err.message); }
+      });
+    }
+
+    // C. Add Skill Picker Strip + 2-Pass Toggle directly above Canvas Co-Pilot bar
+    const copilotForm = $("v121-cv-copilot");
+    if (copilotForm && !$("v130-cv-skill-strip")) {
+      const strip = document.createElement("div");
+      strip.id = "v130-cv-skill-strip";
+      strip.className = "v130-skill-strip";
+      copilotForm.parentElement.insertBefore(strip, copilotForm);
+      renderCanvasSkillStrip();
+
+      // Override Canvas Co-Pilot submit to pass selected @skill & 2-pass setting
+      const clone = copilotForm.cloneNode(true);
+      copilotForm.parentElement.replaceChild(clone, copilotForm);
+      clone.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const inp = $("v121-cv-input"), sendBtn = $("v121-cv-send");
+        const instr = inp ? inp.value.trim() : "";
+        const artId = h().state && h().state.selectedArtId;
+        if (!instr || !artId) return;
+        inp.value = "";
+        if (sendBtn) sendBtn.textContent = "...";
+        toast("Studio Coder updating artifact" + (st.activeCanvasSkill ? (" (@" + st.activeCanvasSkill + ")") : "") + "...");
+        try {
+          const r = await window.CaliBrain.editArtifactWithCali(artId, instr, { skillSlug: st.activeCanvasSkill, twoPass: st.canvasTwoPass });
+          if (window.__caliOpenCanvas) window.__caliOpenCanvas(artId);
+          toast(r.reply || "Artifact updated");
+        } catch (err) { toast("Studio Coder error: " + err.message); }
+        finally { if (sendBtn) sendBtn.textContent = "Update"; }
+      });
+    }
+
+    // D. Control Center -> Brain: Studio Coder Model + 2-Pass Polish + Local .gguf LLM Card
+    const brainPanel = $("cc-panel-brain");
+    if (brainPanel && !$("v130-coder-local-card")) {
+      const card = document.createElement("div");
+      card.id = "v130-coder-local-card";
+      card.className = "rounded-3xl border border-current/15 p-4 space-y-3 mt-3";
+      card.innerHTML = [
+        '<div class="flex items-center justify-between">',
+        '  <span class="text-[11px] font-semibold uppercase tracking-wider opacity-70">Studio Coder Engine (8192t)</span>',
+        '  <button id="v130-open-skills-cc" type="button" class="px-2.5 py-1 rounded-full text-[10px] border border-current/20">Manage Skills</button>',
+        '</div>',
+        '<div class="space-y-1.5">',
+        '  <label class="text-[11px] opacity-70 block">Dedicated Coding Model (keeps Chat fast on flash-lite)</label>',
+        '  <select id="v130-coder-model" class="w-full px-3 py-2 rounded-xl text-[11.5px] bg-black/30 border border-current/15"></select>',
+        '  <label class="text-[11.5px] flex items-center gap-2 pt-1"><input id="v130-coder-2pass" type="checkbox" /><span>Auto 2-Pass Builder -&gt; Reality Checker Polish (Worker Keys)</span></label>',
+        '</div>',
+        '<div class="pt-2 border-t border-current/10 space-y-2">',
+        '  <div class="flex items-center justify-between">',
+        '    <span class="text-[11px] font-semibold uppercase tracking-wider opacity-70">Local / LAN .gguf LLM Lane</span>',
+        '    <label class="text-[11px] flex items-center gap-1.5"><input id="v130-loc-en" type="checkbox" /><span>Enabled</span></label>',
+        '  </div>',
+        '  <p class="text-[11px] opacity-65">Connect to llama-server or Ollama on 127.0.0.1:8080 or your PC LAN IP for airplane-mode/private offline chat.</p>',
+        '  <input id="v130-loc-url" type="text" placeholder="http://127.0.0.1:8080/v1" class="w-full px-3 py-2 rounded-xl text-[11.5px] bg-black/30 border border-current/15" />',
+        '  <div class="grid grid-cols-2 gap-2">',
+        '    <input id="v130-loc-model" type="text" placeholder="Model name (local-gguf)" class="px-3 py-2 rounded-xl text-[11.5px] bg-black/30 border border-current/15" />',
+        '    <label class="text-[11px] flex items-center gap-1.5 px-2"><input id="v130-loc-pref" type="checkbox" /><span>Prefer Local First</span></label>',
+        '  </div>',
+        '  <div class="grid grid-cols-2 gap-2">',
+        '    <button id="v130-loc-save" type="button" class="py-2 rounded-full text-[11.5px] font-semibold border border-current/25">Save Settings</button>',
+        '    <button id="v130-loc-test" type="button" class="py-2 rounded-full text-[11.5px] border border-current/20">Test Local LLM</button>',
+        '  </div>',
+        '</div>',
+      ].join("");
+      brainPanel.appendChild(card);
+      $("v130-open-skills-cc").addEventListener("click", () => openSkillsStudio("installed"));
+      $("v130-loc-save").addEventListener("click", saveCoderAndLocalSettings);
+      $("v130-coder-model").addEventListener("change", saveCoderAndLocalSettings);
+      $("v130-coder-2pass").addEventListener("change", saveCoderAndLocalSettings);
+      $("v130-loc-test").addEventListener("click", async () => {
+        await saveCoderAndLocalSettings();
+        toast("Pinging local .gguf endpoint...");
+        try {
+          const r = await window.CaliBrain.testLocalLlmConnection();
+          toast("Connected: " + r.model + " -> " + r.reply);
+        } catch (err) { toast(err.message); }
+      });
+    }
+
+    // E. Control Center -> System: Periodic WorkManager Web Watchers + Quick Build App Card
+    const sysPanel = $("cc-panel-system");
+    if (sysPanel && !$("v130-watcher-bg-card")) {
+      const card = document.createElement("div");
+      card.id = "v130-watcher-bg-card";
+      card.className = "rounded-3xl border border-current/15 p-4 space-y-2.5 mt-3";
+      card.innerHTML = [
+        '<div class="flex items-center justify-between">',
+        '  <span class="text-[11px] font-semibold uppercase tracking-wider opacity-70">Background Web Watchers (WorkManager)</span>',
+        '  <label class="text-[11px] flex items-center gap-1.5"><input id="v130-wbg-en" type="checkbox" /><span>Auto-Poll</span></label>',
+        '</div>',
+        '<p class="text-[11.5px] opacity-70">Polls your saved Watchers in the background at 0 LLM tokens and alerts you on real changes.</p>',
+        '<div class="flex items-center gap-2">',
+        '  <select id="v130-wbg-int" class="flex-1 px-3 py-2 rounded-xl text-[11.5px] bg-black/30 border border-current/15"><option value="15">Every 15 min</option><option value="30">Every 30 min</option><option value="60">Every 60 min</option><option value="180">Every 3 hours</option></select>',
+        '  <button id="v130-wbg-sync" type="button" class="px-3.5 py-2 rounded-full text-[11.5px] font-semibold border border-current/25">Apply</button>',
+        '</div>',
+      ].join("");
+      sysPanel.appendChild(card);
+      $("v130-wbg-sync").addEventListener("click", async () => {
+        const b = window.CaliVault.getBrain();
+        if (!b) return;
+        b.workspace.watcherBgEnabled = $("v130-wbg-en").checked;
+        b.workspace.watcherIntervalMin = parseInt($("v130-wbg-int").value, 10) || 30;
+        await window.CaliVault.seal();
+        const r = await window.CaliBrain.syncWatchersToWorkManager();
+        toast(r && r.ok ? (b.workspace.watcherBgEnabled ? "Background Watchers scheduled (" + b.workspace.watcherIntervalMin + "m)" : "Background Watchers paused") : "Saved locally");
+      });
+    }
+  }
+
+  async function saveCoderAndLocalSettings() {
+    const b = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    if (!b) return;
+    if ($("v130-coder-model")) b.profile.models.coderPrimary = $("v130-coder-model").value;
+    if ($("v130-coder-2pass")) b.profile.models.coderTwoPass = $("v130-coder-2pass").checked;
+    b.keys.localLlm = {
+      enabled: Boolean($("v130-loc-en") && $("v130-loc-en").checked),
+      preferOffline: Boolean($("v130-loc-pref") && $("v130-loc-pref").checked),
+      baseUrl: ($("v130-loc-url") && $("v130-loc-url").value.trim()) || "http://127.0.0.1:8080/v1",
+      model: ($("v130-loc-model") && $("v130-loc-model").value.trim()) || "local-gguf",
+      apiKey: ""
+    };
+    await window.CaliVault.seal();
+    toast("Studio Coder & Local LLM settings sealed");
+  }
+
+  function hydrateV130Settings() {
+    const b = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    if (!b) return;
+    const sel = $("v130-coder-model");
+    if (sel) {
+      const avail = (b.profile && b.profile.models && Array.isArray(b.profile.models.availableChat)) ? b.profile.models.availableChat : [];
+      const cur = (b.profile && b.profile.models && b.profile.models.coderPrimary) || "";
+      sel.innerHTML = '<option value="">Auto (Best Flash/Pro detected)</option>' + avail.map((m) => '<option value="' + escHtml(m.id) + '">' + escHtml(m.id) + "</option>").join("");
+      sel.value = cur;
+    }
+    if ($("v130-coder-2pass")) $("v130-coder-2pass").checked = Boolean(b.profile.models && b.profile.models.coderTwoPass !== false);
+    const loc = b.keys && b.keys.localLlm;
+    if (loc) {
+      if ($("v130-loc-en")) $("v130-loc-en").checked = Boolean(loc.enabled);
+      if ($("v130-loc-pref")) $("v130-loc-pref").checked = Boolean(loc.preferOffline);
+      if ($("v130-loc-url")) $("v130-loc-url").value = loc.baseUrl || "http://127.0.0.1:8080/v1";
+      if ($("v130-loc-model")) $("v130-loc-model").value = loc.model || "local-gguf";
+    }
+    if ($("v130-wbg-en")) $("v130-wbg-en").checked = Boolean(b.workspace && b.workspace.watcherBgEnabled);
+    if ($("v130-wbg-int")) $("v130-wbg-int").value = String((b.workspace && b.workspace.watcherIntervalMin) || 30);
+    st.canvasTwoPass = Boolean(b.profile && b.profile.models && b.profile.models.coderTwoPass !== false);
+    renderCanvasSkillStrip();
+  }
+
+  function renderCanvasSkillStrip() {
+    const strip = $("v130-cv-skill-strip");
+    const b = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    if (!strip || !b) return;
+    const skills = (b.workspace && Array.isArray(b.workspace.skills)) ? b.workspace.skills : [];
+    strip.innerHTML = [
+      '<button type="button" class="v121-btn ' + (st.canvasTwoPass ? "v121-btn-accent" : "") + '" id="v130-cv-2p">2-Pass: ' + (st.canvasTwoPass ? "On" : "Off") + '</button>',
+      '<button type="button" class="v121-btn ' + (!st.activeCanvasSkill ? "v121-btn-accent" : "") + '" data-cv-sk="">Auto</button>',
+      ...skills.slice(0, 8).map((sk) => '<button type="button" class="v121-btn ' + (st.activeCanvasSkill === sk.slug ? "v121-btn-accent" : "") + '" data-cv-sk="' + escHtml(sk.slug) + '">@' + escHtml(sk.slug) + '</button>'),
+      '<button type="button" class="v121-btn" id="v130-cv-add-sk">+ Skills</button>'
+    ].join("");
+    $("v130-cv-2p").addEventListener("click", () => { st.canvasTwoPass = !st.canvasTwoPass; renderCanvasSkillStrip(); });
+    $("v130-cv-add-sk").addEventListener("click", () => openSkillsStudio("github"));
+    strip.querySelectorAll("[data-cv-sk]").forEach((btn) => {
+      btn.addEventListener("click", () => { st.activeCanvasSkill = btn.getAttribute("data-cv-sk") || ""; renderCanvasSkillStrip(); });
+    });
+  }
+
+  // =========================================================================
+  // 2. FULL-SCREEN SKILLS STUDIO (INSTALLED / GITHUB AGENCY-AGENTS / CUSTOM)
+  // =========================================================================
+  function openSkillsStudio(tab) {
+    st.skillsOpen = true;
+    st.skillsTab = tab || "installed";
+    $("v130-skills-screen").classList.remove("hidden");
+    renderSkillsStudio();
+  }
+  function closeSkillsStudio() {
+    st.skillsOpen = false;
+    $("v130-skills-screen").classList.add("hidden");
+    renderCanvasSkillStrip();
+  }
+  $("v130-sk-close").addEventListener("click", closeSkillsStudio);
+  $("v130-sk-starter").addEventListener("click", async () => {
+    toast("Installing 4 Agency Starter Skills from GitHub...");
+    try {
+      const list = await window.CaliBrain.installAgencyStarterPack();
+      toast("Installed " + list.length + " specialist skill(s)");
+      st.skillsTab = "installed";
+      renderSkillsStudio();
+    } catch (err) { toast("Install failed: " + err.message); }
+  });
+  document.querySelectorAll("[data-sk-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => { st.skillsTab = btn.getAttribute("data-sk-tab"); renderSkillsStudio(); });
+  });
+
+  async function renderSkillsStudio() {
+    document.querySelectorAll("[data-sk-tab]").forEach((b) => b.classList.toggle("active", b.getAttribute("data-sk-tab") === st.skillsTab));
+    const body = $("v130-sk-body");
+    const brain = window.CaliVault.getBrain();
+    if (!body || !brain) return;
+    const installed = Array.isArray(brain.workspace.skills) ? brain.workspace.skills : [];
+
+    if (st.skillsTab === "installed") {
+      let html = [
+        '<div class="v121-card">',
+        '  <div style="font-size:12.5px;font-weight:700;">Quick Build With Studio Coder (8192 Tokens)</div>',
+        '  <input id="v130-qb-spec" type="text" placeholder="Describe an interactive HTML app, dashboard, or game to build..." style="padding:8px 10px;border-radius:10px;background:#09080C;border:1px solid rgba(255,255,255,0.14);color:#fff;font-size:12px;" />',
+        '  <button id="v130-qb-go" type="button" class="v121-btn v121-btn-accent" style="width:100%;padding:9px;">Generate Interactive Canvas App</button>',
+        '</div>',
+      ].join("");
+      if (!installed.length) {
+        html += '<div class="v121-card"><div style="font-size:12px;opacity:0.7;">No specialist skills installed yet. Tap <b>Starter Pack</b> above or browse the <b>Agency Catalog</b> tab to install skills from msitarzewski/agency-agents.</div></div>';
+      } else {
+        installed.forEach((sk) => {
+          html += '<div class="v121-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><div style="min-width:0;"><div style="font-size:13px;font-weight:600;">' + escHtml(sk.name) + ' <span style="opacity:0.6;font-size:11px;">@' + escHtml(sk.slug) + '</span></div><div style="font-size:11px;opacity:0.65;">' + escHtml(sk.division) + " • " + escHtml(sk.description || "") + '</div></div><button type="button" class="v121-btn v121-btn-danger" data-sk-rm="' + escHtml(sk.slug) + '">Remove</button></div></div>';
+        });
+      }
+      body.innerHTML = html;
+      $("v130-qb-go").addEventListener("click", async () => {
+        const spec = $("v130-qb-spec").value.trim();
+        if (!spec) return toast("Describe what to build");
+        toast("Studio Coder generating interactive app...");
+        try {
+          const r = await window.CaliBrain.generateStudioArtifact({ spec, format: "html", skillSlug: st.activeCanvasSkill || spec });
+          closeSkillsStudio();
+          if (window.__caliOpenCanvas && r.artifact) window.__caliOpenCanvas(r.artifact.id);
+          toast("Built with " + r.model);
+        } catch (err) { toast(err.message); }
+      });
+      body.querySelectorAll("[data-sk-rm]").forEach((b) => {
+        b.addEventListener("click", async () => {
+          brain.workspace.skills = brain.workspace.skills.filter((x) => x.slug !== b.getAttribute("data-sk-rm"));
+          await window.CaliVault.seal();
+          renderSkillsStudio();
+        });
+      });
+    } else if (st.skillsTab === "github") {
+      const divs = ["engineering", "design", "testing", "product", "specialized"];
+      body.innerHTML = [
+        '<div class="v121-card">',
+        '  <div style="font-size:12px;font-weight:700;">Browse msitarzewski/agency-agents by Division</div>',
+        '  <div class="v121-row">' + divs.map((d) => '<button type="button" class="v121-btn ' + (st.githubDiv === d ? "v121-btn-accent" : "") + '" data-gh-div="' + d + '">' + d + '</button>').join("") + '</div>',
+        '</div>',
+        '<div id="v130-gh-list"><div class="v121-card"><div style="font-size:12px;opacity:0.7;">Loading ' + escHtml(st.githubDiv) + ' agents from GitHub...</div></div></div>',
+      ].join("");
+      body.querySelectorAll("[data-gh-div]").forEach((b) => {
+        b.addEventListener("click", () => { st.githubDiv = b.getAttribute("data-gh-div"); renderSkillsStudio(); });
+      });
+      try {
+        const items = await window.CaliBrain.fetchAgencyAgentsCatalog(st.githubDiv);
+        const installedSlugs = new Set(installed.map((x) => x.slug));
+        const listEl = $("v130-gh-list");
+        if (!listEl) return;
+        listEl.innerHTML = items.map((it) => {
+          const has = installedSlugs.has(it.slug);
+          return '<div class="v121-card" style="margin-bottom:8px;"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><div style="min-width:0;"><div style="font-size:12.5px;font-weight:600;">' + escHtml(it.name) + '</div><div style="font-size:10.5px;opacity:0.6;">@' + escHtml(it.slug) + '</div></div><button type="button" class="v121-btn ' + (has ? "" : "v121-btn-accent") + '" data-gh-inst="' + escHtml(it.downloadUrl) + '" data-gh-name="' + escHtml(it.name) + '">' + (has ? "Update" : "Install") + '</button></div></div>';
+        }).join("");
+        listEl.querySelectorAll("[data-gh-inst]").forEach((b) => {
+          b.addEventListener("click", async () => {
+            b.textContent = "...";
+            try {
+              const sk = await window.CaliBrain.installSkillFromUrl(b.getAttribute("data-gh-inst"), { name: b.getAttribute("data-gh-name"), division: st.githubDiv });
+              b.textContent = "Installed";
+              toast("Installed skill: @" + sk.slug);
+            } catch (err) { b.textContent = "Retry"; toast(err.message); }
+          });
+        });
+      } catch (err) {
+        const listEl = $("v130-gh-list");
+        if (listEl) listEl.innerHTML = '<div class="v121-card"><div style="color:#FDA4AF;font-size:12px;">GitHub catalog fetch failed: ' + escHtml(err.message) + '</div></div>';
+      }
+    } else {
+      body.innerHTML = [
+        '<div class="v121-card">',
+        '  <div style="font-size:12.5px;font-weight:700;">Import Custom GitHub SKILL.md URL</div>',
+        '  <input id="v130-imp-url" type="url" placeholder="https://github.com/user/repo/blob/main/SKILL.md" style="padding:8px 10px;border-radius:10px;background:#09080C;border:1px solid rgba(255,255,255,0.14);color:#fff;font-size:12px;" />',
+        '  <button id="v130-imp-go" type="button" class="v121-btn v121-btn-accent" style="width:100%;padding:9px;">Fetch &amp; Install Skill</button>',
+        '</div>',
+        '<div class="v121-card">',
+        '  <div style="font-size:12.5px;font-weight:700;">Or Upload Local .md Skill File</div>',
+        '  <label class="v121-btn" style="padding:9px 14px;">Choose .md File<input id="v130-imp-file" type="file" accept=".md,.txt" class="hidden" /></label>',
+        '</div>',
+      ].join("");
+      $("v130-imp-go").addEventListener("click", async () => {
+        try {
+          const sk = await window.CaliBrain.installSkillFromUrl($("v130-imp-url").value);
+          toast("Installed @" + sk.slug);
+          st.skillsTab = "installed"; renderSkillsStudio();
+        } catch (err) { toast(err.message); }
+      });
+      $("v130-imp-file").addEventListener("change", async (e) => {
+        const f = e.target.files && e.target.files[0]; if (!f) return;
+        const sk = await window.CaliBrain.installSkillFromText(await f.text(), f.name);
+        toast("Installed @" + sk.slug);
+        st.skillsTab = "installed"; renderSkillsStudio();
+      });
+    }
+  }
+
+  // =========================================================================
+  // 3. ENHANCE FLOWS WITH GEOFENCE TRIGGER + AUTO-DREAM & WATCHER SYNC
+  // =========================================================================
+  const hubObserver = new MutationObserver(() => {
+    const trigSel = $("v12-fl-trig");
+    if (trigSel && !trigSel.querySelector('option[value="geofence"]')) {
+      const opt = document.createElement("option");
+      opt.value = "geofence";
+      opt.textContent = "GPS Geofence (lat,lon,m)";
+      trigSel.appendChild(opt);
+      const tval = $("v12-fl-tval");
+      if (tval && !$("v130-fl-gps-btn")) {
+        const gbtn = document.createElement("button");
+        gbtn.id = "v130-fl-gps-btn"; gbtn.type = "button"; gbtn.className = "v121-btn";
+        gbtn.textContent = "Fill Current GPS Geofence (200m)";
+        gbtn.addEventListener("click", async () => {
+          const b = window.CaliVault.getBrain();
+          const loc = b && b.profile && b.profile.location;
+          if (loc && loc.lat && loc.lon) {
+            trigSel.value = "geofence";
+            tval.value = loc.lat.toFixed(5) + "," + loc.lon.toFixed(5) + ",200";
+            toast("Filled current GPS coordinates (200m radius)");
+          } else { toast("Refresh GPS location first"); }
+        });
+        trigSel.parentElement.parentElement.insertBefore(gbtn, trigSel.parentElement.nextSibling);
+      }
+    }
+  });
+  const hubBodyEl = $("v12-hub-body");
+  if (hubBodyEl) hubObserver.observe(hubBodyEl, { childList: true });
+
+  // Hook Launch Actions for Watchers notification & Back-stack for Skills Studio
+  const prevLaunch = window.__caliV11Launch;
+  window.__caliV11Launch = (action, isPopup) => {
+    if (action === "watchers") {
+      const btn = document.querySelector('[data-v12-tab="watchers"]');
+      if ($("v12-hub-screen")) $("v12-hub-screen").classList.remove("hidden");
+      if (btn) btn.click();
+      return true;
+    }
+    return prevLaunch ? prevLaunch(action, isPopup) : false;
+  };
+  const prevBack = window.__caliV11Back;
+  window.__caliV11Back = () => {
+    if (st.skillsOpen) { closeSkillsStudio(); return true; }
+    return prevBack ? prevBack() : false;
+  };
+
+  async function runV130StartupSync() {
+    if (!window.CaliVault || !window.CaliVault.isUnlocked()) return;
+    hydrateV130Settings();
+    const changed = await window.CaliBrain.pullBackgroundWatcherResults();
+    if (changed > 0) toast(changed + " Web Watcher(s) detected changes in background");
+    const b = window.CaliVault.getBrain();
+    if (b && b.profile && b.profile.location && b.profile.location.lat) {
+      await window.CaliBrain.evaluateGeofenceFlows(b.profile.location.lat, b.profile.location.lon);
+    }
+    // Automatic Nightly Dream Consolidation once per 24h when charging
+    try {
+      const tel = await window.CaliBrain.getNativeTelemetry();
+      const lastDream = b && b.self_model && b.self_model.last_dream_at ? new Date(b.self_model.last_dream_at).getTime() : 0;
+      if (tel && tel.isCharging && (Date.now() - lastDream > 24 * 3600 * 1000)) {
+        window.CaliBrain.runDreamConsolidation().catch(() => {});
+      }
+    } catch {}
+  }
+
+  mountV130Controls();
+  setTimeout(runV130StartupSync, 3200);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") runV130StartupSync();
+  });
 })();
 </script>
 </body>

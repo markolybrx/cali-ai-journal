@@ -651,3 +651,56 @@
     await applyNativeFlagSecure(shouldLock);
   };
 })();
+/* CALI_V130_VAULT */
+(function () {
+  "use strict";
+  const V = window.CaliVault;
+  if (!V) return;
+
+  function ensureV130Schema(brain) {
+    if (!brain || typeof brain !== "object") return brain;
+    brain.profile = brain.profile || {};
+    brain.profile.models = brain.profile.models || {};
+    if (typeof brain.profile.models.coderPrimary !== "string") brain.profile.models.coderPrimary = "";
+    if (typeof brain.profile.models.coderTwoPass !== "boolean") brain.profile.models.coderTwoPass = true;
+    brain.keys = brain.keys || { K0: "", pool: [], github_pat: "" };
+    if (!brain.keys.localLlm || typeof brain.keys.localLlm !== "object") {
+      brain.keys.localLlm = {
+        enabled: false,
+        preferOffline: false,
+        baseUrl: "http://127.0.0.1:8080/v1",
+        model: "local-gguf",
+        apiKey: ""
+      };
+    }
+    brain.workspace = brain.workspace || {};
+    if (!Array.isArray(brain.workspace.skills)) brain.workspace.skills = [];
+    if (typeof brain.workspace.watcherBgEnabled !== "boolean") brain.workspace.watcherBgEnabled = false;
+    if (!Number.isFinite(Number(brain.workspace.watcherIntervalMin))) brain.workspace.watcherIntervalMin = 30;
+    brain.self_model = brain.self_model || {};
+    if (!brain.self_model.last_dream_at) brain.self_model.last_dream_at = null;
+    // Share installed skills with future Cali Agency app via extended_brains
+    brain.extended_brains = brain.extended_brains || { coo_brain: {}, agent_brains: {}, projects: [] };
+    brain.extended_brains.agent_brains = brain.extended_brains.agent_brains || {};
+    brain.extended_brains.agent_brains.installed_skills = brain.workspace.skills.map((sk) => ({
+      slug: sk.slug, name: sk.name, division: sk.division, sourceUrl: sk.sourceUrl || ""
+    }));
+    return brain;
+  }
+
+  const prevInit = V.initialize.bind(V);
+  const prevUnlock = V.unlock.bind(V);
+  const prevSeal = V.seal.bind(V);
+
+  V.initialize = async function (passphrase, seed) {
+    return ensureV130Schema(await prevInit(passphrase, seed));
+  };
+  V.unlock = async function (passphrase, importedEnv) {
+    return ensureV130Schema(await prevUnlock(passphrase, importedEnv));
+  };
+  V.seal = async function (opts) {
+    const b = V.getBrain();
+    if (b) ensureV130Schema(b);
+    return await prevSeal(opts);
+  };
+})();

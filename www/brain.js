@@ -645,7 +645,7 @@
     if (typeof sl.reflection === "string" && sl.reflection.trim()) { sm.last_reflection = sl.reflection.trim(); changed = true; }
     if (changed) sm.updated_at = new Date().toISOString(); return changed;
   }
-  function retrieveRelevantMemories(brain, query, limit) {
+  function retrieveRelevantMemories(brain, query, limit) { if (window.__caliHybridRecall) return window.__caliHybridRecall(brain, query, limit);
     const nodes = brain.memory_core.nodes || [], edges = brain.memory_core.edges || [], lim = limit || 6; if (nodes.length <= lim) return nodes;
     const selected = new Map(); nodes.filter((n) => n.key === "user.preferred_name" || n.type === "standing_rule").slice(0, 3).forEach((n) => selected.set(n.id, n));
     const q = String(query || "").toLowerCase(), toks = q.split(/\W+/).filter((w) => w.length > 2);
@@ -1322,5 +1322,628 @@
       content: art.is_image ? "[Image Artifact]" : String(art.content || ""),
       updatedAt: art.updated_at || new Date().toISOString()
     }, null, 2);
+  };
+})();
+/* CALI_V130_BRAIN */
+(function () {
+  "use strict";
+  const B = window.CaliBrain;
+  if (!B) return;
+
+  const catalogCache = new Map();
+  function getPlugins() {
+    return (window.Capacitor && window.Capacitor.Plugins) ? window.Capacitor.Plugins : {};
+  }
+
+  function getOrderedKeys(brain, preferWorker) {
+    if (!brain || !brain.keys) return [];
+    const k0 = String(brain.keys.K0 || "").trim();
+    const pool = Array.isArray(brain.keys.pool) ? brain.keys.pool.map((x) => String(x || "").trim()).filter(Boolean) : [];
+    const arr = preferWorker && pool.length ? [...pool, k0] : [k0, ...pool];
+    return Array.from(new Set(arr.filter(Boolean)));
+  }
+
+  function pickBestCodingModel(brain) {
+    const mod = (brain && brain.profile && brain.profile.models) || {};
+    if (mod.coderPrimary && mod.coderPrimary.trim()) return mod.coderPrimary.trim();
+    const avail = Array.isArray(mod.availableChat) ? mod.availableChat.map((x) => x.id) : [];
+    const pro = avail.find((id) => /2\.5-pro|3\..*-pro/i.test(id));
+    if (pro) return pro;
+    const flash = avail.find((id) => /flash/i.test(id) && !/lite/i.test(id));
+    if (flash) return flash;
+    return mod.chatSecondary || mod.chatPrimary || "gemini-2.5-flash";
+  }
+
+  // =========================================================================
+  // 1. LOCAL / LAN .GGUF LLM BRIDGE (llama-server / Ollama OpenAI-Compatible)
+  // =========================================================================
+  B.callLocalLlm = async function (brain, sysPrompt, userPrompt, opts) {
+    const o = opts || {};
+    const cfg = brain && brain.keys && brain.keys.localLlm;
+    if (!cfg || !cfg.baseUrl) throw new Error("Configure a Local/LAN LLM Base URL first.");
+    const url = String(cfg.baseUrl).replace(/\/+$/, "") + "/chat/completions";
+    const msgs = [];
+    if (sysPrompt) msgs.push({ role: "system", content: sysPrompt });
+    msgs.push({ role: "user", content: String(userPrompt || "") });
+    const bodyObj = {
+      model: String(cfg.model || "local-gguf").trim(),
+      messages: msgs,
+      temperature: o.temperature ?? 0.35,
+      max_tokens: o.maxTokens || 2048
+    };
+    const headers = { "Content-Type": "application/json" };
+    if (cfg.apiKey && String(cfg.apiKey).trim()) headers["Authorization"] = "Bearer " + String(cfg.apiKey).trim();
+    const { CaliLan } = getPlugins();
+    let rawText = "";
+    if (CaliLan && CaliLan.httpRequest) {
+      const r = await CaliLan.httpRequest({ url, method: "POST", headers, body: JSON.stringify(bodyObj), timeoutMs: o.timeoutMs || 12000 });
+      if (!r || !r.ok) throw new Error("Local LLM error: " + ((r && r.error) || ("HTTP " + (r && r.status))));
+      rawText = r.body || "";
+    } else {
+      const res = await fetch(url, { method: "POST", headers, body: JSON.stringify(bodyObj) });
+      if (!res.ok) throw new Error("Local LLM HTTP " + res.status);
+      rawText = await res.text();
+    }
+    const parsed = JSON.parse(rawText);
+    const content = String(parsed?.choices?.[0]?.message?.content || "").trim();
+    if (!content) throw new Error("Local LLM returned empty output.");
+    return { text: content, model: bodyObj.model + " (Local .gguf)" };
+  };
+
+  B.testLocalLlmConnection = async function () {
+    const brain = window.CaliVault.getBrain();
+    if (!brain) throw new Error("Unlock vault first.");
+    const r = await B.callLocalLlm(brain, "Reply with OK only.", "Ping", { maxTokens: 16, timeoutMs: 7000 });
+    return { ok: true, model: r.model, reply: r.text.slice(0, 60) };
+  };
+
+  // =========================================================================
+  // 2. RAW HIGH-BUDGET (8192-TOKEN) STUDIO CODER + ANTI-SLOP + 2-PASS POLISH
+  // =========================================================================
+  const ANTI_SLOP_CRAFT_RULES = [
+    "You are Cali Studio Coder — a principal frontend engineer and UI designer building production-grade single-file artifacts for a mobile-first Android Canvas viewer.",
+    "STRICT ENGINEERING & DESIGN MANDATES:",
+    "1. MOBILE-FIRST RESPONSIVE: Design cleanly for 360px-430px vertical phone screens FIRST (stacked cards, touch targets >= 44px, 100dvh, zero horizontal overflow, NEVER squished desktop sidebars!). Use responsive grid/flex upgrades above 768px.",
+    "2. RICH REAL INTERACTIVITY: Every UI MUST have genuine working JavaScript interactivity — interactive controls, tappable/draggable elements, live filters, smooth requestAnimationFrame animations, real state updates, and meaningful sample data. NEVER draw empty boxes with static placeholder dots.",
+    "3. VISUAL CRAFT: Cohesive dark glassmorphic or crisp editorial palette, clear typographic hierarchy, intentional spacing, subtle gradients/glows, and crisp inline SVG icons (ZERO emojis anywhere).",
+    "4. COMPLETE SELF-CONTAINED CODE: Output ONLY the complete raw file code (e.g. <!DOCTYPE html>...</html> for HTML) with ZERO markdown fences, ZERO conversational filler, and ZERO TODO/placeholder comments."
+  ].join("\n");
+
+  function stripCodeFences(raw) {
+    let s = String(raw || "").trim();
+    const fenced = s.match(/^```[a-zA-Z0-9_-]*\s*\n([\s\S]*?)\n```\s*$/);
+    if (fenced) return fenced[1].trim();
+    const anyFence = s.match(/```[a-zA-Z0-9_-]*\s*\n([\s\S]*?)\n```/);
+    if (anyFence && anyFence[1].length > s.length * 0.5) return anyFence[1].trim();
+    return s;
+  }
+
+  async function callRawCoderModel(brain, sysPrompt, userPrompt, opts) {
+    const o = opts || {};
+    const keys = getOrderedKeys(brain, Boolean(o.preferWorker));
+    const primaryModel = o.model || pickBestCodingModel(brain);
+    const mod = (brain && brain.profile && brain.profile.models) || {};
+    const models = Array.from(new Set([primaryModel, mod.chatPrimary, mod.chatSecondary].filter(Boolean)));
+    let lastErr = "No coding model responded.";
+
+    for (const model of models) {
+      for (let ki = 0; ki < keys.length; ki++) {
+        const apiKey = keys[ki];
+        if (window.__caliThinkingEmit) window.__caliThinkingEmit("Studio Coder (" + model + " / K" + ki + ")...");
+        const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(apiKey);
+        const ctrl = new AbortController();
+        const tm = setTimeout(() => ctrl.abort(), o.timeoutMs || 38000);
+        try {
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: sysPrompt }] },
+              contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+              generationConfig: { temperature: o.temperature ?? 0.35, maxOutputTokens: o.maxTokens || 8192 }
+            }),
+            signal: ctrl.signal
+          });
+          clearTimeout(tm);
+          if (!res.ok) {
+            const t = await res.text().catch(() => "");
+            lastErr = model + " HTTP " + res.status + ": " + t.slice(0, 100);
+            if (res.status === 404 || res.status === 400) break;
+            continue;
+          }
+          const d = await res.json();
+          const raw = String(d?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+          if (raw) return { code: stripCodeFences(raw), model };
+        } catch (err) {
+          clearTimeout(tm);
+          lastErr = model + ": " + (err.message || "timeout");
+        }
+      }
+    }
+
+    // Emergency OpenAI-compatible or Local .gguf fallback for coding
+    const ep = brain && brain.keys && brain.keys.emergencyProvider;
+    if (ep && ep.enabled && ep.apiKey) {
+      const base = String(ep.baseUrl || "https://api.groq.com/openai/v1").replace(/\/+$/, "");
+      const res = await fetch(base + "/chat/completions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + ep.apiKey.trim() },
+        body: JSON.stringify({ model: ep.model || "llama-3.3-70b-versatile", messages: [{ role: "system", content: sysPrompt }, { role: "user", content: userPrompt }], max_tokens: 8192, temperature: 0.35 })
+      });
+      if (res.ok) {
+        const j = await res.json();
+        const raw = String(j?.choices?.[0]?.message?.content || "").trim();
+        if (raw) return { code: stripCodeFences(raw), model: (ep.model || "Backup") + " (Emergency)" };
+      }
+    }
+    if (brain && brain.keys && brain.keys.localLlm && brain.keys.localLlm.enabled) {
+      const loc = await B.callLocalLlm(brain, sysPrompt, userPrompt, { maxTokens: 4096, timeoutMs: 35000 });
+      return { code: stripCodeFences(loc.text), model: loc.model };
+    }
+    throw new Error("Studio Coder failed: " + lastErr);
+  }
+
+  function resolveActiveSkill(brain, skillSlugOrPrompt) {
+    const skills = (brain && brain.workspace && Array.isArray(brain.workspace.skills)) ? brain.workspace.skills : [];
+    if (!skills.length) return null;
+    const raw = String(skillSlugOrPrompt || "").trim();
+    if (!raw) return null;
+    const direct = skills.find((s) => s.slug === raw || s.id === raw || s.name.toLowerCase() === raw.toLowerCase());
+    if (direct) return direct;
+    const atMatch = raw.match(/@([a-z0-9_-]+)/i);
+    if (atMatch) {
+      const q = atMatch[1].toLowerCase();
+      return skills.find((s) => s.slug.toLowerCase().includes(q) || s.name.toLowerCase().includes(q)) || null;
+    }
+    return null;
+  }
+
+  B.generateStudioArtifact = async function (opts) {
+    const o = opts || {};
+    const brain = window.CaliVault.getBrain();
+    if (!brain) throw new Error("Unlock vault first.");
+    const spec = String(o.spec || "").trim();
+    if (!spec) throw new Error("Describe what you want Cali to build.");
+    const format = String(o.format || "html").toLowerCase();
+    const title = String(o.title || spec.slice(0, 42)).trim();
+    const skill = resolveActiveSkill(brain, o.skillSlug || spec);
+    const skillContext = skill ? ("\n\nACTIVE SPECIALIST SKILL (" + skill.name + "):\n" + String(skill.content || "").slice(0, 3200)) : "";
+    const sysPrompt = ANTI_SLOP_CRAFT_RULES + skillContext;
+    const buildPrompt = [
+      "TARGET FORMAT: " + format.toUpperCase(),
+      "TITLE: " + title,
+      "USER REQUEST: " + spec,
+      o.existingContent ? ("\nEXISTING CODE TO IMPROVE/REWRITE:\n" + String(o.existingContent).slice(0, 12000)) : "",
+      "\nOutput ONLY the complete production-ready " + format.toUpperCase() + " code now."
+    ].join("\n");
+
+    const pass1 = await callRawCoderModel(brain, sysPrompt, buildPrompt, { maxTokens: 8192 });
+    let finalCode = pass1.code;
+    let usedModel = pass1.model;
+    let polished = false;
+
+    const doTwoPass = typeof o.twoPass === "boolean" ? o.twoPass : Boolean(brain.profile.models && brain.profile.models.coderTwoPass);
+    if (doTwoPass && (format === "html" || format === "svg") && finalCode.length > 120) {
+      try {
+        if (window.__caliThinkingEmit) window.__caliThinkingEmit("Pass 2: Reality Checker & UI Polish...");
+        const reviewSys = "You are a senior Code Reviewer & Mobile UI Reality Checker. Audit the provided single-file " + format.toUpperCase() + " for: mobile-screen overflow (<430px), squished sidebars, dead buttons, flat/lazy visuals, missing interactivity, or JS syntax errors. Output ONLY the upgraded, complete, bug-free raw " + format.toUpperCase() + " code with ZERO markdown fences or explanations.";
+        const pass2 = await callRawCoderModel(brain, reviewSys, "ORIGINAL GOAL: " + spec + "\n\nDRAFT CODE TO UPGRADE:\n" + finalCode.slice(0, 18000), { preferWorker: true, maxTokens: 8192, temperature: 0.25 });
+        if (pass2.code && pass2.code.length > finalCode.length * 0.6) {
+          finalCode = pass2.code;
+          usedModel = pass1.model + " + 2-Pass Polish";
+          polished = true;
+        }
+      } catch {}
+    }
+
+    const art = await B.createOrUpdateArtifact(brain, {
+      id: o.artifactId || null,
+      title,
+      format,
+      content: finalCode
+    });
+    return { artifact: art, model: usedModel, skillName: skill ? skill.name : null, polished };
+  };
+
+  // Upgrade In-Artifact Co-Pilot to use the 8192-token raw Studio Coder for HTML/SVG/code files!
+  const prevEditArtifact = B.editArtifactWithCali;
+  B.editArtifactWithCali = async function (artifactId, instruction, extraOpts) {
+    const brain = window.CaliVault.getBrain();
+    const art = brain && (brain.workspace.artifacts || []).find((a) => a.id === artifactId);
+    const fmt = art ? String(art.format || "").toLowerCase() : "";
+    const isCodeArt = art && !art.is_image && ["html", "htm", "svg", "js", "ts", "css", "py"].includes(fmt);
+    if (isCodeArt) {
+      const eo = extraOpts || {};
+      const r = await B.generateStudioArtifact({
+        artifactId: art.id,
+        title: art.title,
+        format: fmt,
+        spec: instruction,
+        existingContent: art.content,
+        skillSlug: eo.skillSlug || instruction,
+        twoPass: eo.twoPass
+      });
+      return {
+        artifact: r.artifact,
+        reply: "Updated via Studio Coder (" + r.model + (r.skillName ? " • @" + r.skillName : "") + ").",
+        updated: true,
+        model: r.model
+      };
+    }
+    return await prevEditArtifact(artifactId, instruction);
+  };
+
+  // =========================================================================
+  // 3. GITHUB msitarzewski/agency-agents SKILL BROWSER & CUSTOM IMPORTER
+  // =========================================================================
+  async function httpGetText(url, extraHeaders) {
+    const headers = Object.assign({ "User-Agent": "CaliCompanion/0.13.0 (cali.dev)" }, extraHeaders || {});
+    const { CapacitorHttp } = getPlugins();
+    if (CapacitorHttp && CapacitorHttp.get) {
+      const res = await CapacitorHttp.get({ url, connectTimeout: 8000, readTimeout: 8000, headers });
+      if (res.status >= 400) throw new Error("HTTP " + res.status);
+      return typeof res.data === "string" ? res.data : JSON.stringify(res.data);
+    }
+    const res = await fetch(url, { headers });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    return await res.text();
+  }
+
+  B.fetchAgencyAgentsCatalog = async function (division) {
+    const div = String(division || "engineering").toLowerCase();
+    const cached = catalogCache.get(div);
+    if (cached && Date.now() - cached.at < 30 * 60 * 1000) return cached.items;
+    const url = "https://api.github.com/repos/msitarzewski/agency-agents/contents/" + encodeURIComponent(div);
+    const raw = await httpGetText(url, { Accept: "application/vnd.github+json" });
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) throw new Error("Unexpected GitHub catalog response.");
+    const items = arr
+      .filter((f) => f && f.type === "file" && /\.md$/i.test(f.name || "") && !/^readme\.md$/i.test(f.name || ""))
+      .map((f) => ({
+        name: f.name.replace(/\.md$/i, "").replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
+        slug: f.name.replace(/\.md$/i, "").toLowerCase(),
+        division: div,
+        downloadUrl: f.download_url || ("https://raw.githubusercontent.com/msitarzewski/agency-agents/main/" + div + "/" + f.name)
+      }));
+    catalogCache.set(div, { at: Date.now(), items });
+    return items;
+  };
+
+  function normalizeGithubRawUrl(url) {
+    const u = String(url || "").trim();
+    const m = u.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/(.+)$/i);
+    if (m) return "https://raw.githubusercontent.com/" + m[1] + "/" + m[2] + "/" + m[3];
+    return u;
+  }
+
+  function parseSkillMarkdown(md, fallbackName, division, sourceUrl) {
+    const text = String(md || "").trim();
+    let name = fallbackName || "Custom Skill";
+    let desc = "";
+    const fm = text.match(/^---\s*\n([\s\S]*?)\n---/);
+    if (fm) {
+      const nm = fm[1].match(/^name:\s*(.+)$/mi);
+      const dm = fm[1].match(/^description:\s*(.+)$/mi);
+      if (nm) name = nm[1].replace(/^["']|["']$/g, "").trim();
+      if (dm) desc = dm[1].replace(/^["']|["']$/g, "").trim();
+    } else {
+      const h1 = text.match(/^#\s+(.+)$/m);
+      if (h1) name = h1[1].replace(/[*`]/g, "").trim();
+    }
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 32) || ("skill-" + Date.now());
+    return {
+      id: "sk_" + slug,
+      slug,
+      name,
+      description: desc || (division ? ("Specialist in " + division) : "Custom SKILL.md"),
+      division: division || "custom",
+      sourceUrl: sourceUrl || "",
+      content: text.slice(0, 8000),
+      installedAt: new Date().toISOString()
+    };
+  }
+
+  B.installSkillFromUrl = async function (rawUrl, meta) {
+    const brain = window.CaliVault.getBrain();
+    if (!brain) throw new Error("Unlock vault first.");
+    const cleanUrl = normalizeGithubRawUrl(rawUrl);
+    if (!/^https?:\/\//i.test(cleanUrl)) throw new Error("Enter a valid GitHub or raw Markdown URL.");
+    const md = await httpGetText(cleanUrl);
+    const m = meta || {};
+    const skill = parseSkillMarkdown(md, m.name, m.division || "custom", cleanUrl);
+    brain.workspace.skills = Array.isArray(brain.workspace.skills) ? brain.workspace.skills : [];
+    const idx = brain.workspace.skills.findIndex((s) => s.slug === skill.slug || s.sourceUrl === cleanUrl);
+    if (idx >= 0) brain.workspace.skills[idx] = skill;
+    else brain.workspace.skills.unshift(skill);
+    await window.CaliVault.seal();
+    return skill;
+  };
+
+  B.installSkillFromText = async function (mdText, filename) {
+    const brain = window.CaliVault.getBrain();
+    if (!brain) throw new Error("Unlock vault first.");
+    const base = String(filename || "custom-skill").replace(/\.md$/i, "");
+    const skill = parseSkillMarkdown(mdText, base, "local", "local://" + base);
+    brain.workspace.skills = Array.isArray(brain.workspace.skills) ? brain.workspace.skills : [];
+    const idx = brain.workspace.skills.findIndex((s) => s.slug === skill.slug);
+    if (idx >= 0) brain.workspace.skills[idx] = skill;
+    else brain.workspace.skills.unshift(skill);
+    await window.CaliVault.seal();
+    return skill;
+  };
+
+  B.installAgencyStarterPack = async function () {
+    const targets = [
+      { div: "engineering", match: /frontend/i },
+      { div: "design", match: /ui-designer|ui_designer/i },
+      { div: "design", match: /ux-architect|ux_architect/i },
+      { div: "testing", match: /reality-checker|code-review/i }
+    ];
+    const installed = [];
+    for (const t of targets) {
+      try {
+        const list = await B.fetchAgencyAgentsCatalog(t.div);
+        const hit = list.find((item) => t.match.test(item.slug) || t.match.test(item.name)) || list[0];
+        if (hit) installed.push(await B.installSkillFromUrl(hit.downloadUrl, hit));
+      } catch {}
+    }
+    return installed;
+  };
+
+  // =========================================================================
+  // 4. HYBRID SEMANTIC + GRAPH MEMORY CORE (OFFLINE TF-IDF + CACHED EMBEDDINGS)
+  // =========================================================================
+  function buildNgramMap(text) {
+    const clean = String(text || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+    const map = new Map();
+    if (!clean) return map;
+    const words = clean.split(" ").filter((w) => w.length > 2);
+    for (const w of words) {
+      map.set("w:" + w, (map.get("w:" + w) || 0) + 2.0);
+      if (w.length >= 4) {
+        for (let i = 0; i <= w.length - 3; i++) {
+          const tri = "g:" + w.slice(i, i + 3);
+          map.set(tri, (map.get(tri) || 0) + 0.5);
+        }
+      }
+    }
+    return map;
+  }
+
+  function sparseCosine(mapA, mapB) {
+    if (!mapA.size || !mapB.size) return 0;
+    let dot = 0, normA = 0, normB = 0;
+    mapA.forEach((v, k) => { normA += v * v; if (mapB.has(k)) dot += v * mapB.get(k); });
+    mapB.forEach((v) => { normB += v * v; });
+    return (normA && normB) ? (dot / (Math.sqrt(normA) * Math.sqrt(normB))) : 0;
+  }
+
+  function denseCosine(a, b) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length || !a.length) return 0;
+    let dot = 0, na = 0, nb = 0;
+    for (let i = 0; i < a.length; i++) { dot += a[i] * b[i]; na += a[i] * a[i]; nb += b[i] * b[i]; }
+    return (na && nb) ? (dot / (Math.sqrt(na) * Math.sqrt(nb))) : 0;
+  }
+
+  async function embedTextGemini(brain, text) {
+    const keys = getOrderedKeys(brain, true);
+    if (!keys.length || navigator.onLine === false) return null;
+    const models = ["text-embedding-004", "gemini-embedding-001"];
+    for (const m of models) {
+      try {
+        const url = "https://generativelanguage.googleapis.com/v1beta/models/" + m + ":embedContent?key=" + encodeURIComponent(keys[0]);
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ content: { parts: [{ text: String(text || "").slice(0, 1200) }] }, outputDimensionality: 64 })
+        });
+        if (!res.ok) continue;
+        const d = await res.json();
+        const vals = d && d.embedding && Array.isArray(d.embedding.values) ? d.embedding.values : null;
+        if (vals && vals.length) return vals.slice(0, 64).map((v) => Number(v.toFixed(4)));
+      } catch {}
+    }
+    return null;
+  }
+
+  window.__caliHybridRecall = function (brain, query, limit) {
+    const nodes = (brain && brain.memory_core && brain.memory_core.nodes) || [];
+    const edges = (brain && brain.memory_core && brain.memory_core.edges) || [];
+    const lim = limit || 6;
+    if (nodes.length <= lim) return nodes;
+    const selected = new Map();
+    nodes.filter((n) => n.key === "user.preferred_name" || n.type === "standing_rule").slice(0, 3).forEach((n) => selected.set(n.id, n));
+    const qMap = buildNgramMap(query);
+    const ranked = nodes.map((n) => {
+      const hay = (n.key || "") + " " + (n.category || "") + " " + (n.value || "") + " " + (n.details || "") + " " + (n.triggers || []).join(" ");
+      const semScore = sparseCosine(qMap, buildNgramMap(hay));
+      return { n, s: semScore };
+    }).sort((a, b) => b.s - a.s);
+    const seeds = ranked.slice(0, 3);
+    seeds.forEach((x) => selected.set(x.n.id, x.n));
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    for (const x of seeds) {
+      for (const e of edges) {
+        if (selected.size >= lim) break;
+        const nb = e.source_id === x.n.id ? e.target_id : (e.target_id === x.n.id ? e.source_id : null);
+        if (nb && byId.has(nb) && !selected.has(nb)) selected.set(nb, byId.get(nb));
+      }
+    }
+    return Array.from(selected.values()).slice(0, lim);
+  };
+
+  // =========================================================================
+  // 5. NIGHTLY "DREAM" MEMORY CONSOLIDATION & SEMANTIC INDEXING
+  // =========================================================================
+  B.runDreamConsolidation = async function (opts) {
+    const o = opts || {};
+    const brain = window.CaliVault.getBrain();
+    if (!brain || !brain.memory_core) throw new Error("Unlock vault first.");
+    const nodes = brain.memory_core.nodes || [];
+    const edges = brain.memory_core.edges || [];
+    const nowMs = Date.now();
+    let expiredRemoved = 0, mergedDupes = 0, newLinks = 0, embeddedCount = 0;
+
+    // 1. Prune expired temporary memories
+    for (let i = nodes.length - 1; i >= 0; i--) {
+      const exp = nodes[i] && nodes[i].expires_at;
+      if (exp && new Date(exp).getTime() < nowMs) {
+        nodes.splice(i, 1);
+        expiredRemoved++;
+      }
+    }
+
+    // 2. Deduplicate near-identical nodes (cosine >= 0.86) keeping the richer/newer entry
+    const ngramCache = new Map();
+    nodes.forEach((n) => ngramCache.set(n.id, buildNgramMap((n.value || "") + " " + (n.details || ""))));
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = nodes.length - 1; j > i; j--) {
+        const a = nodes[i], b = nodes[j];
+        if (a.category !== b.category) continue;
+        const sim = sparseCosine(ngramCache.get(a.id), ngramCache.get(b.id));
+        if (sim >= 0.86) {
+          if ((b.details || "").length > (a.details || "").length) a.details = b.details;
+          a.triggers = Array.from(new Set([...(a.triggers || []), ...(b.triggers || [])])).slice(0, 6);
+          if (b.scope === "shared") a.scope = "shared";
+          nodes.splice(j, 1);
+          mergedDupes++;
+        }
+      }
+    }
+
+    // 3. Lazily embed up to 8 unembedded nodes via Gemini Embeddings when online
+    if (navigator.onLine !== false && !o.offlineOnly) {
+      for (const n of nodes) {
+        if (embeddedCount >= 8) break;
+        if (Array.isArray(n.vec) && n.vec.length === 64) continue;
+        const v = await embedTextGemini(brain, (n.value || "") + " " + (n.details || ""));
+        if (v) { n.vec = v; embeddedCount++; } else break;
+      }
+    }
+
+    // 4. Link semantically related or orphaned nodes in the graph
+    const validIds = new Set(nodes.map((n) => n.id));
+    brain.memory_core.edges = edges.filter((e) => validIds.has(e.source_id) && validIds.has(e.target_id));
+    const cleanEdges = brain.memory_core.edges;
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) {
+        const a = nodes[i], b = nodes[j];
+        const exists = cleanEdges.some((e) => (e.source_id === a.id && e.target_id === b.id) || (e.source_id === b.id && e.target_id === a.id));
+        if (exists) continue;
+        const vSim = (Array.isArray(a.vec) && Array.isArray(b.vec)) ? denseCosine(a.vec, b.vec) : 0;
+        const tSim = sparseCosine(ngramCache.get(a.id), ngramCache.get(b.id));
+        if (vSim >= 0.72 || tSim >= 0.42) {
+          cleanEdges.push({ id: "edg_" + Math.random().toString(36).slice(2, 9), source_id: a.id, target_id: b.id, relation: "semantic_link" });
+          newLinks++;
+        }
+      }
+    }
+
+    brain.self_model = brain.self_model || {};
+    brain.self_model.last_dream_at = new Date().toISOString();
+    brain.self_model.last_reflection = "Consolidated " + nodes.length + " nodes (" + mergedDupes + " merged, " + newLinks + " semantic links, " + embeddedCount + " vectors).";
+    await window.CaliVault.seal();
+    return { nodes: nodes.length, mergedDupes, expiredRemoved, newLinks, embeddedCount, at: brain.self_model.last_dream_at };
+  };
+
+  // =========================================================================
+  // 6. GEOFENCE GPS FLOW TRIGGERS & WORKMANAGER WEB WATCHERS SYNC
+  // =========================================================================
+  function haversineMeters(lat1, lon1, lat2, lon2) {
+    const R = 6371000, rad = Math.PI / 180;
+    const dLat = (lat2 - lat1) * rad, dLon = (lon2 - lon1) * rad;
+    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  B.evaluateGeofenceFlows = async function (lat, lon) {
+    const brain = window.CaliVault.getBrain();
+    if (!brain || !Array.isArray(brain.workspace.flows) || !Number.isFinite(lat) || !Number.isFinite(lon)) return [];
+    const ran = [], now = Date.now();
+    for (const f of brain.workspace.flows) {
+      if (!f.enabled || f.triggerType !== "geofence") continue;
+      if (f.lastRunAt && (now - new Date(f.lastRunAt).getTime()) < 15 * 60 * 1000) continue;
+      const parts = String(f.triggerValue || "").split(",").map((x) => parseFloat(x.trim()));
+      if (parts.length < 2 || !Number.isFinite(parts[0]) || !Number.isFinite(parts[1])) continue;
+      const radiusM = Number.isFinite(parts[2]) ? Math.max(50, parts[2]) : 200;
+      const dist = haversineMeters(lat, lon, parts[0], parts[1]);
+      if (dist <= radiusM) ran.push(await B.runCaliFlow(f.id));
+    }
+    return ran;
+  };
+
+  B.syncWatchersToWorkManager = async function () {
+    const brain = window.CaliVault.getBrain();
+    const { CaliNative } = getPlugins();
+    if (!brain || !CaliNative || !CaliNative.syncWatchersWorker) return { ok: false };
+    const enabled = Boolean(brain.workspace.watcherBgEnabled) && (brain.workspace.watchers || []).length > 0;
+    const intervalMin = Number(brain.workspace.watcherIntervalMin) || 30;
+    const compact = (brain.workspace.watchers || []).map((w) => ({
+      id: w.id, name: w.name, url: w.url, keyword: w.keyword || "", lastSnapshot: w.lastSnapshot || ""
+    }));
+    return await CaliNative.syncWatchersWorker({ enabled, intervalMin, watchersJson: JSON.stringify(compact) });
+  };
+
+  B.pullBackgroundWatcherResults = async function () {
+    const brain = window.CaliVault.getBrain();
+    const { CaliNative } = getPlugins();
+    if (!brain || !CaliNative || !CaliNative.consumeWatcherResults) return 0;
+    try {
+      const res = await CaliNative.consumeWatcherResults();
+      const items = (res && Array.isArray(res.results)) ? res.results : [];
+      let changedCount = 0;
+      for (const r of items) {
+        const w = (brain.workspace.watchers || []).find((x) => x.id === r.id);
+        if (!w) continue;
+        w.lastCheckedAt = new Date(r.checkedAt || Date.now()).toISOString();
+        if (r.snapshot) w.lastSnapshot = r.snapshot;
+        w.changed = Boolean(r.changed);
+        w.lastDiffSummary = r.summary || w.lastDiffSummary;
+        if (w.changed) { w.lastChangedAt = w.lastCheckedAt; changedCount++; }
+      }
+      if (items.length) await window.CaliVault.seal();
+      return changedCount;
+    } catch { return 0; }
+  };
+
+  // =========================================================================
+  // 7. UPGRADE runChatTurn: STUDIO CODER INTERCEPT + LOCAL .GGUF OFFLINE LANE
+  // =========================================================================
+  const prevRunChatTurn = B.runChatTurn.bind(B);
+  B.runChatTurn = async function (userMessage, opts) {
+    const brain = window.CaliVault.getBrain();
+    const msg = String(userMessage || "").trim();
+    const localCfg = brain && brain.keys && brain.keys.localLlm;
+
+    // A. Offline / Prefer-Local .gguf LLM routing
+    if (brain && localCfg && localCfg.enabled && (localCfg.preferOffline || navigator.onLine === false)) {
+      if (window.__caliThinkingEmit) window.__caliThinkingEmit("Asking Local .gguf LLM...");
+      const mems = window.__caliHybridRecall ? window.__caliHybridRecall(brain, msg, 5) : [];
+      const sys = "You are Cali running offline via a local .gguf LLM for " + (brain.profile.userName || "the user") + ". Be concise, helpful, and grounded. Memories: " + mems.map((m) => m.value).join("; ");
+      const loc = await B.callLocalLlm(brain, sys, msg, { maxTokens: 1024 });
+      return { response: { status: "ok", message: loc.text, suggested_replies: [] }, model: loc.model, usedFailover: false, keySlot: "LOCAL", executed: ["Local .gguf LLM"], stagedCount: 0 };
+    }
+
+    // B. Auto-route explicit UI/HTML/Web App coding requests to the 8192-token Studio Coder Engine
+    const isCodeBuildRequest = !opts?.imageDataUrl && /\b(build|create|code|design|make|generate)\b[\s\S]{0,60}\b(html|web\s*app|dashboard|mockup|ui|canvas|calculator|game|widget|page|chart|visualization|svg)\b/i.test(msg);
+    if (brain && isCodeBuildRequest) {
+      const fmt = /\bsvg\b/i.test(msg) && !/\bhtml\b/i.test(msg) ? "svg" : "html";
+      const r = await B.generateStudioArtifact({ spec: msg, format: fmt, title: msg.replace(/@[a-z0-9_-]+/ig, "").trim().slice(0, 44) || "Interactive App" });
+      if (window.__caliOpenCanvas && r.artifact) setTimeout(() => window.__caliOpenCanvas(r.artifact.id), 180);
+      return {
+        response: {
+          status: "ok",
+          message: "Built **" + r.artifact.title + "** using Studio Coder (" + r.model + (r.skillName ? " • Skill: " + r.skillName : "") + ") and opened it in live Canvas Preview.",
+          suggested_replies: ["Refine layout", "Add dark/light toggle", "Make it more interactive"]
+        },
+        model: r.model,
+        usedFailover: false,
+        keySlot: "CODER",
+        executed: ["Studio Coder 8192t", r.polished ? "2-Pass Polish" : "Live Canvas"],
+        stagedCount: 0
+      };
+    }
+
+    return await prevRunChatTurn(userMessage, opts);
   };
 })();
