@@ -133,7 +133,10 @@
           wakeLock: false,
           autoBackup: true,
           biometricEnabled: false,
-          privacyShield: false
+          privacyShield: false,
+          floatingOrbEnabled: false,
+          cinemaStealthAuto: true,
+          sightDefaultMode: "guide"
         }
       },
       self_model: {
@@ -203,7 +206,10 @@
           wakeLock: Boolean(pref.wakeLock),
           autoBackup: pref.autoBackup !== false,
           biometricEnabled: Boolean(pref.biometricEnabled),
-          privacyShield: Boolean(pref.privacyShield)
+          privacyShield: Boolean(pref.privacyShield),
+          floatingOrbEnabled: Boolean(pref.floatingOrbEnabled),
+          cinemaStealthAuto: pref.cinemaStealthAuto !== false,
+          sightDefaultMode: pref.sightDefaultMode === "confirm" ? "confirm" : "guide"
         }
       },
       self_model: {
@@ -304,10 +310,7 @@
       const brain = createDefaultBrain(seed);
       const env = await encryptEnvelope(key, saltB64, brain);
       await idbPut(RECORD_KEY, env);
-      ramKey = key;
-      ramSaltB64 = saltB64;
-      ramBrain = brain;
-      ramPassphrase = passphrase;
+      ramKey = key; ramSaltB64 = saltB64; ramBrain = brain; ramPassphrase = passphrase;
       await applyPrivacyShieldPref(brain.profile.prefs.privacyShield);
       if (brain.profile.prefs.autoBackup !== false) await syncBackupToAndroidStorage(env);
       return ramBrain;
@@ -327,10 +330,7 @@
       ).catch(() => { throw new Error("Incorrect passphrase or tampered vault file."); });
       const parsed = JSON.parse(new TextDecoder().decode(decBuf));
       const normalized = normalizeBrain(parsed);
-      ramKey = key;
-      ramSaltB64 = saltB64;
-      ramBrain = normalized;
-      ramPassphrase = passphrase;
+      ramKey = key; ramSaltB64 = saltB64; ramBrain = normalized; ramPassphrase = passphrase;
       await applyPrivacyShieldPref(ramBrain.profile.prefs.privacyShield);
       const reSealed = await encryptEnvelope(ramKey, ramSaltB64, ramBrain);
       await idbPut(RECORD_KEY, reSealed);
@@ -352,12 +352,8 @@
       const key = await deriveAesKey(newPassphrase, salt);
       const env = await encryptEnvelope(key, saltB64, ramBrain);
       await idbPut(RECORD_KEY, env);
-      ramKey = key;
-      ramSaltB64 = saltB64;
-      ramPassphrase = newPassphrase;
-      if (ramBrain.profile.prefs.biometricEnabled) {
-        try { await this.enableBiometricUnlock(); } catch {}
-      }
+      ramKey = key; ramSaltB64 = saltB64; ramPassphrase = newPassphrase;
+      if (ramBrain.profile.prefs.biometricEnabled) { try { await this.enableBiometricUnlock(); } catch {} }
       if (ramBrain.profile.prefs.autoBackup !== false) await syncBackupToAndroidStorage(env);
       return env;
     },
@@ -378,24 +374,14 @@
           shareUrl = tmp && tmp.uri ? tmp.uri : null;
         }
         if (Share && Share.share && shareUrl) {
-          try {
-            await Share.share({ title: "Cali Encrypted Vault", text: "cali-vault.enc.json (AES-256-GCM)", url: shareUrl, dialogTitle: "Save or Share Vault Backup" });
-          } catch {}
+          try { await Share.share({ title: "Cali Encrypted Vault", text: "cali-vault.enc.json (AES-256-GCM)", url: shareUrl, dialogTitle: "Save or Share Vault Backup" }); } catch {}
         }
         return { ok: true, path: status.path, shared: Boolean(Share && Share.share && shareUrl) };
       }
       const blob = new Blob([jsonText], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "cali-vault.enc.json";
-      a.click();
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "cali-vault.enc.json"; a.click();
       return { ok: true, path: "Browser Downloads/cali-vault.enc.json", shared: false };
     },
-    lock() {
-      ramKey = null;
-      ramSaltB64 = null;
-      ramBrain = null;
-      ramPassphrase = null;
-    }
+    lock() { ramKey = null; ramSaltB64 = null; ramBrain = null; ramPassphrase = null; }
   };
 })();

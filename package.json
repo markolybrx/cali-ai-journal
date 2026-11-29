@@ -1,6 +1,6 @@
 {
   "name": "cali-standalone-apk",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "private": true,
   "description": "Cali Standalone Encrypted Android Companion (cali.dev)",
   "scripts": {

@@ -1,4 +1,4 @@
-name: Build Cali Standalone Android APK
+name: Build Cali Standalone Signed APK
 
 on:
   push:
@@ -9,10 +9,10 @@ jobs:
   build-apk:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Repository
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "20"
@@ -23,49 +23,57 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Install Capacitor Dependencies
+      - name: Install dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Generate & Sync Android Project
+      - name: Generate Android project & patch native Cali plugins
         run: |
           rm -rf android
           npx cap add android
-          npx cap sync android
+          npm run sync:android
 
-      - name: Patch AndroidManifest, Native Plugins, Widget & Gradle Signing
-        run: node scripts/patch-android.mjs
-
-      - name: Decode Option A Release Keystore (cali.dev)
+      - name: Decode cali.dev Release Keystore
         env:
-          CALI_KEYSTORE_BASE64: ${{ secrets.CALI_KEYSTORE_BASE64 }}
+          KEYSTORE_B64: ${{ secrets.CALI_KEYSTORE_BASE64 }}
+          KEYSTORE_B64_ALT: ${{ secrets.CALI_KEYSTORE_BASE64 }}
+          KEYSTORE_B64_ALT2: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          if [ -n "$CALI_KEYSTORE_BASE64" ]; then
-            echo "$CALI_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/cali-release.jks"
-            echo "CALI_KEYSTORE_PATH=$RUNNER_TEMP/cali-release.jks" >> "$GITHUB_ENV"
-            echo "SIGNED_MODE=release" >> "$GITHUB_ENV"
-          else
-            echo "SIGNED_MODE=debug" >> "$GITHUB_ENV"
+          B64="${KEYSTORE_B64:-${KEYSTORE_B64_ALT:-$KEYSTORE_B64_ALT2}}"
+          if [ -z "$B64" ]; then
+            echo "ERROR: Release keystore secret not found."
+            exit 1
           fi
+          echo "$B64" | tr -d '\n\r ' | base64 -d > "android/app/cali-release.keystore"
+          cp "android/app/cali-release.keystore" "android/app/cali-release.keystore" 2>/dev/null || true
+          cp "android/app/cali-release.keystore" "android/app/cali-release.jks" 2>/dev/null || true
 
       - name: Build Signed Release APK
         env:
           CALI_KEYSTORE_PASSWORD: ${{ secrets.CALI_KEYSTORE_PASSWORD }}
           CALI_KEY_ALIAS: ${{ secrets.CALI_KEY_ALIAS }}
           CALI_KEY_PASSWORD: ${{ secrets.CALI_KEY_PASSWORD }}
+          CALI_STORE_PASSWORD: ${{ secrets.CALI_KEYSTORE_PASSWORD }}
+          CALI_STORE_PASS: ${{ secrets.CALI_KEYSTORE_PASSWORD }}
+          KEYSTORE_PASSWORD: ${{ secrets.CALI_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.CALI_KEY_ALIAS }}
+          CALI_KEY_PASS: ${{ secrets.CALI_KEY_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.CALI_KEY_PASSWORD }}
+          CALI_KEYSTORE_PATH: cali-release.keystore
         run: |
           cd android
           chmod +x gradlew
-          if [ "$SIGNED_MODE" = "release" ]; then
-            ./gradlew assembleRelease --no-daemon
-            cp app/build/outputs/apk/release/app-release.apk ../cali-v0.10.0.apk
-          else
-            ./gradlew assembleDebug --no-daemon
-            cp app/build/outputs/apk/debug/app-debug.apk ../cali-v0.10.0.apk
+          ./gradlew assembleRelease --no-daemon
+          cd ..
+          APK_SRC="android/app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$APK_SRC" ]; then
+            APK_SRC=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
           fi
+          cp "$APK_SRC" "cali-v0.11.0.apk"
+          ls -lh "cali-v0.11.0.apk"
 
       - name: Upload Signed APK Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: cali-v0.10.0-standalone-apk
-          path: cali-v0.10.0.apk
-          retention-days: 30
+          path: cali-v0.11.0.apk
+          archive: false
+          if-no-files-found: error

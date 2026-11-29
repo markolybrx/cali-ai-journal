@@ -3,16 +3,14 @@
   "appName": "Cali",
   "webDir": "www",
   "bundledWebRuntime": false,
-  "server": {
-    "androidScheme": "https"
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#0E0D11"
   },
   "plugins": {
-    "CapacitorHttp": {
-      "enabled": true
-    },
     "LocalNotifications": {
-      "smallIcon": "ic_stat_icon_config_sample",
-      "iconColor": "#FFB732"
+      "smallIcon": "ic_stat_cali",
+      "iconColor": "#E5CFA8"
     }
   }
 }
