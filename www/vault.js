@@ -10,6 +10,7 @@
   let ramKey = null;
   let ramSaltB64 = null;
   let ramBrain = null;
+  let ramPassphrase = null;
   let lastBackupStatus = { ok: false, path: "Documents/Cali/cali-vault.enc.json", at: null, error: null };
 
   function getPlugins() {
@@ -123,7 +124,17 @@
           availableVoice: [],
           lastSyncedAt: null
         },
-        prefs: { theme: "monolith", accent: "marigold", quietHours: false, autoLockSec: 0, haptics: true, wakeLock: false, autoBackup: true }
+        prefs: {
+          theme: "nocturne",
+          accent: "marigold",
+          quietHours: false,
+          autoLockSec: 0,
+          haptics: true,
+          wakeLock: false,
+          autoBackup: true,
+          biometricEnabled: false,
+          privacyShield: false
+        }
       },
       self_model: {
         style_notes: "Warm, concise, observant, grounded, zero fluff.",
@@ -134,7 +145,7 @@
         updated_at: null
       },
       memory_core: { nodes: [], edges: [], standing_rules: [] },
-      workspace: { tasks: [], pending_decisions: [], journal_entries: [], artifacts: [] },
+      workspace: { tasks: [], pending_decisions: [], journal_entries: [], artifacts: [], research_jobs: [] },
       extended_brains: { coo_brain: {}, agent_brains: {}, projects: [] }
     };
   }
@@ -190,7 +201,9 @@
           autoLockSec: Number.isFinite(Number(pref.autoLockSec)) ? Number(pref.autoLockSec) : 0,
           haptics: pref.haptics !== false,
           wakeLock: Boolean(pref.wakeLock),
-          autoBackup: pref.autoBackup !== false
+          autoBackup: pref.autoBackup !== false,
+          biometricEnabled: Boolean(pref.biometricEnabled),
+          privacyShield: Boolean(pref.privacyShield)
         }
       },
       self_model: {
@@ -210,7 +223,8 @@
         tasks: Array.isArray(ws.tasks) ? ws.tasks : [],
         pending_decisions: Array.isArray(ws.pending_decisions) ? ws.pending_decisions : [],
         journal_entries: Array.isArray(ws.journal_entries) ? ws.journal_entries : [],
-        artifacts: Array.isArray(ws.artifacts) ? ws.artifacts : []
+        artifacts: Array.isArray(ws.artifacts) ? ws.artifacts : [],
+        research_jobs: Array.isArray(ws.research_jobs) ? ws.research_jobs : []
       },
       extended_brains: {
         coo_brain: ext.coo_brain && typeof ext.coo_brain === "object" ? ext.coo_brain : {},
@@ -236,6 +250,13 @@
     };
   }
 
+  async function applyPrivacyShieldPref(enabled) {
+    const { CaliNative } = getPlugins();
+    if (CaliNative && CaliNative.setPrivacyShield) {
+      try { await CaliNative.setPrivacyShield({ enabled: Boolean(enabled) }); } catch {}
+    }
+  }
+
   window.CaliVault = {
     async hasStoredVault() {
       const env = await idbGet(RECORD_KEY);
@@ -244,6 +265,38 @@
     isUnlocked() { return Boolean(ramKey && ramBrain); },
     getBrain() { return ramBrain; },
     getLastBackupInfo() { return { ...lastBackupStatus }; },
+    async getBiometricStatus() {
+      const { CaliBiometric } = getPlugins();
+      if (!CaliBiometric || !CaliBiometric.isAvailable) return { available: false, enrolled: false };
+      try { return await CaliBiometric.isAvailable(); } catch { return { available: false, enrolled: false }; }
+    },
+    async enableBiometricUnlock() {
+      if (!ramPassphrase || !ramBrain) throw new Error("Unlock your vault with passphrase first.");
+      const { CaliBiometric } = getPlugins();
+      if (!CaliBiometric || !CaliBiometric.enrollSecret) throw new Error("Biometrics require installed Android APK.");
+      const res = await CaliBiometric.enrollSecret({ secret: ramPassphrase, title: "Enable Fingerprint / Face Unlock", subtitle: "Authenticate to bind Cali Vault to this device" });
+      if (!res || !res.ok) throw new Error("Biometric enrollment canceled.");
+      ramBrain.profile.prefs.biometricEnabled = true;
+      await this.seal();
+      return true;
+    },
+    async disableBiometricUnlock() {
+      const { CaliBiometric } = getPlugins();
+      if (CaliBiometric && CaliBiometric.clearSecret) { try { await CaliBiometric.clearSecret(); } catch {} }
+      if (ramBrain) { ramBrain.profile.prefs.biometricEnabled = false; await this.seal(); }
+      return true;
+    },
+    async unlockWithBiometric() {
+      const { CaliBiometric } = getPlugins();
+      if (!CaliBiometric || !CaliBiometric.retrieveSecret) throw new Error("Biometrics unavailable.");
+      const res = await CaliBiometric.retrieveSecret({ title: "Unlock Cali Vault", subtitle: "Use Fingerprint or Face ID" });
+      if (!res || !res.secret) throw new Error("Biometric authentication canceled.");
+      return await this.unlock(res.secret, null);
+    },
+    async setPrivacyShield(enabled) {
+      if (ramBrain) { ramBrain.profile.prefs.privacyShield = Boolean(enabled); await this.seal(); }
+      await applyPrivacyShieldPref(enabled);
+    },
     async initialize(passphrase, seed) {
       const salt = crypto.getRandomValues(new Uint8Array(16));
       const saltB64 = toB64(salt);
@@ -254,6 +307,8 @@
       ramKey = key;
       ramSaltB64 = saltB64;
       ramBrain = brain;
+      ramPassphrase = passphrase;
+      await applyPrivacyShieldPref(brain.profile.prefs.privacyShield);
       if (brain.profile.prefs.autoBackup !== false) await syncBackupToAndroidStorage(env);
       return ramBrain;
     },
@@ -275,6 +330,8 @@
       ramKey = key;
       ramSaltB64 = saltB64;
       ramBrain = normalized;
+      ramPassphrase = passphrase;
+      await applyPrivacyShieldPref(ramBrain.profile.prefs.privacyShield);
       const reSealed = await encryptEnvelope(ramKey, ramSaltB64, ramBrain);
       await idbPut(RECORD_KEY, reSealed);
       if (ramBrain.profile.prefs.autoBackup !== false) await syncBackupToAndroidStorage(reSealed);
@@ -297,6 +354,10 @@
       await idbPut(RECORD_KEY, env);
       ramKey = key;
       ramSaltB64 = saltB64;
+      ramPassphrase = newPassphrase;
+      if (ramBrain.profile.prefs.biometricEnabled) {
+        try { await this.enableBiometricUnlock(); } catch {}
+      }
       if (ramBrain.profile.prefs.autoBackup !== false) await syncBackupToAndroidStorage(env);
       return env;
     },
@@ -334,6 +395,7 @@
       ramKey = null;
       ramSaltB64 = null;
       ramBrain = null;
+      ramPassphrase = null;
     }
   };
 })();

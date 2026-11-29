@@ -2,76 +2,70 @@ name: Build Cali Standalone Android APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main ]
   workflow_dispatch:
 
 jobs:
   build-apk:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Setup Node.js 20
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: "20"
 
       - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: "17"
 
-      - name: Install npm dependencies
-        run: npm install
+      - name: Install Capacitor Dependencies
+        run: npm install --no-audit --no-fund
 
-      - name: Generate Capacitor Android project
-        run: npx cap add android
+      - name: Generate & Sync Android Project
+        run: |
+          rm -rf android
+          npx cap add android
+          npx cap sync android
 
-      - name: Patch AndroidManifest, CaliLanPlugin & Gradle Signing
+      - name: Patch AndroidManifest, Native Plugins, Widget & Gradle Signing
         run: node scripts/patch-android.mjs
 
-      - name: Sync Capacitor web assets
-        run: npx cap sync android
-
-      - name: Prepare Android SDK & Decode Release Keystore
+      - name: Decode Option A Release Keystore (cali.dev)
         env:
           CALI_KEYSTORE_BASE64: ${{ secrets.CALI_KEYSTORE_BASE64 }}
         run: |
-          echo "sdk.dir=$ANDROID_HOME" > android/local.properties
-          chmod +x android/gradlew
           if [ -n "$CALI_KEYSTORE_BASE64" ]; then
             echo "$CALI_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/cali-release.jks"
             echo "CALI_KEYSTORE_PATH=$RUNNER_TEMP/cali-release.jks" >> "$GITHUB_ENV"
-            echo "HAS_RELEASE_KEY=true" >> "$GITHUB_ENV"
-            echo "Decoded cali.dev release keystore."
+            echo "SIGNED_MODE=release" >> "$GITHUB_ENV"
           else
-            echo "HAS_RELEASE_KEY=false" >> "$GITHUB_ENV"
-            echo "Notice: CALI_KEYSTORE_BASE64 secret not set; falling back to debug build."
+            echo "SIGNED_MODE=debug" >> "$GITHUB_ENV"
           fi
 
       - name: Build Signed Release APK
-        working-directory: android
         env:
           CALI_KEYSTORE_PASSWORD: ${{ secrets.CALI_KEYSTORE_PASSWORD }}
           CALI_KEY_ALIAS: ${{ secrets.CALI_KEY_ALIAS }}
           CALI_KEY_PASSWORD: ${{ secrets.CALI_KEY_PASSWORD }}
         run: |
-          mkdir -p app/build/outputs/cali-final
-          if [ "$HAS_RELEASE_KEY" = "true" ]; then
+          cd android
+          chmod +x gradlew
+          if [ "$SIGNED_MODE" = "release" ]; then
             ./gradlew assembleRelease --no-daemon
-            cp app/build/outputs/apk/release/app-release.apk app/build/outputs/cali-final/cali-v0.9.5.apk
+            cp app/build/outputs/apk/release/app-release.apk ../cali-v0.10.0.apk
           else
             ./gradlew assembleDebug --no-daemon
-            cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/cali-final/cali-v0.9.5.apk
+            cp app/build/outputs/apk/debug/app-debug.apk ../cali-v0.10.0.apk
           fi
 
       - name: Upload Signed APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: cali-v0.9.5-standalone-apk
-          path: android/app/build/outputs/cali-final/cali-v0.9.5.apk
-          if-no-files-found: error
-
-# Built by cali.dev • v0.9.5 (code 905) • 2026-11-29T03:02:47.238Z
+          name: cali-v0.10.0-standalone-apk
+          path: cali-v0.10.0.apk
+          retention-days: 30
