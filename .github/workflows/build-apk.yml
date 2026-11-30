@@ -68,12 +68,12 @@ jobs:
           if [ ! -f "$APK_SRC" ]; then
             APK_SRC=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
           fi
-          cp "$APK_SRC" "cali-v0.13.0.apk"
-          ls -lh "cali-v0.13.0.apk"
+          cp "$APK_SRC" "cali-v0.13.1.apk"
+          ls -lh "cali-v0.13.1.apk"
 
       - name: Upload Signed APK Artifact
         uses: actions/upload-artifact@v7
         with:
-          path: cali-v0.13.0.apk
+          path: cali-v0.13.1.apk
           archive: false
           if-no-files-found: error
