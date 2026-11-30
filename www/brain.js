@@ -1676,3 +1676,29 @@
   }
 })();
 
+/* CALI_V104_LANG_GUIDE */
+(function () {
+  "use strict";
+  const B = window.CaliBrain;
+  if (!B) return;
+
+  B.getLanguageGuidance = function (brain) {
+    const pref = (brain && brain.profile && brain.profile.languagePref) || "English";
+    if (pref === "Filipino") {
+      return "Respond naturally in conversational Filipino (Tagalog) unless the user explicitly asks to translate.";
+    }
+    if (pref === "Taglish") {
+      return "Respond naturally in conversational Taglish (a natural everyday mix of English and Filipino) unless the user explicitly asks to translate.";
+    }
+    return "Respond strictly in clear, natural English unless the user explicitly asks to translate.";
+  };
+
+  // Keep Camera Guide aligned with the 3 language styles
+  const prevSight = B.getSightSystemInstruction;
+  if (typeof prevSight === "function") {
+    B.getSightSystemInstruction = function (brain, mode) {
+      return prevSight(brain, mode) + " " + B.getLanguageGuidance(brain);
+    };
+  }
+})();
+

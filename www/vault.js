@@ -185,7 +185,7 @@
       },
       profile: {
         userName: s.userName || "",
-        languagePref: "English",
+        languagePref: ["English", "Filipino", "Taglish"].includes(s.languagePref) ? s.languagePref : "English",
         onboardingComplete: Boolean(s.userName),
         location: { lat: 14.6760, lon: 121.0437, label: s.locationLabel || "Quezon City", exact_address: "", accuracy_m: null, source: "default", updated_at: null },
         models: {
@@ -300,7 +300,7 @@
       },
       profile: {
         userName: typeof p.userName === "string" ? p.userName : "",
-        languagePref: typeof p.languagePref === "string" && p.languagePref.trim() ? (p.languagePref === "en" ? "English" : p.languagePref) : "English",
+        languagePref: (() => { const raw = typeof p.languagePref === "string" ? p.languagePref.trim() : ""; if (raw === "Filipino" || raw === "Tagalog") return "Filipino"; if (raw === "Taglish") return "Taglish"; return "English"; })(),
         onboardingComplete: typeof p.onboardingComplete === "boolean" ? p.onboardingComplete : Boolean(p.userName),
         location: {
           lat: Number.isFinite(Number(loc.lat)) ? Number(loc.lat) : def.profile.location.lat,

@@ -1,5 +1,5 @@
 /**
- * Cali v1.0.3 — Cross-Platform Consumer App Controller (www/app.js)
+ * Cali v1.0.4 — Cross-Platform Consumer App Controller (www/app.js)
  * Works identically on Android (.apk) and iOS (.ipa).
  */
 (function () {
@@ -35,7 +35,7 @@
     hasVault: false, bioAvail: false, bioEnrolled: false, importedEnv: null,
     authMode: "unlock",
     // Natural interview onboarding state
-    obStage: 0, obName: "", obCity: "Quezon City", obTone: "Warm & concise", obPass: "", obK0: "",
+    obStage: 0, obName: "", obCity: "Quezon City", obLang: "English", obTone: "Warm & concise", obPass: "", obK0: "",
     obMsgs: [
       { role: "cali", text: "Hi, I am Cali. I am here to help you stay organized, remember what matters, and look things up whenever you need." },
       { role: "cali", text: "Let us get acquainted first — what should I call you?" }
@@ -292,6 +292,7 @@
       const stages = [
         { ph: "Type your name...", chips: ["Restore a backup instead"] },
         { ph: "Type your city (e.g. Quezon City)...", chips: ["Quezon City", "Manila", "Skip"] },
+        { ph: "Choose English, Filipino, or Taglish...", chips: ["English", "Filipino", "Taglish"] },
         { ph: "How should I talk to you?", chips: ["Warm & concise", "Playful & friendly", "Short & direct"] },
         { ph: "Create a private passcode (4+ chars)...", chips: [] },
         { ph: "Paste your AI key (or skip for now)...", chips: ["I will add this later"] }
@@ -301,18 +302,18 @@
       root.innerHTML = [
         '<div class="overlay-head">',
         '  <span class="s-title">Getting to know you</span>',
-        (st.hasVault ? '<button id="btn-back-unlock" type="button" class="btn btn-sm">Back to Unlock</button>' : '<span class="pill">Cali v1.0.3</span>'),
+        (st.hasVault ? '<button id="btn-back-unlock" type="button" class="btn btn-sm">Back to Unlock</button>' : '<span class="pill">Cali v1.0.4</span>'),
         '</div>',
         '<div style="height:140px;width:100%;flex-shrink:0;border-bottom:1px solid var(--border-sub);"><canvas id="ob-stage-canvas" style="width:100%;height:100%;display:block;"></canvas></div>',
         '<div id="ob-feed" class="overlay-body no-scroll">' + st.obMsgs.map((m) => '<div class="bubble ' + (m.role === "user" ? "bubble-user" : "bubble-cali") + '">' + esc(m.text) + '</div>').join("") + '</div>',
         '<div class="flex gap-15 no-scroll" style="padding:0 14px 8px;overflow-x:auto;flex-shrink:0;">' +
-          (st.obStage < 5
+          (st.obStage < 6
             ? cur.chips.map((ch) => ch === "Restore a backup instead"
                 ? '<label class="btn btn-sm btn-soft shrink-0" style="cursor:pointer;">Restore a backup instead<input id="inp-auth-import" type="file" accept=".json" class="hidden" /></label>'
                 : '<button type="button" class="btn btn-sm btn-soft shrink-0" data-ob-chip="' + esc(ch) + '">' + esc(ch) + '</button>').join("")
             : '<button id="ob-enter-btn" type="button" class="btn btn-lg btn-primary w-full">Start Using Cali</button>') +
         '</div>',
-        st.obStage < 5 ? '<form id="ob-form" class="composer"><input id="ob-inp" type="' + (st.obStage === 3 || st.obStage === 4 ? "password" : "text") + '" class="inp" style="border-radius:999px;" placeholder="' + esc(cur.ph) + '" autocomplete="off" /><button type="submit" class="btn btn-icon btn-primary shrink-0"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>' : ""
+        st.obStage < 6 ? '<form id="ob-form" class="composer"><input id="ob-inp" type="' + (st.obStage === 4 || st.obStage === 5 ? "password" : "text") + '" class="inp" style="border-radius:999px;" placeholder="' + esc(cur.ph) + '" autocomplete="off" /><button type="submit" class="btn btn-icon btn-primary shrink-0"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>' : ""
       ].join("");
 
       const feed = $("ob-feed"); feed.scrollTop = feed.scrollHeight;
@@ -322,7 +323,7 @@
       const handleAnswer = async (val) => {
         const txt = String(val || "").trim(); if (!txt) return;
         st.targetEnergy = 0.85; setTimeout(() => { st.targetEnergy = 0.16; }, 650);
-        const maskDisplay = (st.obStage === 3 || st.obStage === 4) && txt !== "I will add this later";
+        const maskDisplay = (st.obStage === 4 || st.obStage === 5) && txt !== "I will add this later";
         st.obMsgs.push({ role: "user", text: maskDisplay ? "••••••••" : txt });
 
         if (st.obStage === 0) {
@@ -331,21 +332,31 @@
           st.obStage = 1; renderAuth();
         } else if (st.obStage === 1) {
           st.obCity = txt === "Skip" ? "Quezon City" : txt;
-          st.obMsgs.push({ role: "cali", text: "Got it. How would you like me to talk with you day to day?" });
+          st.obMsgs.push({ role: "cali", text: "Which language would you prefer me to use? English is the default, or you can pick Filipino or Taglish." });
           st.obStage = 2; renderAuth();
         } else if (st.obStage === 2) {
-          st.obTone = txt;
-          st.obMsgs.push({ role: "cali", text: "Everything you share stays private on your phone. Create a lock passcode (4+ characters) to protect your space." });
+          const lowL = txt.toLowerCase();
+          st.obLang = lowL.includes("taglish") ? "Taglish" : ((lowL.includes("filipino") || lowL.includes("tagalog")) ? "Filipino" : "English");
+          const toneAsk = st.obLang === "Filipino"
+            ? "Sige! Paano mo gustong makipag-usap ako sa iyo araw-araw?"
+            : (st.obLang === "Taglish"
+              ? "Got it! How do you want me to talk with you day to day?"
+              : "Got it, we will stick to English. How would you like me to talk with you day to day?");
+          st.obMsgs.push({ role: "cali", text: toneAsk });
           st.obStage = 3; renderAuth();
         } else if (st.obStage === 3) {
+          st.obTone = txt;
+          st.obMsgs.push({ role: "cali", text: "Everything you share stays private on your phone. Create a lock passcode (4+ characters) to protect your space." });
+          st.obStage = 4; renderAuth();
+        } else if (st.obStage === 4) {
           if (txt.length < 4) { st.obMsgs.push({ role: "cali", text: "Please choose at least 4 characters so your backup stays well protected." }); renderAuth(); return; }
           st.obPass = txt;
           st.obMsgs.push({ role: "cali", text: "Last step — paste your AI key to connect my brain, or tap skip to add it later in Settings." });
-          st.obStage = 4; renderAuth();
-        } else if (st.obStage === 4) {
+          st.obStage = 5; renderAuth();
+        } else if (st.obStage === 5) {
           st.obK0 = txt === "I will add this later" ? "" : txt;
           st.obMsgs.push({ role: "cali", text: "All set, " + (st.obName || "friend") + ". Sealing your private space now..." });
-          st.obStage = 5; renderAuth();
+          st.obStage = 6; renderAuth();
         }
       };
 
@@ -353,7 +364,8 @@
       if ($("ob-form")) $("ob-form").addEventListener("submit", (e) => { e.preventDefault(); handleAnswer($("ob-inp").value); });
       if ($("ob-enter-btn")) $("ob-enter-btn").addEventListener("click", async () => {
         try {
-          const b = await window.CaliVault.initialize(st.obPass, { userName: st.obName, locationLabel: st.obCity, apiKey: st.obK0 });
+          const b = await window.CaliVault.initialize(st.obPass, { userName: st.obName, locationLabel: st.obCity, languagePref: st.obLang || "English", apiKey: st.obK0 });
+          b.profile.languagePref = st.obLang || "English";
           b.self_model.style_notes = st.obTone;
           b.profile.prefs.visualStyle = st.visualStyle;
           b.profile.prefs.paletteId = st.paletteId;
@@ -366,7 +378,7 @@
   }
 
   function resetInterview() {
-    st.obStage = 0; st.obName = ""; st.obPass = ""; st.obK0 = "";
+    st.obStage = 0; st.obName = ""; st.obLang = "English"; st.obPass = ""; st.obK0 = "";
     st.obMsgs = [
       { role: "cali", text: "Hi, I am Cali. I am here to help you stay organized, remember what matters, and look things up whenever you need." },
       { role: "cali", text: "Let us get acquainted first — what should I call you?" }
@@ -586,7 +598,7 @@ flows.map((f) => '<div class="row-item"><div class="flex-1"><div style="font-siz
         (!isPwa ? '  <div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '  <div class="sub-txt">Tip: Save your passcode in iPhone Passwords for 1-tap Face ID unlock.' + (!isStandalone && isIos ? " Tap Safari Share -> Add to Home Screen for full-screen app mode." : "") + '</div>'),
         (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:11px;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : ""),
         '  <div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div>',
-        '  <div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.0.3 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div>',
+        '  <div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.0.4 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div>',
         '</div>'
       ].join("");
     }
@@ -984,10 +996,10 @@ flows.map((f) => '<div class="row-item"><div class="flex-1"><div style="font-siz
     if ($("btn-v-rot")) $("btn-v-rot").addEventListener("click", openRotatePassDetail);
     if ($("btn-v-bio")) $("btn-v-bio").addEventListener("click", async () => { try { if (b.profile.prefs.biometricEnabled) { await window.CaliVault.disableBiometricUnlock(); toast("Turned off"); } else { await window.CaliVault.enableBiometricUnlock(); toast("Fingerprint / Face ID turned on"); } render(); } catch (e) { toast(e.message); } });
     vp.querySelectorAll("[data-sh]").forEach((x) => x.addEventListener("click", async () => { await window.CaliVault.setPrivacyShieldMode(x.getAttribute("data-sh")); toast("Updated"); render(); }));
-    if ($("btn-pick-lang")) $("btn-pick-lang").addEventListener("click", () => openCodedPicker("Preferred Language", [{"value":"English","label":"English"},{"value":"Tagalog","label":"Tagalog"},{"value":"Taglish","label":"Taglish (English + Tagalog)"},{"value":"Spanish","label":"Spanish"},{"value":"Japanese","label":"Japanese"},{"value":"Korean","label":"Korean"},{"value":"French","label":"French"},{"value":"German","label":"German"},{"value":"Auto","label":"Match whatever language I speak"}], b.profile.languagePref || "English", async (v) => { b.profile.languagePref = v; await window.CaliVault.seal(); toast("Language set to " + v); render(); }));
+    if ($("btn-pick-lang")) $("btn-pick-lang").addEventListener("click", () => openCodedPicker("Preferred Language", [{"value":"English","label":"English (Default)"},{"value":"Filipino","label":"Filipino"},{"value":"Taglish","label":"Taglish (English + Filipino)"}], b.profile.languagePref || "English", async (v) => { b.profile.languagePref = v; await window.CaliVault.seal(); toast("Language set to " + v); render(); }));
     if ($("btn-v-lock")) $("btn-v-lock").addEventListener("click", lockNow);
     if ($("btn-v-onboard")) $("btn-v-onboard").addEventListener("click", () => { st.authMode = "onboard"; resetInterview(); window.CaliVault.lock(); render(); });
-    if ($("btn-upd-chk")) $("btn-upd-chk").addEventListener("click", async () => { toast("Checking for updates..."); try { const u = await window.CaliBrain.checkGithubReleaseUpdate("1.0.0"); if (u.hasUpdate) { toast("v" + u.latestVersion + " available"); window.CaliBrain.openUrlNative(u.releaseUrl); } else toast("You are on Cali v1.0.3"); } catch (e) { toast(e.message); } });
+    if ($("btn-upd-chk")) $("btn-upd-chk").addEventListener("click", async () => { toast("Checking for updates..."); try { const u = await window.CaliBrain.checkGithubReleaseUpdate("1.0.0"); if (u.hasUpdate) { toast("v" + u.latestVersion + " available"); window.CaliBrain.openUrlNative(u.releaseUrl); } else toast("You are on Cali v1.0.4"); } catch (e) { toast(e.message); } });
   }
 
   async function loadGithubCatalog() {
@@ -1191,7 +1203,7 @@ flows.map((f) => '<div class="row-item"><div class="flex-1"><div style="font-siz
     const lang = (b.profile && b.profile.languagePref) || "English";
     const sys = forSight
       ? window.CaliBrain.getSightSystemInstruction(b, st.sightMode)
-      : ("You are Cali, a warm, capable JARVIS-like personal assistant for " + (b.profile.userName || "the user") + ". LANGUAGE RULE: Always speak strictly in " + lang + " unless asked to translate. You have FULL tool access: call build_project_or_game for HTML games/apps/pages, create_artifact for documents/files, start_deep_research for research, open_camera_guide (or offer to open the camera) when asked to check a physical item, and log_journal_entry whenever the user shares personal feelings or diary-worthy reflections. Never say you cannot build projects or open the camera.");
+      : ("You are Cali, a warm, capable JARVIS-like personal assistant for " + (b.profile.userName || "the user") + ". LANGUAGE RULE: " + (window.CaliBrain.getLanguageGuidance ? window.CaliBrain.getLanguageGuidance(b) : ("Always speak in " + lang + ".")) + " You have FULL tool access: call build_project_or_game for HTML games/apps/pages, create_artifact for documents/files, start_deep_research for research, open_camera_guide (or offer to open the camera) when asked to check a physical item, and log_journal_entry whenever the user shares personal feelings or diary-worthy reflections. Never say you cannot build projects or open the camera.");
 
     // Acquire microphone once up front
     try {
