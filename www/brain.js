@@ -237,7 +237,7 @@
         const apiKey = keys[kIdx];
         if (o.skipCoolingKeys && getKeyCooldownRemainingMs(apiKey) > 0) continue;
         const slot = kIdx === 0 ? "K0" : ("K" + kIdx);
-        emitThinking((o.labelPrefix || "Asking ") + slot + " (" + model + ")...");
+        emitThinking(o.labelPrefix ? "Working on your project..." : "Thinking...");
         // Header-only authentication (no ?key= query param)
         const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent";
         const ctrl = new AbortController();
@@ -257,7 +257,7 @@
             recordKeyHit(apiKey, res.status, res.headers.get("retry-after"));
             const errTxt = await res.text().catch(() => "");
             lastErrorMsg = model + " (HTTP " + res.status + "): " + errTxt.slice(0, 110);
-            emitThinking(slot + " hit HTTP " + res.status + " -> failing over...");
+            emitThinking("Trying backup connection...");
             if (res.status !== 429 && res.status !== 503 && res.status < 500) quotaExhausted = false;
             if (res.status === 404 || res.status === 400) break;
             await sleep(200); continue;
@@ -283,7 +283,7 @@
     const ep = brain && brain.keys && brain.keys.emergencyProvider;
     if (!imgDataUrl && ep && ep.enabled && ep.apiKey) {
       try {
-        emitThinking("Trying Emergency Backup (" + (ep.model || "OpenAI-Compat") + ")...");
+        emitThinking("Switching to backup assistant...");
         const base = String(ep.baseUrl || "https://api.groq.com/openai/v1").replace(/\/+$/, "");
         const epModel = String(ep.model || "llama-3.3-70b-versatile").trim();
         const msgs = [];
@@ -952,7 +952,7 @@
     const ck = tc.time_of_day + "|" + tc.local_date + "|" + name + "|" + brain.memory_core.nodes.length + "|" + focus;
     if (greetingCache.key === ck && Date.now() - greetingCache.at < 30 * 60 * 1000) return greetingCache.text;
     try {
-      const prompt = "You are Cali, a calm, warm personal companion. Local time: " + tc.local_time + " (" + tc.time_of_day + "). Active focus: " + (focus || "general") + ". Write ONE natural greeting (max 22 words) for " + (brain.profile.userName || "the user") + ". Plain text only.";
+      const prompt = "You are Cali, a calm, warm personal companion. Local time: " + tc.local_time + " (" + tc.time_of_day + "). Active focus: " + (focus || "general") + ". Write ONE natural greeting (max 22 words) for " + (brain.profile.userName || "the user") + ". Strictly write in " + ((brain.profile && brain.profile.languagePref) || "English") + ". Plain text only.";
       const out = await callGeminiWithFailover(brain, "", prompt, null, { preferWorker: true, plainText: true, maxTokens: 65, timeoutMs: 8000 });
       const txt = String(out.data || "").replace(/^["']|["']$/g, "").trim();
       if (txt.length > 8) { greetingCache = { key: ck, text: txt, at: Date.now() }; return txt; }
@@ -966,6 +966,7 @@
     const sysPrompt = "You are Cali performing a Proactive Screen Peek over another Android app. Briefly describe what is on screen in 1-3 crisp sentences, then ask ONE short helpful follow-up question. Return ONLY valid JSON: {\"description\":\"...\",\"question\":\"...\",\"suggested_replies\":[\"chip1\",\"chip2\",\"chip3\"]}.";
     const out = await callGeminiWithFailover(brain, sysPrompt, {
       user_name: brain.profile.userName || null,
+      preferred_language: (brain.profile && brain.profile.languagePref) || "English",
       source_app: capture.sourcePackage || "screen",
       extracted_text: String(capture.screenText || "").slice(0, 3200),
       has_image: Boolean(capture.imageDataUrl),
@@ -1001,7 +1002,7 @@
     "You are Cali — an alive, calm, self-learning personal AI companion running natively on Android.",
     'Return ONLY valid JSON: {"status":"ok|needs_confirmation","message":"...","suggested_replies":[],"actions":[{"capability":"...","params":{}}],"memory_ops":[{"op":"upsert","key":"...","value":"...","details":"...","category":"identity|preferences|goals|routines|people|rules","subcategory":"...","triggers":[]}],"self_learning":{"lesson":"","focus_update":"","reflection":""}}.',
     "CAPABILITIES: add_note({text}), add_reminder({text,due_at}), complete_item({text}), delete_item({text,reason}), log_journal_entry({title,raw_text,mood}), search_web({query}), read_clipboard({}), open_url({url}), run_speedtest({open_fast}), get_current_location({}), get_network_and_lan({scan_devices}), wake_lan_device({mac}), list_artifacts({}), read_artifact({title}), create_artifact({title,format,content}), start_deep_research({topic}), open_cali_sight({mode}) (ALWAYS use or offer open_cali_sight when the user asks to check, inspect, or look at a physical item or surroundings), get_calendar_events({days}), set_system_alarm({hour,minute,message}), control_media({action}).",
-    "Use local_clock from payload. Call search_web for live news/facts. Record newly shared user facts/preferences in memory_ops[]. Only include suggested_replies when asking a direct question."
+    "Use local_clock from payload. Call search_web for live news/facts. Record newly shared user facts/preferences in memory_ops[]. LANGUAGE RULE: Always respond strictly in the user's preferred_language from the payload (default English) unless they explicitly ask you to translate. ARTIFACT RULE: Whenever the user asks to create, write, draft, build, or generate an artifact, file, document, report, code, app, or game, you MUST emit create_artifact({title, format, content}) with the COMPLETE non-empty content in actions[]. NEVER claim you created an artifact if actions[] does not include create_artifact. AUTO-JOURNAL RULE: Be emotionally attentive and self-aware. When environment is private and the user shares personal feelings, reflections, stress, wins, gratitude, or diary-worthy life moments, proactively emit log_journal_entry({title, raw_text, mood}) and briefly mention you saved it to their private Journal. Only include suggested_replies when asking a direct question."
   ].join(" ");
 
   async function runChatTurnInner(brain, userMessage, opts) {
@@ -1019,7 +1020,7 @@
     // Local / LAN .gguf Offline Lane
     const localCfg = brain.keys && brain.keys.localLlm;
     if (localCfg && localCfg.enabled && (localCfg.preferOffline || navigator.onLine === false)) {
-      emitThinking("Asking Local .gguf LLM...");
+      emitThinking("Thinking offline...");
       const mems = retrieveRelevantMemories(brain, clean, 5);
       const loc = await callLocalLlm(brain, "You are Cali running offline via local .gguf for " + (brain.profile.userName || "the user") + ". Memories: " + mems.map((m) => m.value).join("; "), clean, { maxTokens: 1024 });
       return { response: { status: "ok", message: loc.text, suggested_replies: [] }, model: loc.model, keySlot: "LOCAL", executed: ["Local .gguf LLM"] };
@@ -1040,7 +1041,7 @@
     }
 
     // Strict 3.5s cap on live sensor pre-fetches so Chat NEVER hangs on slow networks
-    emitThinking("Checking live sensors...");
+    emitThinking("Checking details...");
     const cap = (p, fb, ms) => Promise.race([p.catch(() => fb), new Promise((r) => setTimeout(() => r(fb), ms))]);
     const [telemetry, wxBundle] = await Promise.all([
       cap(getNativeTelemetry(), { batteryPct: null, isCharging: false, networkConnected: true }, 2200),
@@ -1099,7 +1100,7 @@
         else if (act.capability === "log_journal_entry" && (o.environment || "private") === "private") { brain.workspace.journal_entries.unshift({ id: uid("jrn"), timestamp: new Date().toISOString(), title: p.title || "Reflection", raw_text: p.raw_text || clean, mood: p.mood || "Reflective" }); executed.push("Journal logged"); }
         else if (act.capability === "start_deep_research" && p.topic) { await startDeepResearch(p.topic); executed.push("Research started"); }
         else if (act.capability === "open_cali_sight") { emitUiAction("open_sight", { mode: p.mode === "confirm" ? "confirm" : "guide" }); executed.push("Cali Sight"); }
-        else if (act.capability === "create_artifact" && p.title && p.content) { await createOrUpdateArtifact(brain, p, { skipSeal: true }); executed.push("Artifact saved"); }
+        else if (act.capability === "create_artifact" && p.title && p.content) { const _a = await createOrUpdateArtifact(brain, p, { skipSeal: true }); executed.push("Project created"); if (_a) emitUiAction("open_canvas", { id: _a.id }); }
         else if (act.capability === "search_web") readRes.push({ capability: "search_web", result: await performWebSearch(p.query || clean) });
         else if (act.capability === "get_network_and_lan") readRes.push({ capability: "get_network_and_lan", result: await window.CaliBrain.getWifiAndLanInfo(p.scan_devices !== false) });
         else if (act.capability === "wake_lan_device" && p.mac) readRes.push({ capability: "wake_lan_device", result: await window.CaliBrain.wakeLanDevice(p.mac) });
@@ -1619,5 +1620,59 @@
     }
     return { ok: false, musicActive: false };
   };
+})();
+
+/* CALI_V103_BRAIN */
+(function () {
+  "use strict";
+  const B = window.CaliBrain;
+  if (!B) return;
+
+  // Add log_journal_entry to Live Voice tools so Voice can auto-journal personal reflections too
+  if (Array.isArray(B.LIVE_VOICE_TOOLS) && B.LIVE_VOICE_TOOLS[0] && Array.isArray(B.LIVE_VOICE_TOOLS[0].functionDeclarations)) {
+    const decls = B.LIVE_VOICE_TOOLS[0].functionDeclarations;
+    if (!decls.some((d) => d.name === "log_journal_entry")) {
+      decls.push({
+        name: "log_journal_entry",
+        description: "Save a personal reflection, emotional check-in, or meaningful life update into the user's private Journal.",
+        parameters: {
+          type: "OBJECT",
+          properties: {
+            title: { type: "STRING" },
+            raw_text: { type: "STRING" },
+            mood: { type: "STRING" }
+          },
+          required: ["raw_text"]
+        }
+      });
+    }
+  }
+
+  const prevExec = B.executeVoiceTool.bind(B);
+  B.executeVoiceTool = async function (name, args) {
+    const a = args || {};
+    const brain = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    if (name === "log_journal_entry" && brain && a.raw_text) {
+      brain.workspace.journal_entries.unshift({
+        id: "jrn_" + Date.now(),
+        timestamp: new Date().toISOString(),
+        title: String(a.title || "Reflection").slice(0, 48),
+        raw_text: String(a.raw_text).trim(),
+        mood: String(a.mood || "Reflective")
+      });
+      await window.CaliVault.seal();
+      return { result: { ok: true, saved_to_journal: true }, mutated: true, label: "Saved to Journal" };
+    }
+    return await prevExec(name, a);
+  };
+
+  // Enforce preferred language on Camera Guide (Cali Sight) instructions
+  const prevSightInst = B.getSightSystemInstruction;
+  if (typeof prevSightInst === "function") {
+    B.getSightSystemInstruction = function (brain, mode) {
+      const lang = (brain && brain.profile && brain.profile.languagePref) || "English";
+      return prevSightInst(brain, mode) + " LANGUAGE: Always speak and respond strictly in " + lang + ".";
+    };
+  }
 })();
 

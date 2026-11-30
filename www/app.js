@@ -1,5 +1,5 @@
 /**
- * Cali v1.0.2 — Cross-Platform Consumer App Controller (www/app.js)
+ * Cali v1.0.3 — Cross-Platform Consumer App Controller (www/app.js)
  * Works identically on Android (.apk) and iOS (.ipa).
  */
 (function () {
@@ -41,7 +41,7 @@
       { role: "cali", text: "Let us get acquainted first — what should I call you?" }
     ],
     pillar: "home", homeTab: "tasks", memTab: "saved", createTab: "projects", setTab: isPwa ? "ai" : "devices",
-    visualStyle: (() => { try { return JSON.parse(localStorage.getItem("cali_ui_appearance") || "{}").visualStyle || "ferrofluid"; } catch { return "ferrofluid"; } })(), paletteId: (() => { try { return JSON.parse(localStorage.getItem("cali_ui_appearance") || "{}").paletteId || "stenn"; } catch { return "stenn"; } })(), helperQuery: "", liveMicLevel: 0,
+    visualStyle: (() => { try { return JSON.parse(localStorage.getItem("cali_ui_appearance") || "{}").visualStyle || "ferrofluid"; } catch { return "ferrofluid"; } })(), paletteId: (() => { try { return JSON.parse(localStorage.getItem("cali_ui_appearance") || "{}").paletteId || "stenn"; } catch { return "stenn"; } })(), helperQuery: "", liveMicLevel: 0, caliSpeakLevel: 0, rtTrig: "wifi_ssid", rtAct: "stealth_quiet",
     privacy: "private", stealth: false, popupMode: false, hudWakeLock: null,
     ov: { overlayGranted: false, orbRunning: false, isPopup: false, ringerSilent: false, dndActive: false },
     iosRefresh: null,
@@ -58,7 +58,7 @@
 
   let liveWs = null, micCtx = null, playCtx = null, micStream = null, micProc = null, micSink = null, nextPlay = 0, voiceReady = false, resumeHandle = "";
   let sightStream = null, sightTrack = null, sightTimer = null, sightPrevGray = null;
-  let animT = 0;
+  let animT = 0, caliSpeakQueue = [];
 
   function esc(s) { return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
   function toast(msg) {
@@ -119,7 +119,7 @@
     const p = getPalette();
     const cx = w * 0.5, cy = isExtendedHorizon ? h * 0.36 : h * 0.5;
     const px = st.ptr.x * w, py = st.ptr.y * h;
-    const vm = (st.voiceOpen && st.voiceMicOn) ? Math.min(1.25, 0.35 + (st.liveMicLevel || 0) * 3.2 + 0.22 * Math.sin(animT * 8)) : (st.chatLoading ? 0.48 + 0.2 * Math.sin(animT * 6) : 0.08);
+    const vm = st.voiceOpen ? Math.min(1.3, (st.caliSpeakLevel || 0) * 3.8) : (st.chatLoading ? 0.38 + 0.16 * Math.sin(animT * 6) : 0.06);
 
     if (st.visualStyle === "ferrofluid") {
       const glow = ctx.createRadialGradient(cx, cy, 8, cx, cy, Math.min(w, h) * 0.6);
@@ -197,6 +197,15 @@
       if (!document.hidden) {
         animT += 0.016;
         st.energy += (st.targetEnergy - st.energy) * 0.08;
+        if (playCtx && caliSpeakQueue.length) {
+          const nowT = playCtx.currentTime;
+          caliSpeakQueue = caliSpeakQueue.filter((seg) => seg.end > nowT);
+          const activeSeg = caliSpeakQueue.find((seg) => nowT >= seg.start && nowT <= seg.end);
+          const targetSpk = activeSeg ? activeSeg.rms : 0;
+          st.caliSpeakLevel += (targetSpk - st.caliSpeakLevel) * (targetSpk > st.caliSpeakLevel ? 0.35 : 0.14);
+        } else {
+          st.caliSpeakLevel *= 0.85;
+        }
         const homeCvs = $("stage-canvas");
         if (homeCvs) drawLivingCanvas(homeCvs, st.visualStyle === "horizon");
         const obCvs = $("ob-stage-canvas");
@@ -292,7 +301,7 @@
       root.innerHTML = [
         '<div class="overlay-head">',
         '  <span class="s-title">Getting to know you</span>',
-        (st.hasVault ? '<button id="btn-back-unlock" type="button" class="btn btn-sm">Back to Unlock</button>' : '<span class="pill">Cali v1.0.2</span>'),
+        (st.hasVault ? '<button id="btn-back-unlock" type="button" class="btn btn-sm">Back to Unlock</button>' : '<span class="pill">Cali v1.0.3</span>'),
         '</div>',
         '<div style="height:140px;width:100%;flex-shrink:0;border-bottom:1px solid var(--border-sub);"><canvas id="ob-stage-canvas" style="width:100%;height:100%;display:block;"></canvas></div>',
         '<div id="ob-feed" class="overlay-body no-scroll">' + st.obMsgs.map((m) => '<div class="bubble ' + (m.role === "user" ? "bubble-user" : "bubble-cali") + '">' + esc(m.text) + '</div>').join("") + '</div>',
@@ -443,7 +452,7 @@
     const sharedCnt = nodes.filter((n) => n.scope === "shared").length;
     const body = st.memTab === "saved" ? [
       '<div class="card stack">',
-      '  <div style="position:relative;height:195px;border-radius:16px;background:#07060C;border:1px solid var(--border-sub);overflow:hidden;"><canvas id="jarvis-core-canvas" style="width:100%;height:100%;display:block;"></canvas><div style="position:absolute;top:10px;left:12px;font-size:10.5px;font-weight:500;color:var(--hi);">Memory Core • ' + nodes.length + ' Saved</div></div>',
+      '  <div class="whisper-core-box"><canvas id="jarvis-core-canvas"></canvas><button id="btn-core-reset" type="button" class="core-reset-btn">Reset</button><div class="core-zoom-stack"><button id="btn-core-zin" type="button" class="core-ctrl-btn" aria-label="Zoom In">+</button><button id="btn-core-zout" type="button" class="core-ctrl-btn" aria-label="Zoom Out">&minus;</button></div></div>',
       '  <div class="flex justify-between items-center gap-2"><div><div class="s-title">What Cali Knows</div><div class="sub-txt">Facts &amp; preferences remembered for you</div></div><button id="btn-tidy-mem" type="button" class="btn btn-sm btn-soft shrink-0">Tidy Up</button></div>',
       '  <form id="mem-add-form" class="flex gap-15"><input id="mem-add-inp" class="inp inp-sm flex-1" placeholder="Teach Cali something new..." /><button type="submit" class="btn btn-sm btn-primary shrink-0">Save</button></form>',
       nodes.length ? nodes.slice(0, 25).map((n) => '<button type="button" data-open-node="' + esc(n.id) + '" class="row-item w-full" style="text-align:left;"><div class="flex-1"><div style="font-size:12.5px;font-weight:500;" class="truncate">' + esc(n.value) + '</div><div class="text-mut" style="font-size:10.5px;text-transform:capitalize;">' + esc(n.category || "personal") + '</div></div><span class="pill ' + (n.scope === "shared" ? "pill-ok" : "") + '">' + (n.scope === "shared" ? "Shared" : "Private") + '</span></button>').join("") : '<p class="sub-txt">Nothing saved yet. Chat with Cali or add a preference above.</p>',
@@ -508,9 +517,9 @@
 '  <div><div class="s-title">Automatic Routines</div><div class="sub-txt">Tell Cali what to do automatically when something happens</div></div>',
 '  <div class="flex wrap gap-15"><button type="button" class="btn btn-sm btn-soft" data-rt-preset="bedtime">+ Bedtime Wind-Down</button><button type="button" class="btn btn-sm btn-soft" data-rt-preset="lowbatt">+ Low Battery Saver</button><button type="button" class="btn btn-sm btn-soft" data-rt-preset="morning">+ Morning Voice</button></div>',
 '  <input id="fl-name" class="inp inp-sm" placeholder="Give your routine a simple name (e.g. Bedtime)" />',
-'  <label class="stack" style="gap:3px;"><span class="sub-txt">When this happens...</span><select id="fl-trig" class="inp inp-sm"><option value="wifi_ssid">I connect to a Wi-Fi network</option><option value="battery_below">My battery drops below %</option><option value="geofence">I arrive at my current place</option><option value="nfc_tag">I tap an NFC sticker</option><option value="manual">Only when I tap Run</option></select></label>',
+'  <div class="stack" style="gap:3px;"><span class="sub-txt">When this happens...</span><button id="btn-pick-trig" type="button" class="select-btn"><span>' + esc(([{"value":"wifi_ssid","label":"I connect to a Wi-Fi network"},{"value":"battery_below","label":"My battery drops below %"},{"value":"geofence","label":"I arrive at my current place"},{"value":"nfc_tag","label":"I tap an NFC sticker"},{"value":"manual","label":"Only when I tap Run"}].find((x) => x.value === st.rtTrig) || { label: "Choose trigger" }).label) + '</span><span>▾</span></button></div>',
 '  <input id="fl-tval" class="inp inp-sm" placeholder="Wi-Fi name or battery % (e.g. 20)" />',
-'  <label class="stack" style="gap:3px;"><span class="sub-txt">Cali should...</span><select id="fl-act" class="inp inp-sm"><option value="stealth_quiet">Turn on Dim Night Mode</option><option value="wake_lan">Wake up my home computer</option><option value="open_voice">Start a Voice Chat</option><option value="open_sight">Open Camera Guide</option><option value="media_play_pause">Play or pause music</option><option value="set_alarm">Set a morning alarm</option></select></label>',
+'  <div class="stack" style="gap:3px;"><span class="sub-txt">Cali should...</span><button id="btn-pick-act" type="button" class="select-btn"><span>' + esc(([{"value":"stealth_quiet","label":"Turn on Dim Night Mode"},{"value":"wake_lan","label":"Wake up my home computer"},{"value":"open_voice","label":"Start a Voice Chat"},{"value":"open_sight","label":"Open Camera Guide"},{"value":"media_play_pause","label":"Play or pause music"},{"value":"set_alarm","label":"Set a morning alarm"}].find((x) => x.value === st.rtAct) || { label: "Choose action" }).label) + '</span><span>▾</span></button></div>',
 '  <input id="fl-aval" class="inp inp-sm" placeholder="Optional detail (e.g. 07:00 for alarm)" />',
 '  <div class="grid-2"><button id="btn-fl-gps" type="button" class="btn btn-sm">Use Where I Am Now</button><button id="btn-fl-add" type="button" class="btn btn-sm btn-primary">Save Routine</button></div>',
 flows.map((f) => '<div class="row-item"><div class="flex-1"><div style="font-size:12.5px;font-weight:500;" class="truncate">' + esc(f.name) + '</div></div><div class="flex gap-1"><button type="button" data-fl-run="' + esc(f.id) + '" class="btn btn-sm btn-soft">Run</button><button type="button" data-fl-tog="' + esc(f.id) + '" class="btn btn-sm ' + (f.enabled ? "btn-primary" : "") + '">' + (f.enabled ? "On" : "Off") + '</button></div></div>').join(""),
@@ -566,6 +575,7 @@ flows.map((f) => '<div class="row-item"><div class="flex-1"><div style="font-siz
         '  <div class="flex gap-2 no-scroll" style="overflow-x:auto;padding:4px 2px;">' + PALETTES.map((pal) => '<button type="button" class="swatch-btn ' + (st.paletteId === pal.id ? "active" : "") + '" data-pal="' + pal.id + '" title="' + esc(pal.name) + '" style="background:' + pal.pri + ';"></button>').join("") + '</div>',
         '  <div class="sub-txt">Active palette: <strong>' + esc(getPalette().name) + '</strong></div>',
         '</div>',
+        '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Preferred Language</div><div class="sub-txt">Used across Voice, Chat, Camera &amp; Greetings</div></div></div><button id="btn-pick-lang" type="button" class="select-btn"><span>' + esc(b.profile.languagePref || "English") + '</span><span>▾</span></button></div>',
         iosCard,
         '<div class="card stack">',
         '  <div class="flex justify-between items-center"><div><div class="s-title">Private Backup</div><div class="sub-txt">Saved securely on your device</div></div><span class="pill pill-ok">Protected</span></div>',
@@ -576,7 +586,7 @@ flows.map((f) => '<div class="row-item"><div class="flex-1"><div style="font-siz
         (!isPwa ? '  <div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '  <div class="sub-txt">Tip: Save your passcode in iPhone Passwords for 1-tap Face ID unlock.' + (!isStandalone && isIos ? " Tap Safari Share -> Add to Home Screen for full-screen app mode." : "") + '</div>'),
         (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:11px;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : ""),
         '  <div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div>',
-        '  <div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.0.2 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div>',
+        '  <div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.0.3 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div>',
         '</div>'
       ].join("");
     }
@@ -590,7 +600,7 @@ flows.map((f) => '<div class="row-item"><div class="flex-1"><div style="font-siz
     applyThemeTokens();
     renderAuth();
     const b = window.CaliVault.getBrain(); if (!b) return;
-    $("hdr-sub").textContent = st.weather ? (st.weather.location + ", " + st.weather.temp + "°C") : ((b.profile.location && b.profile.location.label) || "Ready");
+    if ($("hdr-sub")) $("hdr-sub").textContent = "";
     $("lbl-privacy").textContent = st.privacy === "private" ? "Private" : "Shared";
     $("qr-orb").classList.toggle("on", Boolean(st.ov && st.ov.orbRunning));
     $("qr-orb-lbl").textContent = (st.ov && st.ov.orbRunning) ? "On" : "Bubble";
@@ -614,46 +624,209 @@ flows.map((f) => '<div class="row-item"><div class="flex-1"><div style="font-siz
 
   
   let coreRafId = null;
+  const coreCam = { zoom: 1.0, targetZoom: 1.0, rotX: 0.28, rotY: 0.4, velX: 0, velY: 0.0025 };
+
+  function shadeHex(hex, factor) {
+    const c = hexRgb(hex);
+    return "rgb(" + Math.min(255, Math.round(c[0] * factor)) + "," + Math.min(255, Math.round(c[1] * factor)) + "," + Math.min(255, Math.round(c[2] * factor)) + ")";
+  }
+
   function startCoreCanvas(b) {
     if (coreRafId) { cancelAnimationFrame(coreRafId); coreRafId = null; }
     const cvs = $("jarvis-core-canvas"); if (!cvs) return;
     const ctx = cvs.getContext("2d"), dpr = Math.min(2, window.devicePixelRatio || 1);
-    const w = Math.max(10, cvs.clientWidth), h = Math.max(10, cvs.clientHeight);
-    cvs.width = Math.round(w * dpr); cvs.height = Math.round(h * dpr);
+    const W = Math.max(10, cvs.clientWidth), H = Math.max(10, cvs.clientHeight);
+    cvs.width = Math.round(W * dpr); cvs.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
     const p = getPalette();
-    const nodes = (b.memory_core && b.memory_core.nodes) || [];
-    const orbs = Array.from({ length: Math.max(6, Math.min(16, nodes.length || 8)) }, (_, i) => ({
-      a: i * 1.15, r: 42 + (i % 3) * 16, y: ((i % 3) - 1) * 15, col: [p.hi, "#34D399", "#38BDF8", "#F5C469", "#FB7185"][i % 5]
-    }));
-    let ct = 0;
+    const midHex = p.pri, hiHex = p.hi, hotHex = "#FFFFFF";
+    const mems = (b.memory_core && b.memory_core.nodes) || [];
+
+    // Deterministic PRNG for artistic Whisper Core geometry
+    let sd = 421337;
+    const rnd = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
+
+    const anchors = mems.slice(0, 28).map((mem, i) => {
+      const phi = Math.acos(1 - (2 * (i + 0.5)) / Math.max(1, Math.min(28, mems.length)));
+      const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+      const r = 0.54 + (i % 3) * 0.20;
+      return { mem, x: Math.sin(phi) * Math.cos(theta) * r, y: Math.cos(phi) * r, z: Math.sin(phi) * Math.sin(theta) * r, seed: rnd() * 6.28 };
+    });
+    const dust = Array.from({ length: 180 }, () => {
+      const u = rnd() * 2 - 1, a = rnd() * 6.28, s = Math.sqrt(1 - u * u);
+      const r = rnd() < 0.72 ? (0.84 + rnd() * 0.22) : (0.18 + rnd() * 0.34);
+      return { x: s * Math.cos(a) * r, y: u * r, z: s * Math.sin(a) * r, sz: 0.7 + rnd() * 1.6, tw: rnd() * 6.28, bright: rnd() > 0.78 };
+    });
+    const ticks = Array.from({ length: 96 }, (_, i) => {
+      const phi = Math.acos(1 - (2 * (i + 0.5)) / 96), th = Math.PI * (1 + Math.sqrt(5)) * i;
+      const r1 = 0.87 + rnd() * 0.08, r2 = r1 + 0.06 + rnd() * 0.13;
+      return { dx: Math.sin(phi) * Math.cos(th), dy: Math.cos(phi), dz: Math.sin(phi) * Math.sin(th), r1, r2, a: 0.2 + rnd() * 0.5 };
+    });
+    const spokes = Array.from({ length: 14 }, (_, i) => {
+      const phi = Math.acos(1 - (2 * (i + 0.5)) / 14), th = Math.PI * (1 + Math.sqrt(5)) * i + 0.4;
+      return { dx: Math.sin(phi) * Math.cos(th), dy: Math.cos(phi), dz: Math.sin(phi) * Math.sin(th), ph: rnd() * 6.28 };
+    });
+    const rings = [
+      { r: 0.24, tx: 0.25, ty: 0.1, tz: 0.2, sp: 0.45, seg: 5, w: 2.0, br: 0.95 },
+      { r: 0.42, tx: 1.05, ty: -0.35, tz: 0.5, sp: -0.30, seg: 7, w: 1.5, br: 0.75 },
+      { r: 0.64, tx: -0.78, ty: 0.65, tz: -0.25, sp: 0.22, seg: 9, w: 1.3, br: 0.62 },
+      { r: 0.88, tx: 0.52, ty: 1.12, tz: 0.68, sp: -0.16, seg: 12, w: 1.1, br: 0.50 }
+    ];
+
+    const ringPt = (r, a, rx, ry, rz) => {
+      const x = Math.cos(a) * r, y = Math.sin(a) * r;
+      const y1 = y * Math.cos(rx), z1 = y * Math.sin(rx);
+      const x2 = x * Math.cos(ry) + z1 * Math.sin(ry), z2 = -x * Math.sin(ry) + z1 * Math.cos(ry);
+      return [x2 * Math.cos(rz) - y1 * Math.sin(rz), x2 * Math.sin(rz) + y1 * Math.cos(rz), z2];
+    };
+    const proj = (x, y, z, cx, cy, sc) => {
+      const cY = Math.cos(coreCam.rotY), sY = Math.sin(coreCam.rotY), cX = Math.cos(coreCam.rotX), sX = Math.sin(coreCam.rotX);
+      const x1 = x * cY - z * sY, z1 = x * sY + z * cY;
+      const y2 = y * cX - z1 * sX, z2 = y * sX + z1 * cX;
+      const persp = 3.1 / Math.max(0.4, 3.1 - z2 * 0.95);
+      return { x: cx + x1 * sc * coreCam.zoom * persp, y: cy + y2 * sc * coreCam.zoom * persp, z: z2, p: persp };
+    };
+
+    let hitNodes = [], ct = 0;
+    const ptrs = new Map();
+    let lastPinch = null, moved = false, downPt = null, prevPt = null;
+
+    cvs.onpointerdown = (e) => { cvs.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = false; downPt = { x: e.clientX, y: e.clientY }; prevPt = { x: e.clientX, y: e.clientY }; lastPinch = null; };
+    cvs.onpointermove = (e) => {
+      if (!ptrs.has(e.pointerId)) return;
+      ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (ptrs.size === 2) {
+        const arr = Array.from(ptrs.values()), d = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
+        if (lastPinch !== null) coreCam.targetZoom = Math.max(0.6, Math.min(2.8, coreCam.targetZoom * (d / lastPinch)));
+        lastPinch = d; moved = true; return;
+      }
+      if (prevPt) {
+        const dx = e.clientX - prevPt.x, dy = e.clientY - prevPt.y;
+        if (Math.hypot(e.clientX - downPt.x, e.clientY - downPt.y) > 7) moved = true;
+        coreCam.velY = dx * 0.0085; coreCam.velX = dy * 0.0085;
+        coreCam.rotY += coreCam.velY; coreCam.rotX = Math.max(-1.25, Math.min(1.25, coreCam.rotX + coreCam.velX));
+        prevPt = { x: e.clientX, y: e.clientY };
+      }
+    };
+    cvs.onpointerup = (e) => {
+      ptrs.delete(e.pointerId);
+      if (ptrs.size < 2) lastPinch = null;
+      if (!moved && downPt) {
+        const rect = cvs.getBoundingClientRect(), tx = e.clientX - rect.left, ty = e.clientY - rect.top;
+        let best = null, bestD = 30;
+        for (let i = hitNodes.length - 1; i >= 0; i--) {
+          const d = Math.hypot(hitNodes[i].x - tx, hitNodes[i].y - ty);
+          if (d < bestD) { bestD = d; best = hitNodes[i]; }
+        }
+        if (best && best.mem) openNodeDetail(best.mem.id);
+      }
+      if (ptrs.size === 0) { prevPt = null; downPt = null; }
+    };
+    if ($("btn-core-zin")) $("btn-core-zin").onclick = () => { coreCam.targetZoom = Math.min(2.8, coreCam.targetZoom * 1.28); };
+    if ($("btn-core-zout")) $("btn-core-zout").onclick = () => { coreCam.targetZoom = Math.max(0.6, coreCam.targetZoom * 0.78); };
+    if ($("btn-core-reset")) $("btn-core-reset").onclick = () => { coreCam.targetZoom = 1.0; coreCam.rotX = 0.28; coreCam.rotY = 0.4; coreCam.velX = 0; coreCam.velY = 0.0025; };
+
     const draw = () => {
       if (document.hidden || st.pillar !== "memory" || st.memTab !== "saved" || !$("jarvis-core-canvas")) { coreRafId = null; return; }
-      const cx = w / 2, cy = h / 2;
-      ctx.clearRect(0, 0, w, h); ct += 0.013;
-      ctx.save(); ctx.translate(cx, cy); ctx.rotate(ct * 0.28);
-      for (let i = 0; i < 60; i++) {
-        const ang = (i / 60) * Math.PI * 2;
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(ang) * (i % 5 === 0 ? 64 : 68), Math.sin(ang) * (i % 5 === 0 ? 64 : 68));
-        ctx.lineTo(Math.cos(ang) * 72, Math.sin(ang) * 72);
-        ctx.strokeStyle = i % 5 === 0 ? rgba(p.hi, 0.58) : rgba(p.hi, 0.18);
-        ctx.stroke();
-      }
-      ctx.restore();
-      orbs.forEach((o) => {
-        const x = cx + Math.cos(o.a + ct * 0.65) * o.r, y = cy + Math.sin(o.a + ct * 0.65) * (o.r * 0.42) + o.y;
-        const g = ctx.createRadialGradient(x, y, 0, x, y, 9);
-        g.addColorStop(0, o.col); g.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#FFFFFF"; ctx.beginPath(); ctx.arc(x, y, 2, 0, Math.PI * 2); ctx.fill();
+      ct += 0.014;
+      coreCam.zoom += (coreCam.targetZoom - coreCam.zoom) * 0.12;
+      coreCam.rotY += coreCam.velY;
+      coreCam.rotX = Math.max(-1.25, Math.min(1.25, coreCam.rotX + coreCam.velX));
+      coreCam.velX *= 0.92;
+      coreCam.velY = coreCam.velY * 0.96 + 0.0022 * 0.04;
+
+      const cx = W * 0.5, cy = H * 0.5, sc = Math.min(W, H) * 0.38;
+      ctx.globalCompositeOperation = "source-over";
+      ctx.fillStyle = "#040308";
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = "lighter";
+
+      const bloom = ctx.createRadialGradient(cx, cy, 4, cx, cy, sc * 1.45 * coreCam.zoom);
+      bloom.addColorStop(0, rgba(midHex, 0.38));
+      bloom.addColorStop(0.45, rgba(midHex, 0.14));
+      bloom.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = bloom; ctx.fillRect(0, 0, W, H);
+
+      ticks.forEach((tk, idx) => {
+        const p1 = proj(tk.dx * tk.r1, tk.dy * tk.r1, tk.dz * tk.r1, cx, cy, sc);
+        const p2 = proj(tk.dx * tk.r2, tk.dy * tk.r2, tk.dz * tk.r2, cx, cy, sc);
+        ctx.strokeStyle = rgba(idx % 5 === 0 ? hiHex : midHex, Math.max(0.04, (p1.z + 1.1) * 0.28) * tk.a);
+        ctx.lineWidth = idx % 7 === 0 ? 1.4 : 0.8;
+        ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
       });
-      const pr = 14 + Math.sin(ct * 2.5) * 2.5, cg = ctx.createRadialGradient(cx, cy, 2, cx, cy, pr * 2.2);
-      cg.addColorStop(0, "#FFFFFF"); cg.addColorStop(0.42, rgba(p.hi, 0.6)); cg.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(cx, cy, pr * 2.2, 0, Math.PI * 2); ctx.fill();
+
+      rings.forEach((rg, rIdx) => {
+        const rot = ct * rg.sp, segArc = (Math.PI * 2) / rg.seg;
+        for (let s = 0; s < rg.seg; s++) {
+          const a0 = s * segArc + rot, a1 = a0 + segArc * 0.62;
+          ctx.beginPath(); let avgZ = 0;
+          for (let k = 0; k <= 8; k++) {
+            const pt = ringPt(rg.r, a0 + ((a1 - a0) * k) / 8, rg.tx, rg.ty, rg.tz);
+            const pr = proj(pt[0], pt[1], pt[2], cx, cy, sc);
+            avgZ += pr.z; if (k === 0) ctx.moveTo(pr.x, pr.y); else ctx.lineTo(pr.x, pr.y);
+          }
+          const a = Math.max(0.06, (avgZ / 9 + 1.15) * 0.34) * rg.br;
+          ctx.strokeStyle = rgba(midHex, a * 0.55); ctx.lineWidth = rg.w + 2; ctx.stroke();
+          ctx.strokeStyle = rgba(rIdx === 0 ? hotHex : hiHex, a * 0.9); ctx.lineWidth = rg.w * 0.65; ctx.stroke();
+        }
+      });
+
+      spokes.forEach((sp, i) => {
+        const p0 = proj(sp.dx * 0.16, sp.dy * 0.16, sp.dz * 0.16, cx, cy, sc);
+        const p1 = proj(sp.dx * 0.98, sp.dy * 0.98, sp.dz * 0.98, cx, cy, sc);
+        const a = Math.max(0.04, ((p0.z + p1.z) * 0.5 + 1.1) * 0.22) * (0.55 + 0.45 * Math.sin(ct * 2.1 + sp.ph));
+        ctx.strokeStyle = rgba(i % 3 === 0 ? hiHex : midHex, a); ctx.lineWidth = 0.95;
+        ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+      });
+
+      dust.forEach((d) => {
+        const pr = proj(d.x, d.y, d.z, cx, cy, sc);
+        const a = Math.max(0.03, (pr.z + 1.1) * 0.32) * (0.45 + 0.55 * Math.sin(ct * 2.4 + d.tw));
+        ctx.fillStyle = rgba(d.bright ? hotHex : hiHex, a);
+        ctx.beginPath(); ctx.arc(pr.x, pr.y, d.sz * Math.min(1.4, pr.p * 0.85), 0, Math.PI * 2); ctx.fill();
+      });
+
+      const cP = (14 + Math.sin(ct * 2.8) * 2.2) * Math.min(1.45, coreCam.zoom);
+      const ng = ctx.createRadialGradient(cx, cy, 1, cx, cy, cP * 3.0);
+      ng.addColorStop(0, hotHex); ng.addColorStop(0.26, rgba(hiHex, 0.85)); ng.addColorStop(0.58, rgba(midHex, 0.35)); ng.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = ng; ctx.beginPath(); ctx.arc(cx, cy, cP * 3.0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = rgba(hotHex, 0.88); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(cx, cy, cP * 0.72, 0, Math.PI * 2); ctx.stroke();
+
+      // Project & draw non-circular Vertical Light Slivers (Whisper Core DNA — zero labels, zero rainbow)
+      const projected = anchors.map((a) => { const pr = proj(a.x, a.y, a.z, cx, cy, sc); return { mem: a.mem, x: pr.x, y: pr.y, z: pr.z, p: pr.p, seed: a.seed }; });
+      const sorted = projected.sort((a, b) => a.z - b.z);
+      hitNodes = sorted;
+      sorted.forEach((n) => {
+        const alpha = Math.min(1, 0.42 + (n.z + 1) * 0.34);
+        const sz = 7.5 * Math.min(1.5, n.p * 0.88) * Math.min(1.3, Math.sqrt(coreCam.zoom));
+        const fg = ctx.createRadialGradient(n.x, n.y, 0.5, n.x, n.y, sz * 2.6);
+        fg.addColorStop(0, rgba(hiHex, 0.65 * alpha)); fg.addColorStop(0.4, rgba(midHex, 0.3 * alpha)); fg.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(n.x, n.y, sz * 2.6, 0, Math.PI * 2); ctx.fill();
+        const bw = Math.max(2.6, sz * 0.36), bh = sz * 1.85;
+        ctx.fillStyle = rgba(hotHex, alpha);
+        ctx.beginPath(); ctx.roundRect(n.x - bw / 2, n.y - bh / 2, bw, bh, bw / 2); ctx.fill();
+      });
+
+      ctx.globalCompositeOperation = "source-over";
       coreRafId = requestAnimationFrame(draw);
     };
     coreRafId = requestAnimationFrame(draw);
+  }
+
+  // Coded Poppins Custom Picker Helper (replaces native Android <select>)
+  function openCodedPicker(title, options, currentVal, onSelect) {
+    const root = $("overlay-picker"); if (!root) return;
+    root.classList.remove("hidden");
+    root.innerHTML = '<div class="picker-sheet"><div class="grab-handle"></div><div class="flex justify-between items-center" style="margin-bottom:4px;"><span class="s-title">' + esc(title) + '</span><button id="pk-close" type="button" class="btn btn-sm">Close</button></div><div class="stack no-scroll" style="overflow-y:auto;">' +
+      options.map((o) => '<button type="button" class="picker-opt ' + (o.value === currentVal ? "selected" : "") + '" data-pk-val="' + esc(o.value) + '"><span>' + esc(o.label) + '</span>' + (o.value === currentVal ? '<span>✓</span>' : '') + '</button>').join("") +
+      '</div></div>';
+    const closePk = () => { root.classList.add("hidden"); root.innerHTML = ""; };
+    root.onclick = (e) => { if (e.target === root) closePk(); };
+    $("pk-close").onclick = closePk;
+    root.querySelectorAll("[data-pk-val]").forEach((btn) => {
+      btn.onclick = () => { const v = btn.getAttribute("data-pk-val"); closePk(); onSelect(v); };
+    });
   }
 
   function bindViewportEvents(b) {
@@ -750,8 +923,10 @@ flows.map((f) => '<div class="row-item"><div class="flex-1"><div style="font-siz
     // Settings handlers
     if ($("btn-lan-scan")) $("btn-lan-scan").addEventListener("click", async () => { st.lanScanning = true; render(); const r = await window.CaliBrain.getWifiAndLanInfo(true); st.lanWifi = r.wifi; st.lanDevices = r.devices || []; st.lanScanning = false; toast("Found " + st.lanDevices.length + " device(s)"); render(); });
     vp.querySelectorAll("[data-open-lan]").forEach((x) => x.addEventListener("click", () => openLanDetail(x.getAttribute("data-open-lan"))));
-    if ($("btn-fl-gps")) $("btn-fl-gps").addEventListener("click", () => { const loc = b.profile.location; if (loc && loc.lat) { $("fl-trig").value = "geofence"; $("fl-tval").value = loc.lat.toFixed(5) + "," + loc.lon.toFixed(5) + ",200"; toast("Filled current location"); } });
-    if ($("btn-fl-add")) $("btn-fl-add").addEventListener("click", async () => { const name = ($("fl-name").value || "").trim(); if (!name) return toast("Enter a name"); b.workspace.flows.unshift({ id: "fl_" + Date.now(), name, enabled: true, triggerType: $("fl-trig").value, triggerValue: $("fl-tval").value.trim(), actionType: $("fl-act").value, actionValue: $("fl-aval").value.trim(), lastRunAt: null }); await window.CaliVault.seal(); render(); toast("Routine added"); });
+    if ($("btn-pick-trig")) $("btn-pick-trig").addEventListener("click", () => openCodedPicker("When this happens...", [{"value":"wifi_ssid","label":"I connect to a Wi-Fi network"},{"value":"battery_below","label":"My battery drops below %"},{"value":"geofence","label":"I arrive at my current place"},{"value":"nfc_tag","label":"I tap an NFC sticker"},{"value":"manual","label":"Only when I tap Run"}], st.rtTrig, (v) => { st.rtTrig = v; render(); }));
+    if ($("btn-pick-act")) $("btn-pick-act").addEventListener("click", () => openCodedPicker("Cali should...", [{"value":"stealth_quiet","label":"Turn on Dim Night Mode"},{"value":"wake_lan","label":"Wake up my home computer"},{"value":"open_voice","label":"Start a Voice Chat"},{"value":"open_sight","label":"Open Camera Guide"},{"value":"media_play_pause","label":"Play or pause music"},{"value":"set_alarm","label":"Set a morning alarm"}], st.rtAct, (v) => { st.rtAct = v; render(); }));
+    if ($("btn-fl-gps")) $("btn-fl-gps").addEventListener("click", () => { const loc = b.profile.location; if (loc && loc.lat) { st.rtTrig = "geofence"; render(); if ($("fl-tval")) $("fl-tval").value = loc.lat.toFixed(5) + "," + loc.lon.toFixed(5) + ",200"; toast("Filled current location"); } });
+    if ($("btn-fl-add")) $("btn-fl-add").addEventListener("click", async () => { const name = ($("fl-name").value || "").trim(); if (!name) return toast("Enter a name"); b.workspace.flows.unshift({ id: "fl_" + Date.now(), name, enabled: true, triggerType: st.rtTrig, triggerValue: $("fl-tval").value.trim(), actionType: st.rtAct, actionValue: $("fl-aval").value.trim(), lastRunAt: null }); await window.CaliVault.seal(); render(); toast("Routine added"); });
     vp.querySelectorAll("[data-fl-run]").forEach((x) => x.addEventListener("click", async () => { const r = await window.CaliBrain.runCaliFlow(x.getAttribute("data-fl-run")); toast(r.detail || "Done"); }));
     vp.querySelectorAll("[data-fl-tog]").forEach((x) => x.addEventListener("click", async () => { const f = b.workspace.flows.find((i) => i.id === x.getAttribute("data-fl-tog")); if (f) { f.enabled = !f.enabled; await window.CaliVault.seal(); render(); } }));
     if ($("wbg-en")) $("wbg-en").addEventListener("change", async () => { b.workspace.watcherBgEnabled = $("wbg-en").checked; await window.CaliVault.seal(); await window.CaliBrain.syncWatchersToWorkManager(); toast(b.workspace.watcherBgEnabled ? "Auto-check turned on" : "Auto-check paused"); });
@@ -809,9 +984,10 @@ flows.map((f) => '<div class="row-item"><div class="flex-1"><div style="font-siz
     if ($("btn-v-rot")) $("btn-v-rot").addEventListener("click", openRotatePassDetail);
     if ($("btn-v-bio")) $("btn-v-bio").addEventListener("click", async () => { try { if (b.profile.prefs.biometricEnabled) { await window.CaliVault.disableBiometricUnlock(); toast("Turned off"); } else { await window.CaliVault.enableBiometricUnlock(); toast("Fingerprint / Face ID turned on"); } render(); } catch (e) { toast(e.message); } });
     vp.querySelectorAll("[data-sh]").forEach((x) => x.addEventListener("click", async () => { await window.CaliVault.setPrivacyShieldMode(x.getAttribute("data-sh")); toast("Updated"); render(); }));
+    if ($("btn-pick-lang")) $("btn-pick-lang").addEventListener("click", () => openCodedPicker("Preferred Language", [{"value":"English","label":"English"},{"value":"Tagalog","label":"Tagalog"},{"value":"Taglish","label":"Taglish (English + Tagalog)"},{"value":"Spanish","label":"Spanish"},{"value":"Japanese","label":"Japanese"},{"value":"Korean","label":"Korean"},{"value":"French","label":"French"},{"value":"German","label":"German"},{"value":"Auto","label":"Match whatever language I speak"}], b.profile.languagePref || "English", async (v) => { b.profile.languagePref = v; await window.CaliVault.seal(); toast("Language set to " + v); render(); }));
     if ($("btn-v-lock")) $("btn-v-lock").addEventListener("click", lockNow);
     if ($("btn-v-onboard")) $("btn-v-onboard").addEventListener("click", () => { st.authMode = "onboard"; resetInterview(); window.CaliVault.lock(); render(); });
-    if ($("btn-upd-chk")) $("btn-upd-chk").addEventListener("click", async () => { toast("Checking for updates..."); try { const u = await window.CaliBrain.checkGithubReleaseUpdate("1.0.0"); if (u.hasUpdate) { toast("v" + u.latestVersion + " available"); window.CaliBrain.openUrlNative(u.releaseUrl); } else toast("You are on Cali v1.0.2"); } catch (e) { toast(e.message); } });
+    if ($("btn-upd-chk")) $("btn-upd-chk").addEventListener("click", async () => { toast("Checking for updates..."); try { const u = await window.CaliBrain.checkGithubReleaseUpdate("1.0.0"); if (u.hasUpdate) { toast("v" + u.latestVersion + " available"); window.CaliBrain.openUrlNative(u.releaseUrl); } else toast("You are on Cali v1.0.3"); } catch (e) { toast(e.message); } });
   }
 
   async function loadGithubCatalog() {
@@ -987,9 +1163,9 @@ flows.map((f) => '<div class="row-item"><div class="flex-1"><div style="font-siz
       if (playCtx.state === "suspended") playCtx.resume();
       const bin = atob(b64), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       const dv = new DataView(bytes.buffer), samples = bytes.length / 2, buf = playCtx.createBuffer(1, samples, 24000), ch = buf.getChannelData(0);
-      for (let i = 0; i < samples; i++) ch[i] = dv.getInt16(i * 2, true) / 32768;
+      let sqSum = 0; for (let i = 0; i < samples; i++) { const v = dv.getInt16(i * 2, true) / 32768; ch[i] = v; if (i % 8 === 0) sqSum += v * v; } const chunkRms = Math.sqrt(sqSum / Math.max(1, samples / 8));
       const src = playCtx.createBufferSource(); src.buffer = buf; src.connect(playCtx.destination);
-      const at = Math.max(playCtx.currentTime, nextPlay); src.start(at); nextPlay = at + buf.duration;
+      const at = Math.max(playCtx.currentTime, nextPlay); src.start(at); nextPlay = at + buf.duration; caliSpeakQueue.push({ start: at, end: at + buf.duration, rms: Math.max(0.14, chunkRms) });
     } catch {}
   }
   function stopAudioStreams() {
@@ -1004,48 +1180,117 @@ flows.map((f) => '<div class="row-item"><div class="flex-1"><div style="font-siz
   }
   async function startLiveSession(forSight) {
     stopAudioStreams();
+    caliSpeakQueue = [];
+    st.caliSpeakLevel = 0;
     const b = window.CaliVault.getBrain(); if (!b) return toast("Unlock Cali first");
-    const cands = await window.CaliBrain.getVoiceCandidates(b); const c = cands[0];
+    const cands = await window.CaliBrain.getVoiceCandidates(b);
+    if (!cands || !cands.length) throw new Error("No Voice model available.");
     if (!forSight) $("voice-status").textContent = "Connecting..."; else $("sight-out").textContent = "Connecting Live Guide...";
     await window.CaliBrain.setVoiceForegroundActive(true, forSight ? "Cali Camera Guide" : "Cali Live Voice");
-    const ws = new WebSocket("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=" + encodeURIComponent(c.key));
-    liveWs = ws;
-    ws.onopen = async () => {
-      const sys = forSight ? window.CaliBrain.getSightSystemInstruction(b, st.sightMode) : ("You are Cali, a capable real-time JARVIS-like personal assistant for " + (b.profile.userName || "the user") + ". You have FULL tool access: call build_project_or_game whenever asked to build an HTML game, web app, dashboard, or project; call start_deep_research for research; call open_camera_guide (or offer to open the camera) whenever the user wants you to check or look at a physical item; and use your calendar, contacts, tasks, notes, memory, LAN, and web tools freely. Never say you cannot build projects or open the camera.");
-      ws.send(JSON.stringify({ setup: { model: "models/" + c.model, generationConfig: { responseModalities: st.stealth ? ["TEXT"] : ["AUDIO"] }, contextWindowCompression: { slidingWindow: {} }, sessionResumption: resumeHandle ? { handle: resumeHandle } : {}, systemInstruction: { parts: [{ text: sys }] }, tools: window.CaliBrain.LIVE_VOICE_TOOLS } }));
-      try {
-        micStream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
-        const AC = window.AudioContext || window.webkitAudioContext; micCtx = new AC();
-        const src = micCtx.createMediaStreamSource(micStream); micProc = micCtx.createScriptProcessor(4096, 1, 1);
-        micSink = micCtx.createGain(); micSink.gain.value = 0;
-        micProc.onaudioprocess = (ev) => { const ch = ev.inputBuffer.getChannelData(0); let sum = 0; for (let i = 0; i < ch.length; i += 16) sum += ch[i] * ch[i]; st.liveMicLevel = Math.sqrt(sum / (ch.length / 16)); if (!voiceReady || !liveWs || liveWs.readyState !== 1) return; if (!forSight && !st.voiceMicOn) return; liveWs.send(JSON.stringify({ realtimeInput: { audio: { mimeType: "audio/pcm;rate=16000", data: to16kB64(ch, micCtx.sampleRate) } } })); };
-        src.connect(micProc); micProc.connect(micSink); micSink.connect(micCtx.destination);
-      } catch (e) { toast("Microphone access needed"); }
-    };
-    ws.onmessage = async (ev) => {
-      try {
-        const msg = JSON.parse(ev.data instanceof Blob ? await ev.data.text() : String(ev.data));
-        if (msg.sessionResumptionUpdate && msg.sessionResumptionUpdate.newHandle) resumeHandle = msg.sessionResumptionUpdate.newHandle;
-        if (msg.setupComplete !== undefined) {
-          voiceReady = true;
-          if (forSight) { $("sight-out").textContent = "Live Guide active. Point camera and speak."; startSightFrameLoop(); }
-          else { st.voiceMicOn = true; $("voice-status").textContent = "Listening"; }
-        }
-        const calls = msg.toolCall && msg.toolCall.functionCalls;
-        if (Array.isArray(calls)) {
-          const resp = []; for (const fc of calls) { const out = await window.CaliBrain.executeVoiceTool(fc.name, fc.args || {}); if (out.label) toast(out.label); resp.push({ id: fc.id, name: fc.name, response: out.result }); }
-          if (ws.readyState === 1) ws.send(JSON.stringify({ toolResponse: { functionResponses: resp } }));
-        }
-        for (const p of (msg.serverContent?.modelTurn?.parts || [])) {
-          if (p.inlineData?.data) playPcm24k(p.inlineData.data);
-          if (forSight && p.text) $("sight-out").textContent = p.text;
-        }
-      } catch {}
-    };
-    ws.onclose = () => { voiceReady = false; };
+
+    const lang = (b.profile && b.profile.languagePref) || "English";
+    const sys = forSight
+      ? window.CaliBrain.getSightSystemInstruction(b, st.sightMode)
+      : ("You are Cali, a warm, capable JARVIS-like personal assistant for " + (b.profile.userName || "the user") + ". LANGUAGE RULE: Always speak strictly in " + lang + " unless asked to translate. You have FULL tool access: call build_project_or_game for HTML games/apps/pages, create_artifact for documents/files, start_deep_research for research, open_camera_guide (or offer to open the camera) when asked to check a physical item, and log_journal_entry whenever the user shares personal feelings or diary-worthy reflections. Never say you cannot build projects or open the camera.");
+
+    // Acquire microphone once up front
+    try {
+      micStream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+      const AC = window.AudioContext || window.webkitAudioContext;
+      micCtx = new AC();
+      if (micCtx.state === "suspended") await micCtx.resume().catch(() => {});
+      if (!playCtx) playCtx = new AC({ sampleRate: 24000 });
+      if (playCtx.state === "suspended") await playCtx.resume().catch(() => {});
+      const srcNode = micCtx.createMediaStreamSource(micStream);
+      micProc = micCtx.createScriptProcessor(4096, 1, 1);
+      micSink = micCtx.createGain(); micSink.gain.value = 0;
+      micProc.onaudioprocess = (ev) => {
+        if (!voiceReady || !liveWs || liveWs.readyState !== 1) return;
+        if (!forSight && !st.voiceMicOn) return;
+        liveWs.send(JSON.stringify({ realtimeInput: { audio: { mimeType: "audio/pcm;rate=16000", data: to16kB64(ev.inputBuffer.getChannelData(0), micCtx.sampleRate) } } }));
+      };
+      srcNode.connect(micProc); micProc.connect(micSink); micSink.connect(micCtx.destination);
+    } catch (e) {
+      throw new Error("Microphone access needed");
+    }
+
+    let idx = 0;
+    const tryNext = () => new Promise((resolve, reject) => {
+      if (idx >= cands.length) { reject(new Error("Voice connection timed out. Tap mic to retry.")); return; }
+      const c = cands[idx++];
+      voiceReady = false;
+      const ws = new WebSocket("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=" + encodeURIComponent(c.key));
+      liveWs = ws;
+      let settled = false;
+      const timer = setTimeout(() => { if (!settled) { try { ws.close(); } catch {} } }, 6500);
+
+      ws.onopen = () => {
+        const setupObj = {
+          model: "models/" + c.model,
+          generationConfig: { responseModalities: st.stealth ? ["TEXT"] : ["AUDIO"] },
+          contextWindowCompression: { slidingWindow: {} },
+          systemInstruction: { parts: [{ text: sys }] },
+          tools: window.CaliBrain.LIVE_VOICE_TOOLS
+        };
+        if (resumeHandle) setupObj.sessionResumption = { handle: resumeHandle };
+        ws.send(JSON.stringify({ setup: setupObj }));
+      };
+      ws.onmessage = async (ev) => {
+        try {
+          const msg = JSON.parse(ev.data instanceof Blob ? await ev.data.text() : String(ev.data));
+          if (msg.sessionResumptionUpdate && msg.sessionResumptionUpdate.newHandle) resumeHandle = msg.sessionResumptionUpdate.newHandle;
+          if (msg.goAway && (st.voiceOpen || st.sightLiveOn)) {
+            try { ws.close(); } catch {}
+            setTimeout(() => { if (st.voiceOpen || st.sightLiveOn) startLiveSession(forSight).catch(() => {}); }, 250);
+            return;
+          }
+          if (msg.setupComplete !== undefined) {
+            clearTimeout(timer); settled = true; voiceReady = true;
+            if (forSight) { $("sight-out").textContent = "Live Guide active. Point camera and speak."; startSightFrameLoop(); }
+            else { st.voiceMicOn = true; $("voice-status").textContent = "Listening"; }
+            resolve(); return;
+          }
+          const calls = msg.toolCall && msg.toolCall.functionCalls;
+          if (Array.isArray(calls)) {
+            const resp = [];
+            for (const fc of calls) {
+              const out = await window.CaliBrain.executeVoiceTool(fc.name, fc.args || {});
+              if (out.label) toast(out.label);
+              resp.push({ id: fc.id, name: fc.name, response: out.result });
+            }
+            if (ws.readyState === 1) ws.send(JSON.stringify({ toolResponse: { functionResponses: resp } }));
+          }
+          for (const part of (msg.serverContent?.modelTurn?.parts || [])) {
+            if (part.inlineData?.data) playPcm24k(part.inlineData.data);
+            if (forSight && part.text) $("sight-out").textContent = part.text;
+          }
+        } catch {}
+      };
+      ws.onclose = () => {
+        clearTimeout(timer);
+        voiceReady = false;
+        if (!settled) { resumeHandle = ""; tryNext().then(resolve).catch(reject); }
+      };
+    });
+    await tryNext();
   }
 
-  function openVoiceHud() { st.voiceOpen = true; st.voiceMicOn = true; $("overlay-voice").classList.remove("hidden"); startLiveSession(false).catch((e) => toast(e.message)); }
+  function unlockVoiceAudioSync() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!playCtx) playCtx = new AC({ sampleRate: 24000 });
+      if (playCtx.state === "suspended") playCtx.resume().catch(() => {});
+    } catch {}
+  }
+  function openVoiceHud() {
+    unlockVoiceAudioSync();
+    resumeHandle = "";
+    caliSpeakQueue = [];
+    st.caliSpeakLevel = 0;
+    st.voiceOpen = true; st.voiceMicOn = true;
+    $("overlay-voice").classList.remove("hidden");
+    startLiveSession(false).catch((e) => { $("voice-status").textContent = "Tap mic to retry"; toast(e.message); });
+  }
   function closeVoiceHud() { st.voiceOpen = false; st.voiceMicOn = false; stopAudioStreams(); $("overlay-voice").classList.add("hidden"); }
 
   function captureSightFrame(maxDim, q) {
