@@ -4,26 +4,29 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#5B46C6" />
-  <title>Cali — Personal AI Companion</title>
+  <title>Cali — Personal Assistant</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2215%22%20fill%3D%22%235B46C6%22%2F%3E%3Crect%20x%3D%2217%22%20y%3D%2225%22%20width%3D%227%22%20height%3D%2214%22%20rx%3D%223.5%22%20fill%3D%22%23FFFFFF%22%20opacity%3D%220.72%22%2F%3E%3Crect%20x%3D%2228.5%22%20y%3D%2215.5%22%20width%3D%227%22%20height%3D%2233%22%20rx%3D%223.5%22%20fill%3D%22%23FFFFFF%22%2F%3E%3Crect%20x%3D%2240%22%20y%3D%2221%22%20width%3D%227%22%20height%3D%2222%22%20rx%3D%223.5%22%20fill%3D%22%23FFFFFF%22%20opacity%3D%220.9%22%2F%3E%3C%2Fsvg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./cali.css" />
 </head>
-<body data-theme="stenn">
+<body>
   <div id="toast-root"></div>
   <div id="app-shell">
-    <!-- ULTRA-CLEAN TOP HEADER -->
+    <!-- CLEAN TOP HEADER -->
     <header id="app-header">
       <div class="flex items-center gap-25" style="min-width:0;">
-        <div style="width:32px;height:32px;border-radius:10px;background:#5B46C6;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <div id="hdr-logo" style="width:32px;height:32px;border-radius:10px;background:var(--pri);color:var(--ink);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
           <svg width="20" height="20" viewBox="0 0 64 64" fill="none">
-            <rect x="17" y="25" width="7" height="14" rx="3.5" fill="#FFFFFF" opacity="0.72"/>
-            <rect x="28.5" y="15.5" width="7" height="33" rx="3.5" fill="#FFFFFF"/>
-            <rect x="40" y="21" width="7" height="22" rx="3.5" fill="#FFFFFF" opacity="0.9"/>
+            <rect x="17" y="25" width="7" height="14" rx="3.5" fill="currentColor" opacity="0.72"/>
+            <rect x="28.5" y="15.5" width="7" height="33" rx="3.5" fill="currentColor"/>
+            <rect x="40" y="21" width="7" height="22" rx="3.5" fill="currentColor" opacity="0.9"/>
           </svg>
         </div>
         <div style="min-width:0;">
-          <div class="flex items-center gap-15"><span style="font-size:16px;font-weight:700;line-height:1;">Cali</span><span class="dot dot-ok"></span></div>
-          <div class="mono text-mut truncate" style="font-size:10px;margin-top:2px;">v0.13.1 • cali.dev</div>
+          <div class="flex items-center gap-15"><span style="font-size:15.5px;font-weight:600;line-height:1;">Cali</span><span class="dot dot-ok"></span></div>
+          <div id="hdr-sub" class="text-sec truncate" style="font-size:10.5px;margin-top:2px;">Ready</div>
         </div>
       </div>
       <div class="flex items-center gap-15 shrink-0">
@@ -31,7 +34,7 @@
           <svg class="ic ic-xs" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
           <span id="lbl-privacy">Private</span>
         </button>
-        <button id="btn-stealth" type="button" class="btn btn-icon" aria-label="Cinema Stealth" title="App-Wide OLED Stealth">
+        <button id="btn-stealth" type="button" class="btn btn-icon" aria-label="Dim Night Mode" title="Dim Night Mode">
           <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a6.7 6.7 0 0 0 10.7 10.7z"/></svg>
         </button>
       </div>
@@ -40,90 +43,90 @@
     <!-- MAIN SCROLLABLE WORKSPACE -->
     <main id="main-viewport" class="no-scroll"></main>
 
-    <!-- BOTTOM THUMB-ZONE QUICK HARDWARE RAIL -->
+    <!-- THUMB-ZONE QUICK ACTIONS RAIL -->
     <div id="quick-rail">
-      <button id="qr-sight" type="button" class="rail-btn"><svg class="ic ic-xs" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg><span>Sight</span></button>
-      <button id="qr-peek" type="button" class="rail-btn"><svg class="ic ic-xs" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="2.5"/></svg><span>Peek</span></button>
-      <button id="qr-orb" type="button" class="rail-btn"><svg class="ic ic-xs" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" stroke-dasharray="3 2.5"/><circle cx="12" cy="12" r="3"/></svg><span id="qr-orb-lbl">Orb</span></button>
-      <button id="qr-hud" type="button" class="rail-btn"><svg class="ic ic-xs" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2.5"/><path d="M8 21h8M12 17v4"/></svg><span id="qr-hud-lbl">HUD</span></button>
+      <button id="qr-camera" type="button" class="rail-btn"><svg class="ic ic-xs" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg><span>Camera</span></button>
+      <button id="qr-screen" type="button" class="rail-btn"><svg class="ic ic-xs" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="2.5"/></svg><span>Screen</span></button>
+      <button id="qr-orb" type="button" class="rail-btn"><svg class="ic ic-xs" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" stroke-dasharray="3 2.5"/><circle cx="12" cy="12" r="3"/></svg><span id="qr-orb-lbl">Bubble</span></button>
+      <button id="qr-hud" type="button" class="rail-btn"><svg class="ic ic-xs" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2.5"/><path d="M8 21h8M12 17v4"/></svg><span id="qr-hud-lbl">Stay On</span></button>
     </div>
 
-    <!-- 5-SLOT THUMB-ZONE BOTTOM NAVIGATION BAR -->
+    <!-- 5-SLOT THUMB NAVIGATION BAR (Cali | Memory | Ask Cali | Create | Settings) -->
     <nav id="bottom-nav" aria-label="Primary Navigation">
-      <button type="button" class="nav-btn active" data-pillar="today"><svg class="ic" viewBox="0 0 24 24"><rect class="ic-tint" x="3.5" y="4" width="7" height="7" rx="2"/><rect x="13.5" y="4" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg><span>Today</span></button>
-      <button type="button" class="nav-btn" data-pillar="core"><svg class="ic" viewBox="0 0 24 24"><circle class="ic-tint" cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(30 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(-30 12 12)"/></svg><span>Core</span></button>
+      <button type="button" class="nav-btn active" data-pillar="home"><svg class="ic" viewBox="0 0 24 24"><circle class="ic-tint" cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.5"/></svg><span>Cali</span></button>
+      <button type="button" class="nav-btn" data-pillar="memory"><svg class="ic" viewBox="0 0 24 24"><circle class="ic-tint" cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(30 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(-30 12 12)"/></svg><span>Memory</span></button>
       <div class="ask-wrap">
-        <button id="btn-ask-cali" type="button" aria-label="Tap for Chat, Hold for Live Voice">
-          <svg width="24" height="24" viewBox="0 0 64 64" fill="none"><rect x="17" y="25" width="7" height="14" rx="3.5" fill="#FFFFFF" opacity="0.72"/><rect x="28.5" y="15.5" width="7" height="33" rx="3.5" fill="#FFFFFF"/><rect x="40" y="21" width="7" height="22" rx="3.5" fill="#FFFFFF" opacity="0.9"/></svg>
+        <button id="btn-ask-cali" type="button" aria-label="Tap to Chat, Hold to Speak">
+          <svg width="24" height="24" viewBox="0 0 64 64" fill="none"><rect x="17" y="25" width="7" height="14" rx="3.5" fill="currentColor" opacity="0.72"/><rect x="28.5" y="15.5" width="7" height="33" rx="3.5" fill="currentColor"/><rect x="40" y="21" width="7" height="22" rx="3.5" fill="currentColor" opacity="0.9"/></svg>
         </button>
-        <span style="font-size:9.5px;font-weight:600;color:var(--text-sec);">Ask Cali</span>
+        <span style="font-size:9.5px;font-weight:500;color:var(--text-sec);">Ask Cali</span>
       </div>
-      <button type="button" class="nav-btn" data-pillar="studio"><svg class="ic" viewBox="0 0 24 24"><rect class="ic-tint" x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M9.5 4.5v15M13 10l2.5 2-2.5 2"/></svg><span>Studio</span></button>
-      <button type="button" class="nav-btn" data-pillar="system"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h12"/><circle class="ic-tint" cx="16" cy="7" r="2"/><circle class="ic-tint" cx="10" cy="12" r="2"/><circle class="ic-tint" cx="18" cy="17" r="2"/></svg><span>System</span></button>
+      <button type="button" class="nav-btn" data-pillar="create"><svg class="ic" viewBox="0 0 24 24"><rect class="ic-tint" x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M9.5 4.5v15M13 10l2.5 2-2.5 2"/></svg><span>Create</span></button>
+      <button type="button" class="nav-btn" data-pillar="settings"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h12"/><circle class="ic-tint" cx="16" cy="7" r="2"/><circle class="ic-tint" cx="10" cy="12" r="2"/><circle class="ic-tint" cx="18" cy="17" r="2"/></svg><span>Settings</span></button>
     </nav>
 
-    <!-- OVERLAY 1: CHAT & FLOATING POP-UP SHEET -->
+    <!-- OVERLAY 1: CHAT & FLOATING POP-UP -->
     <div id="overlay-chat" class="overlay hidden">
       <div id="popup-grab" class="grab-handle hidden"></div>
       <div class="overlay-head">
         <div class="flex items-center gap-2" style="min-width:0;">
           <button id="btn-chat-back" type="button" class="btn btn-icon" aria-label="Back"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
           <div style="min-width:0;">
-            <div class="flex items-center gap-15"><span id="chat-thread-title" style="font-size:14px;font-weight:700;" class="truncate">Cali Chat</span><span id="chat-stealth-pill" class="pill hidden mono">OLED • Muted</span></div>
-            <div id="chat-sub" class="text-sec truncate" style="font-size:10.5px;">Encrypted multi-thread sync</div>
+            <div class="flex items-center gap-15"><span id="chat-thread-title" style="font-size:14px;font-weight:600;" class="truncate">Chat</span><span id="chat-stealth-pill" class="pill hidden">Night Dim</span></div>
+            <div class="text-sec truncate" style="font-size:10.5px;">Saved privately &amp; synced</div>
           </div>
         </div>
         <div class="flex items-center gap-1 shrink-0">
           <button id="btn-chat-expand" type="button" class="btn btn-sm btn-soft hidden">Full App</button>
           <button id="btn-chat-history" type="button" class="btn btn-sm">History</button>
           <button id="btn-chat-new" type="button" class="btn btn-sm btn-primary">+ New</button>
-          <button id="btn-chat-voice" type="button" class="btn btn-icon" aria-label="Voice"><svg class="ic ic-xs" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+          <button id="btn-chat-voice" type="button" class="btn btn-icon" aria-label="Speak"><svg class="ic ic-xs" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
         </div>
       </div>
       <div id="chat-feed" class="overlay-body no-scroll"></div>
       <div id="chat-watchdog" class="watchdog-bar hidden">
-        <span id="chat-wd-text" class="mono truncate">Thinking...</span>
-        <button id="btn-chat-cancel" type="button" class="btn btn-sm btn-danger" style="height:26px;">Cancel</button>
+        <span id="chat-wd-text" class="truncate">Thinking...</span>
+        <button id="btn-chat-cancel" type="button" class="btn btn-sm btn-danger" style="height:26px;">Stop</button>
       </div>
       <div id="chat-attach-bar" class="hidden" style="padding:0 12px 6px;"></div>
       <div id="chat-chips" class="flex gap-15 no-scroll" style="padding:0 12px 6px;overflow-x:auto;"></div>
       <form id="chat-form" class="composer">
-        <label class="btn btn-icon shrink-0" title="Attach Photo"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><input id="chat-img-input" type="file" accept="image/*" class="hidden" /></label>
-        <input id="chat-input" type="text" class="inp" style="border-radius:999px;" placeholder="Ask Cali or type @frontend to build..." autocomplete="off" />
+        <label class="btn btn-icon shrink-0" title="Add Photo"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><input id="chat-img-input" type="file" accept="image/*" class="hidden" /></label>
+        <input id="chat-input" type="text" class="inp" style="border-radius:999px;" placeholder="Ask Cali anything..." autocomplete="off" />
         <button type="submit" class="btn btn-icon btn-primary shrink-0" aria-label="Send"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
       </form>
     </div>
 
-    <!-- OVERLAY 2: ENCRYPTED CHAT THREAD HISTORY -->
+    <!-- OVERLAY 2: PAST CONVERSATIONS -->
     <div id="overlay-history" class="overlay hidden" style="z-index:55;">
       <div class="overlay-head">
-        <div class="flex items-center gap-2"><button id="btn-hist-back" type="button" class="btn btn-icon"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><span class="s-title">Encrypted Chat Threads</span></div>
+        <div class="flex items-center gap-2"><button id="btn-hist-back" type="button" class="btn btn-icon"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><span class="s-title">Past Conversations</span></div>
         <button id="btn-hist-new" type="button" class="btn btn-sm btn-primary">+ New Chat</button>
       </div>
       <div id="history-body" class="overlay-body no-scroll"></div>
     </div>
 
-    <!-- OVERLAY 3: LIVE VOICE HUD -->
+    <!-- OVERLAY 3: LIVE VOICE -->
     <div id="overlay-voice" class="overlay hidden" style="z-index:56;justify-content:space-between;padding:24px;">
       <div class="flex items-center justify-between" style="padding-top:env(safe-area-inset-top);">
-        <span id="voice-model-pill" class="pill mono">LIVE VOICE • BLUETOOTH</span>
+        <span id="voice-pill" class="pill">Live Voice</span>
         <button id="btn-voice-close" type="button" class="btn btn-icon"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
       </div>
       <div class="flex-col items-center gap-3" style="text-align:center;">
-        <div style="width:136px;height:136px;border-radius:999px;background:var(--accent-soft);border:1px solid rgba(124,106,230,0.4);display:flex;align-items:center;justify-content:center;gap:6px;">
+        <div style="width:136px;height:136px;border-radius:999px;background:var(--pri-soft);border:1px solid color-mix(in srgb,var(--hi) 38%,transparent);display:flex;align-items:center;justify-content:center;gap:6px;">
           <span class="v-bar" style="animation-delay:0ms"></span><span class="v-bar" style="animation-delay:140ms"></span><span class="v-bar" style="animation-delay:280ms"></span><span class="v-bar" style="animation-delay:420ms"></span><span class="v-bar" style="animation-delay:180ms"></span>
         </div>
-        <h2 id="voice-status" class="h-title">Connecting...</h2>
-        <p class="sub-txt" style="max-width:260px;">Screen-off audio + Bluetooth earbud routing active.</p>
+        <h2 id="voice-status" style="font-size:20px;font-weight:600;margin:0;">Connecting...</h2>
+        <p class="sub-txt" style="max-width:250px;">Works with headphones and keeps listening even when your screen turns off.</p>
       </div>
       <div class="flex justify-center" style="padding-bottom:env(safe-area-inset-bottom);">
         <button id="btn-voice-mic" type="button" class="btn btn-primary" style="width:64px;height:64px;border-radius:999px;"><svg class="ic" style="width:24px;height:24px;" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
       </div>
     </div>
 
-    <!-- OVERLAY 4: CALI SIGHT (DUAL-AUDIOCONTEXT CAMERA GUIDE) -->
+    <!-- OVERLAY 4: CAMERA GUIDE -->
     <div id="overlay-sight" class="overlay hidden" style="z-index:58;">
-      <div id="sight-tap-zone" style="position:relative;flex:1;min-height:0;overflow:hidden;">
+      <div style="position:relative;flex:1;min-height:0;overflow:hidden;">
         <video id="sight-video" autoplay playsinline muted></video>
         <canvas id="sight-canvas" class="hidden"></canvas>
         <canvas id="sight-diff-canvas" width="32" height="32" class="hidden"></canvas>
@@ -131,71 +134,69 @@
           <button id="btn-sight-close" type="button" class="btn btn-sm" style="background:rgba(0,0,0,0.65);color:#fff;">Exit</button>
           <div class="flex gap-1" style="background:rgba(0,0,0,0.65);padding:3px;border-radius:999px;border:1px solid rgba(255,255,255,0.18);">
             <button id="btn-sight-guide" type="button" class="btn btn-sm btn-primary" style="height:26px;">Guide</button>
-            <button id="btn-sight-confirm" type="button" class="btn btn-sm" style="height:26px;background:transparent;border:none;color:#ddd;">Confirm</button>
+            <button id="btn-sight-confirm" type="button" class="btn btn-sm" style="height:26px;background:transparent;border:none;color:#ddd;">Check Item</button>
           </div>
-          <button id="btn-sight-torch" type="button" class="btn btn-sm" style="background:rgba(0,0,0,0.65);color:#fff;">Torch</button>
+          <button id="btn-sight-torch" type="button" class="btn btn-sm" style="background:rgba(0,0,0,0.65);color:#fff;">Light</button>
         </div>
         <div style="position:absolute;inset:auto 14px 12px 14px;padding:12px 14px;border-radius:18px;background:rgba(0,0,0,0.78);border:1px solid rgba(255,255,255,0.16);">
-          <div id="sight-fps" class="mono" style="font-size:10px;color:#C4B5FD;margin-bottom:4px;">STANDBY • TAP SCREEN OR CONFIRM</div>
-          <div id="sight-out" style="font-size:13px;line-height:1.45;">Point rear camera ahead. Tap Confirm Frame or start Live Voice + Vision Guide.</div>
+          <div id="sight-fps" style="font-size:10.5px;color:#C4B5FD;margin-bottom:4px;">Camera Ready</div>
+          <div id="sight-out" style="font-size:13px;line-height:1.45;">Point at any label, object, or room. Tap Check Photo or start Live Guide.</div>
         </div>
       </div>
       <div style="flex-shrink:0;background:#0A0A0F;border-top:1px solid rgba(255,255,255,0.12);padding:12px 14px max(12px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;">
         <div class="grid-2">
-          <button id="btn-sight-snap" type="button" class="btn btn-lg btn-primary">Confirm Frame</button>
-          <button id="btn-sight-live" type="button" class="btn btn-lg" style="background:rgba(255,255,255,0.1);color:#fff;">Start Live Guide</button>
+          <button id="btn-sight-snap" type="button" class="btn btn-lg btn-primary">Check Photo</button>
+          <button id="btn-sight-live" type="button" class="btn btn-lg" style="background:rgba(255,255,255,0.1);color:#fff;">Live Guide</button>
         </div>
         <form id="sight-ask-form" class="flex gap-2">
-          <input id="sight-q" type="text" class="inp inp-sm" placeholder="Optional: Ask to read label or verify object..." style="background:rgba(255,255,255,0.08);color:#fff;" />
+          <input id="sight-q" type="text" class="inp inp-sm" placeholder="Optional: Ask a question about what you see..." style="background:rgba(255,255,255,0.08);color:#fff;" />
           <button type="submit" class="btn btn-sm btn-soft shrink-0">Ask</button>
         </form>
       </div>
     </div>
 
-    <!-- OVERLAY 5: GEMINI-CANVAS ARTIFACT STUDIO -->
+    <!-- OVERLAY 5: LIVE PROJECT PREVIEW CANVAS -->
     <div id="overlay-canvas" class="overlay hidden" style="z-index:54;">
       <div class="overlay-head">
         <div class="flex items-center gap-2" style="min-width:0;">
           <button id="btn-cv-close" type="button" class="btn btn-icon"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
-          <div style="min-width:0;"><div id="cv-title" class="s-title truncate">Artifact</div><div id="cv-meta" class="mono text-sec" style="font-size:10px;">CANVAS STUDIO</div></div>
+          <div style="min-width:0;"><div id="cv-title" class="s-title truncate">Project</div><div id="cv-meta" class="text-sec" style="font-size:10.5px;">Live Preview</div></div>
         </div>
         <div class="flex gap-1 shrink-0">
           <button id="btn-cv-copy" type="button" class="btn btn-sm">Copy</button>
           <button id="btn-cv-stenn" type="button" class="btn btn-sm">Stenn</button>
-          <button id="btn-cv-export" type="button" class="btn btn-sm">Export</button>
+          <button id="btn-cv-export" type="button" class="btn btn-sm">Share</button>
         </div>
       </div>
       <div class="flex items-center gap-15" style="padding:8px 14px;border-bottom:1px solid var(--border-sub);flex-shrink:0;">
         <div class="seg-bar grid-3 flex-1">
           <button type="button" class="seg-btn active" data-cv-mode="preview">Preview</button>
-          <button type="button" class="seg-btn" data-cv-mode="code">Code</button>
-          <button type="button" class="seg-btn" data-cv-mode="diff">Diff</button>
+          <button type="button" class="seg-btn" data-cv-mode="code">Edit</button>
+          <button type="button" class="seg-btn" data-cv-mode="diff">History</button>
         </div>
         <button id="btn-cv-save" type="button" class="btn btn-sm btn-primary hidden">Save</button>
       </div>
       <div id="cv-stage" style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;"></div>
       <div id="cv-skill-strip" class="flex items-center gap-15 no-scroll" style="padding:6px 12px;border-top:1px solid var(--border-sub);overflow-x:auto;flex-shrink:0;"></div>
       <form id="cv-copilot-form" class="composer">
-        <input id="cv-copilot-input" type="text" class="inp inp-sm" style="border-radius:999px;" placeholder="Ask Cali to redesign, fix, or add features..." />
+        <input id="cv-copilot-input" type="text" class="inp inp-sm" style="border-radius:999px;" placeholder="Ask Cali to change anything here..." />
         <button id="btn-cv-send" type="submit" class="btn btn-sm btn-primary shrink-0">Update</button>
       </form>
     </div>
 
-    <!-- OVERLAY 6: GENERIC DETAIL SHEET (LAN DEVICE / MEMORY NODE / VAULT DIFF) -->
+    <!-- OVERLAY 6: DETAIL SHEET (DEVICE / MEMORY / BACKUP DIFF / PASSCODE) -->
     <div id="overlay-detail" class="overlay hidden" style="z-index:57;">
       <div class="overlay-head">
         <div class="flex items-center gap-2" style="min-width:0;">
           <button id="btn-detail-back" type="button" class="btn btn-icon"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
-          <div style="min-width:0;"><div id="detail-title" class="s-title truncate">Details</div><div id="detail-sub" class="mono text-sec truncate" style="font-size:10.5px;"></div></div>
+          <div style="min-width:0;"><div id="detail-title" class="s-title truncate">Details</div><div id="detail-sub" class="text-sec truncate" style="font-size:10.5px;"></div></div>
         </div>
       </div>
       <div id="detail-body" class="overlay-body no-scroll"></div>
     </div>
 
-    <!-- OVERLAY 7: LOCK SCREEN & 3-STEP FIRST-TIME ONBOARDING -->
-    <div id="overlay-auth" class="overlay" style="z-index:70;">
-      <div id="auth-body" class="overlay-body no-scroll" style="justify-content:space-between;padding:max(24px,env(safe-area-inset-top)) 20px max(24px,env(safe-area-inset-bottom));"></div>
-    </div>
+    <!-- OVERLAY 7: LOCK SCREEN & CONVERSATIONAL INTERVIEW ONBOARDING -->
+    <div id="overlay-auth" class="overlay" style="z-index:70;"></div>
   </div>
 
   <script src="./vault.js"></script>

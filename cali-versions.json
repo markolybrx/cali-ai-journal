@@ -1,0 +1,10 @@
+{
+  "android": {
+    "version": "1.0.0",
+    "code": 10000
+  },
+  "ios": {
+    "version": "1.0.0",
+    "build": 10000
+  }
+}

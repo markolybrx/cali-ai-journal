@@ -1,79 +1,70 @@
-name: Build Cali Standalone Signed APK
+name: Build Cali Android APK
 
 on:
   push:
     branches: [ main ]
+    paths:
+      - 'www/**'
+      - 'android/**'
+      - 'scripts/patch-android.mjs'
+      - 'cali-versions.json'
+      - 'package.json'
+      - '.github/workflows/build-apk.yml'
   workflow_dispatch:
 
 jobs:
-  build-apk:
+  build-android:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: "20"
-
-      - name: Setup Java 17
-        uses: actions/setup-java@v4
+          node-version: 20
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: 17
 
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund
-
-      - name: Generate Android project & patch native Cali plugins
+      - name: Read Independent Android Version
+        id: ver
         run: |
-          rm -rf android
-          npx cap add android
-          npm run sync:android
+          V=$(node -e "const c=require('./cali-versions.json'); console.log(c.android.version);")
+          echo "android_version=$V" >> "$GITHUB_OUTPUT"
 
-      - name: Decode cali.dev Release Keystore
+      - name: Install Dependencies & Sync Android
+        run: |
+          npm install --no-audit --no-fund
+          if [ ! -d android ]; then npx cap add android; fi
+          npx cap sync android
+          node scripts/patch-android.mjs
+
+      - name: Decode Release Keystore (Option A)
+        if: ${{ secrets.CALI_KEYSTORE_BASE64 != '' }}
         env:
-          KEYSTORE_B64: ${{ secrets.CALI_KEYSTORE_BASE64 }}
-          KEYSTORE_B64_ALT: ${{ secrets.CALI_KEYSTORE_BASE64 }}
-          KEYSTORE_B64_ALT2: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          CALI_KEYSTORE_BASE64: ${{ secrets.CALI_KEYSTORE_BASE64 }}
         run: |
-          B64="${KEYSTORE_B64:-${KEYSTORE_B64_ALT:-$KEYSTORE_B64_ALT2}}"
-          if [ -z "$B64" ]; then
-            echo "ERROR: Release keystore secret not found."
-            exit 1
-          fi
-          echo "$B64" | tr -d '\n\r ' | base64 -d > "android/app/cali-release.keystore"
-          cp "android/app/cali-release.keystore" "android/app/cali-release.keystore" 2>/dev/null || true
-          cp "android/app/cali-release.keystore" "android/app/cali-release.jks" 2>/dev/null || true
+          echo "$CALI_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/cali-release.jks"
+          echo "CALI_KEYSTORE_PATH=$RUNNER_TEMP/cali-release.jks" >> "$GITHUB_ENV"
 
-      - name: Build Signed Release APK
+      - name: Compile Release APK
         env:
           CALI_KEYSTORE_PASSWORD: ${{ secrets.CALI_KEYSTORE_PASSWORD }}
           CALI_KEY_ALIAS: ${{ secrets.CALI_KEY_ALIAS }}
           CALI_KEY_PASSWORD: ${{ secrets.CALI_KEY_PASSWORD }}
-          CALI_STORE_PASSWORD: ${{ secrets.CALI_KEYSTORE_PASSWORD }}
-          CALI_STORE_PASS: ${{ secrets.CALI_KEYSTORE_PASSWORD }}
-          KEYSTORE_PASSWORD: ${{ secrets.CALI_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.CALI_KEY_ALIAS }}
-          CALI_KEY_PASS: ${{ secrets.CALI_KEY_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.CALI_KEY_PASSWORD }}
-          CALI_KEYSTORE_PATH: cali-release.keystore
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
-          cd ..
-          APK_SRC="android/app/build/outputs/apk/release/app-release.apk"
-          if [ ! -f "$APK_SRC" ]; then
-            APK_SRC=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          if [ -n "$CALI_KEYSTORE_PATH" ]; then
+            ./gradlew assembleRelease --no-daemon
+            cp app/build/outputs/apk/release/app-release.apk "../cali-v${{ steps.ver.outputs.android_version }}.apk"
+          else
+            ./gradlew assembleDebug --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk "../cali-v${{ steps.ver.outputs.android_version }}.apk"
           fi
-          cp "$APK_SRC" "cali-v0.13.1.apk"
-          ls -lh "cali-v0.13.1.apk"
 
-      - name: Upload Signed APK Artifact
-        uses: actions/upload-artifact@v7
+      - name: Upload Android APK Artifact
+        uses: actions/upload-artifact@v4
         with:
-          path: cali-v0.13.1.apk
-          archive: false
+          name: cali-android-v${{ steps.ver.outputs.android_version }}
+          path: cali-v${{ steps.ver.outputs.android_version }}.apk
           if-no-files-found: error

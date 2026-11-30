@@ -1,6 +1,6 @@
 {
   "name": "cali-standalone-apk",
-  "version": "0.13.1",
+  "version": "1.0.0",
   "private": true,
   "description": "Cali Standalone Encrypted Android Companion (cali.dev)",
   "scripts": {
@@ -19,6 +19,7 @@
     "@capacitor/haptics": "^6.0.2",
     "@capacitor/local-notifications": "^6.1.2",
     "@capacitor/network": "^6.0.3",
-    "@capacitor/share": "^6.0.2"
+    "@capacitor/share": "^6.0.2",
+    "@capacitor/ios": "^6.2.0"
   }
 }

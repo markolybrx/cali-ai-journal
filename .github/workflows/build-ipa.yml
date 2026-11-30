@@ -1,0 +1,67 @@
+name: Build Cali iOS IPA
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'www/**'
+      - 'ios/**'
+      - 'scripts/patch-ios.mjs'
+      - 'cali-versions.json'
+      - 'package.json'
+      - '.github/workflows/build-ipa.yml'
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Read Independent iOS Version
+        id: ver
+        run: |
+          V=$(node -e "const c=require('./cali-versions.json'); console.log(c.ios.version);")
+          echo "ios_version=$V" >> "$GITHUB_OUTPUT"
+
+      - name: Install Dependencies & Sync iOS
+        run: |
+          npm install --no-audit --no-fund
+          if [ ! -d ios ]; then npx cap add ios; fi
+          npx cap sync ios
+          node scripts/patch-ios.mjs
+
+      - name: Register Swift Plugins in Xcode Project
+        run: |
+          gem list -i xcodeproj || gem install xcodeproj --no-document
+          ruby -e '
+            require "xcodeproj"
+            proj_path = "ios/App/App.xcodeproj"
+            proj = Xcodeproj::Project.open(proj_path)
+            target = proj.targets.find { |t| t.name == "App" }
+            group = proj.main_group.find_subpath("App", true)
+            %w[CaliBiometricPlugin.swift CaliLanPlugin.swift CaliAppleDataPlugin.swift CaliNativePlugin.swift].each do |f|
+              next if group.files.any? { |x| x.path == f }
+              ref = group.new_reference(f)
+              target.source_build_phase.add_file_reference(ref)
+            end
+            proj.save
+          '
+
+      - name: Build Unsigned iOS App & Package .ipa (SideStore / AltStore Ready)
+        run: |
+          cd ios/App
+          xcodebuild -workspace App.xcworkspace             -scheme App             -configuration Release             -sdk iphoneos             -derivedDataPath build             CODE_SIGNING_ALLOWED=NO             CODE_SIGNING_REQUIRED=NO             CODE_SIGN_IDENTITY=""             build
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/App.app
+          zip -qry "../../cali-v${{ steps.ver.outputs.ios_version }}.ipa" Payload
+
+      - name: Upload iOS IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cali-ios-v${{ steps.ver.outputs.ios_version }}
+          path: cali-v${{ steps.ver.outputs.ios_version }}.ipa
+          if-no-files-found: error
