@@ -7,7 +7,10 @@
   const $ = (id) => document.getElementById(id);
   const cap = window.Capacitor || {};
   const capPlugins = cap.Plugins || {};
+  const isNative = typeof cap.isNativePlatform === "function" && cap.isNativePlatform();
+  const isPwa = !isNative;
   const isIos = (typeof cap.getPlatform === "function" && cap.getPlatform() === "ios") || /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const isStandalone = window.matchMedia("(display-mode: standalone)").matches || Boolean(window.navigator.standalone);
 
   // All 15 color palettes available for all 3 living visual styles
   const PALETTES = [
@@ -37,7 +40,7 @@
       { role: "cali", text: "Hi, I am Cali. I am here to help you stay organized, remember what matters, and look things up whenever you need." },
       { role: "cali", text: "Let us get acquainted first — what should I call you?" }
     ],
-    pillar: "home", homeTab: "tasks", memTab: "saved", createTab: "projects", setTab: "devices",
+    pillar: "home", homeTab: "tasks", memTab: "saved", createTab: "projects", setTab: isPwa ? "ai" : "devices",
     visualStyle: "ferrofluid", paletteId: "stenn",
     privacy: "private", stealth: false, popupMode: false, hudWakeLock: null,
     ov: { overlayGranted: false, orbRunning: false, isPopup: false, ringerSilent: false, dndActive: false },
@@ -88,6 +91,13 @@
     r.setProperty("--border-strong", p.light ? "rgba(20,18,30,0.18)" : "rgba(255,255,255,0.18)");
     r.setProperty("--pri-soft", rgba(p.pri, p.light ? 0.12 : 0.22));
     document.body.classList.toggle("cinema-stealth", st.stealth);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute("content", st.stealth ? "#000000" : p.pri);
+    const favLink = document.querySelector('link[rel="icon"]');
+    if (favLink) {
+      const dynSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="' + p.pri + '"/><rect x="17" y="25" width="7" height="14" rx="3.5" fill="' + p.ink + '" opacity="0.72"/><rect x="28.5" y="15.5" width="7" height="33" rx="3.5" fill="' + p.ink + '"/><rect x="40" y="21" width="7" height="22" rx="3.5" fill="' + p.ink + '" opacity="0.9"/></svg>';
+      favLink.href = "data:image/svg+xml," + encodeURIComponent(dynSvg);
+    }
   }
 
   // =========================================================================
@@ -415,7 +425,7 @@
       '      <p class="home-voice-text" style="font-size:16px;font-weight:500;line-height:1.42;margin:0;padding:0 4px;">' + esc(st.greeting || ("Ready whenever you need me" + (b.profile.userName ? ", " + b.profile.userName : "") + ".")) + '</p>',
       '      <div class="flex items-center justify-center gap-2" style="padding-top:4px;">',
       '        <button id="btn-home-speak" type="button" class="btn btn-primary"><svg class="ic ic-xs" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Speak</span></button>',
-      (!isIos ? '<button id="btn-home-med" type="button" class="btn">Play / Pause Music</button>' : ''),
+      (!isIos && !isPwa ? '<button id="btn-home-med" type="button" class="btn">Play / Pause Music</button>' : ''),
       '        <button id="btn-home-chat" type="button" class="btn">Type</button>',
       '      </div>',
       '    </section>',
@@ -442,7 +452,7 @@
     ].join("") : [
       '<div class="card stack">',
       '  <div class="flex justify-between items-center"><div><div class="s-title">Share With Other Cali Apps</div><div class="sub-txt">Your Private Journal always stays locked here</div></div><span class="pill pill-ok">' + sharedCnt + ' Shared</span></div>',
-      '  <div class="grid-2"><button id="btn-br-sync" type="button" class="btn btn-sm">Sync Now</button><button id="btn-br-pull" type="button" class="btn btn-sm btn-soft">Check Updates</button></div>',
+      (!isPwa ? '  <div class="grid-2"><button id="btn-br-sync" type="button" class="btn btn-sm">Sync Now</button><button id="btn-br-pull" type="button" class="btn btn-sm btn-soft">Check Updates</button></div>' : ''),
       '  <div class="flex gap-15"><input id="br-exp-pass" type="password" class="inp inp-sm flex-1" placeholder="Passcode for shared file" /><button id="btn-br-exp" type="button" class="btn btn-sm btn-primary shrink-0">Export</button></div>',
       '  <label class="flex items-center gap-15 sub-txt"><input id="br-inc-keys" type="checkbox" /><span>Also include AI connection keys</span></label>',
       nodes.map((n) => '<div class="row-item"><div class="flex-1"><div style="font-size:12.5px;font-weight:500;" class="truncate">' + esc(n.value) + '</div><div class="text-mut" style="font-size:10px;text-transform:capitalize;">' + esc(n.category || "") + '</div></div><button type="button" data-tog-scope="' + esc(n.id) + '" class="btn btn-sm ' + (n.scope === "shared" ? "btn-ok" : "") + '">' + (n.scope === "shared" ? "Shared" : "Private") + '</button></div>').join(""),
@@ -523,16 +533,16 @@
           '  <div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="s-title">Extra Backup Provider</span><label class="flex items-center gap-1 sub-txt"><input id="ep-en" type="checkbox" ' + (ep.enabled ? "checked" : "") + ' /><span>On</span></label></div>',
           '  <input id="ep-url" class="inp inp-sm" value="' + esc(ep.baseUrl || "") + '" placeholder="Server address" />',
           '  <div class="grid-2"><input id="ep-key" type="' + (st.showKeys ? "text" : "password") + '" class="inp inp-sm" value="' + esc(ep.apiKey || "") + '" placeholder="Key" /><input id="ep-mod" class="inp inp-sm" value="' + esc(ep.model || "") + '" placeholder="Model" /></div>',
-          '  <div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="s-title">Offline Home AI</span><label class="flex items-center gap-1 sub-txt"><input id="loc-en" type="checkbox" ' + (loc.enabled ? "checked" : "") + ' /><span>On</span></label></div>',
-          '  <div class="grid-2"><input id="loc-url" class="inp inp-sm" value="' + esc(loc.baseUrl || "") + '" placeholder="http://127.0.0.1:8080/v1" /><input id="loc-mod" class="inp inp-sm" value="' + esc(loc.model || "") + '" placeholder="Local name" /></div>',
-          '  <label class="flex items-center gap-15 sub-txt"><input id="loc-pref" type="checkbox" ' + (loc.preferOffline ? "checked" : "") + ' /><span>Use Offline Home AI first</span></label>',
-          '  <div class="grid-2"><button id="btn-save-prov" type="button" class="btn btn-sm btn-primary">Save</button><button id="btn-test-loc" type="button" class="btn btn-sm">Test Offline AI</button></div>'
+          (!isPwa ? '  <div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="s-title">Offline Home AI</span><label class="flex items-center gap-1 sub-txt"><input id="loc-en" type="checkbox" ' + (loc.enabled ? "checked" : "") + ' /><span>On</span></label></div>' : ''),
+          (!isPwa ? '  <div class="grid-2"><input id="loc-url" class="inp inp-sm" value="' + esc(loc.baseUrl || "") + '" placeholder="http://127.0.0.1:8080/v1" /><input id="loc-mod" class="inp inp-sm" value="' + esc(loc.model || "") + '" placeholder="Local name" /></div>' : ''),
+          (!isPwa ? '  <label class="flex items-center gap-15 sub-txt"><input id="loc-pref" type="checkbox" ' + (loc.preferOffline ? "checked" : "") + ' /><span>Use Offline Home AI first</span></label>' : ''),
+          (!isPwa ? '  <div class="grid-2"><button id="btn-save-prov" type="button" class="btn btn-sm btn-primary">Save</button><button id="btn-test-loc" type="button" class="btn btn-sm">Test Offline AI</button></div>' : '  <button id="btn-save-prov" type="button" class="btn btn-sm btn-primary w-full">Save Backup Provider</button>')
         ].join("") : '<p class="sub-txt">Tap Show to customize specific models, backup servers, or offline home AI.</p>',
         '</div>'
       ].join("");
     } else {
       const p = b.profile.prefs || {}, shield = p.privacyShieldMode || "off";
-      const iosCard = isIos ? [
+      const iosCard = (isIos && !isPwa) ? [
         '<div class="card stack">',
         '  <div class="flex justify-between items-center"><div><div class="s-title">iPhone 7-Day Refresh</div><div class="sub-txt">Auto-reminds on Day 5 &amp; Day 6 • 1-tap Wi-Fi refresh</div></div><span class="pill pill-ok">' + (st.iosRefresh ? (st.iosRefresh.daysRemaining + "d left") : "Active") + '</span></div>',
         '  <div class="grid-2"><button id="btn-ios-refresh" type="button" class="btn btn-sm btn-primary">Refresh via SideStore</button><button id="btn-ios-mark" type="button" class="btn btn-sm">Reset 7-Day Timer</button></div>',
@@ -552,10 +562,10 @@
         '  <div class="grid-2"><label class="btn btn-sm">Compare Backup<input id="inp-v-diff" type="file" accept=".json" class="hidden" /></label><button id="btn-v-rot" type="button" class="btn btn-sm">Change Passcode</button></div>',
         '</div>',
         '<div class="card stack">',
-        '  <div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>',
-        (!isIos ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:11px;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : ""),
+        (!isPwa ? '  <div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '  <div class="sub-txt">Tip: Save your passcode in iPhone Passwords for 1-tap Face ID unlock.' + (!isStandalone && isIos ? " Tap Safari Share -> Add to Home Screen for full-screen app mode." : "") + '</div>'),
+        (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:11px;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : ""),
         '  <div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div>',
-        '  <div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.0.0 • ' + (isIos ? "iOS" : "Android") + '</span><button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button></div>',
+        '  <div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.0.1 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div>',
         '</div>'
       ].join("");
     }
@@ -574,7 +584,7 @@
     $("qr-orb").classList.toggle("on", Boolean(st.ov && st.ov.orbRunning));
     $("qr-orb-lbl").textContent = (st.ov && st.ov.orbRunning) ? "On" : "Bubble";
     $("qr-hud").classList.toggle("on", Boolean(st.hudWakeLock));
-    if (isIos) { $("qr-orb").classList.add("hidden"); $("qr-screen").classList.add("hidden"); $("quick-rail").style.gridTemplateColumns = "repeat(2, minmax(0, 1fr))"; }
+    if (isIos || isPwa) { $("qr-orb").classList.add("hidden"); $("qr-screen").classList.add("hidden"); if (isPwa && !navigator.wakeLock) { $("qr-hud").classList.add("hidden"); $("quick-rail").style.gridTemplateColumns = "1fr"; } else { $("quick-rail").style.gridTemplateColumns = "repeat(2, minmax(0, 1fr))"; } } if (isPwa && isIos && $("btn-sight-torch")) $("btn-sight-torch").classList.add("hidden");
     document.querySelectorAll(".nav-btn").forEach((btn) => btn.classList.toggle("active", btn.getAttribute("data-pillar") === st.pillar));
 
     const vp = $("main-viewport");
@@ -676,12 +686,25 @@
     const bindSel = (id, key) => { if ($(id)) $(id).addEventListener("change", async () => { b.profile.models[key] = $(id).value; await window.CaliVault.seal(); toast("Saved"); }); };
     bindSel("sel-chat-p", "chatPrimary"); bindSel("sel-chat-s", "chatSecondary"); bindSel("sel-coder-p", "coderPrimary"); bindSel("sel-voice-p", "voicePrimary");
     if ($("chk-2pass")) $("chk-2pass").addEventListener("change", async () => { b.profile.models.coderTwoPass = $("chk-2pass").checked; st.cvTwoPass = b.profile.models.coderTwoPass; await window.CaliVault.seal(); });
-    if ($("btn-save-prov")) $("btn-save-prov").addEventListener("click", async () => { b.keys.emergencyProvider = { enabled: $("ep-en").checked, name: "Backup", baseUrl: $("ep-url").value.trim(), apiKey: $("ep-key").value.trim(), model: $("ep-mod").value.trim() }; b.keys.localLlm = { enabled: $("loc-en").checked, preferOffline: $("loc-pref").checked, baseUrl: $("loc-url").value.trim(), model: $("loc-mod").value.trim(), apiKey: "" }; await window.CaliVault.seal(); toast("Settings saved"); });
+    if ($("btn-save-prov")) $("btn-save-prov").addEventListener("click", async () => { b.keys.emergencyProvider = { enabled: $("ep-en").checked, name: "Backup", baseUrl: $("ep-url").value.trim(), apiKey: $("ep-key").value.trim(), model: $("ep-mod").value.trim() }; if ($("loc-en")) b.keys.localLlm = { enabled: $("loc-en").checked, preferOffline: $("loc-pref").checked, baseUrl: $("loc-url").value.trim(), model: $("loc-mod").value.trim(), apiKey: "" }; await window.CaliVault.seal(); toast("Settings saved"); });
     if ($("btn-test-loc")) $("btn-test-loc").addEventListener("click", async () => { toast("Checking Offline Home AI..."); try { const r = await window.CaliBrain.testLocalLlmConnection(); toast("Connected: " + r.model); } catch (e) { toast(e.message); } });
 
     // Privacy, Appearance & iOS 7-Day Refresh handlers
     vp.querySelectorAll("[data-vstyle]").forEach((x) => x.addEventListener("click", async () => { st.visualStyle = x.getAttribute("data-vstyle"); b.profile.prefs.visualStyle = st.visualStyle; await window.CaliVault.seal({ skipDiskSync: true }); render(); }));
-    vp.querySelectorAll("[data-pal]").forEach((x) => x.addEventListener("click", async () => { st.paletteId = x.getAttribute("data-pal"); b.profile.prefs.paletteId = st.paletteId; await window.CaliVault.seal({ skipDiskSync: true }); render(); }));
+    function syncNativeThemeColors(switchIcon) {
+      const p = getPalette();
+      if (capPlugins.CaliNative && capPlugins.CaliNative.setAppThemeColors) {
+        capPlugins.CaliNative.setAppThemeColors({ paletteId: p.id, pri: p.pri, hi: p.hi, ink: p.ink, elev: p.elev, switchLauncherIcon: Boolean(switchIcon) }).catch(() => {});
+      }
+    }
+    vp.querySelectorAll("[data-pal]").forEach((x) => x.addEventListener("click", async () => {
+      st.paletteId = x.getAttribute("data-pal");
+      b.profile.prefs.paletteId = st.paletteId;
+      await window.CaliVault.seal({ skipDiskSync: true });
+      render();
+      syncNativeThemeColors(true);
+      toast("Theme & App Icon updated to " + getPalette().name);
+    }));
     if ($("btn-ios-refresh")) $("btn-ios-refresh").addEventListener("click", async () => {
       if (capPlugins.CaliNative && capPlugins.CaliNative.triggerSideloadRefresh) {
         const r = await capPlugins.CaliNative.triggerSideloadRefresh({ provider: "sidestore" });
@@ -986,6 +1009,10 @@
     const b = window.CaliVault.getBrain(); if (!b) return;
     st.visualStyle = (b.profile.prefs && b.profile.prefs.visualStyle) || "ferrofluid";
     st.paletteId = (b.profile.prefs && b.profile.prefs.paletteId) || "stenn";
+    const initPal = getPalette();
+    if (capPlugins.CaliNative && capPlugins.CaliNative.setAppThemeColors) {
+      capPlugins.CaliNative.setAppThemeColors({ paletteId: initPal.id, pri: initPal.pri, hi: initPal.hi, ink: initPal.ink, elev: initPal.elev, switchLauncherIcon: false }).catch(() => {});
+    }
     st.cvTwoPass = b.profile.models.coderTwoPass !== false;
     if (!b.profile.models.chatPrimary && b.keys.K0) { window.CaliBrain.fetchAvailableModels(b, { freeOnly: true, autoSelect: true }).catch(() => {}); }
     const [tel, wx, greet, ov, bio] = await Promise.all([

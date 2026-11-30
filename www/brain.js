@@ -1458,3 +1458,56 @@
     }
   };
 })();
+
+/* CALI_PWA_GROUNDED_SEARCH */
+(function () {
+  "use strict";
+  const B = window.CaliBrain;
+  if (!B || typeof B.performWebSearch !== "function") return;
+  const origSearch = B.performWebSearch.bind(B);
+
+  B.performWebSearch = async function (query) {
+    const cap = window.Capacitor || {};
+    const isNative = typeof cap.isNativePlatform === "function" && cap.isNativePlatform();
+    if (isNative) return await origSearch(query);
+
+    const cleanQ = String(query || "").trim();
+    if (!cleanQ) return { ok: false, error: "Empty query" };
+    const brain = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    const keys = [];
+    if (brain && brain.keys) {
+      if (brain.keys.K0) keys.push(brain.keys.K0.trim());
+      if (Array.isArray(brain.keys.pool)) brain.keys.pool.forEach((k) => { if (k && k.trim()) keys.push(k.trim()); });
+    }
+    const apiKey = keys.find(Boolean);
+    if (!apiKey) return { ok: false, query: cleanQ, error: "Add your AI key in Settings -> AI to enable live web search." };
+
+    const model = (brain && brain.profile && brain.profile.models && (brain.profile.models.chatPrimary || brain.profile.models.chatSecondary)) || "gemini-2.5-flash";
+    try {
+      const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: "Search the live web and summarize the most current verified facts for: " + cleanQ }] }],
+          tools: [{ google_search: {} }],
+          generationConfig: { temperature: 0.2, maxOutputTokens: 700 }
+        })
+      });
+      if (!res.ok) throw new Error("Search HTTP " + res.status);
+      const data = await res.json();
+      const cand = data && data.candidates && data.candidates[0];
+      const summary = String((cand && cand.content && cand.content.parts && cand.content.parts.map((p) => p.text || "").join(" ")) || "").trim();
+      const chunks = (cand && cand.groundingMetadata && Array.isArray(cand.groundingMetadata.groundingChunks)) ? cand.groundingMetadata.groundingChunks : [];
+      const results = chunks.filter((c) => c && c.web && c.web.uri).slice(0, 5).map((c) => ({
+        title: c.web.title || c.web.uri,
+        url: c.web.uri,
+        snippet: summary.slice(0, 260)
+      }));
+      if (!results.length && summary) results.push({ title: "Google Search Grounding", url: "https://google.com", snippet: summary.slice(0, 500) });
+      return { ok: true, query: cleanQ, summary, results, via: "gemini_google_search" };
+    } catch (err) {
+      return { ok: false, query: cleanQ, error: err.message };
+    }
+  };
+})();
+

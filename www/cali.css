@@ -75,7 +75,7 @@ button {
   position: relative;
   width: 100%;
   height: 100dvh;
-  max-width: 480px;
+  max-width: none;
   margin: 0 auto;
   background: var(--bg-shell);
   color: var(--text-main);
