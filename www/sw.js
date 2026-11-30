@@ -1,5 +1,5 @@
 /* Cali v1.0.1 — Offline-First PWA Service Worker */
-const CACHE_NAME = 'cali-pwa-v1.0.1';
+const CACHE_NAME = 'cali-pwa-v1.0.5';
 const CORE_ASSETS = ['./', './index.html', './cali.css', './vault.js', './brain.js', './app.js', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {

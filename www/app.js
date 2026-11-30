@@ -1,5 +1,5 @@
 /**
- * Cali v1.0.4 — Cross-Platform Consumer App Controller (www/app.js)
+ * Cali v1.0.5 — Cross-Platform Consumer App Controller (www/app.js)
  * Works identically on Android (.apk) and iOS (.ipa).
  */
 (function () {
@@ -302,7 +302,7 @@
       root.innerHTML = [
         '<div class="overlay-head">',
         '  <span class="s-title">Getting to know you</span>',
-        (st.hasVault ? '<button id="btn-back-unlock" type="button" class="btn btn-sm">Back to Unlock</button>' : '<span class="pill">Cali v1.0.4</span>'),
+        (st.hasVault ? '<button id="btn-back-unlock" type="button" class="btn btn-sm">Back to Unlock</button>' : '<span class="pill">Cali v1.0.5</span>'),
         '</div>',
         '<div style="height:140px;width:100%;flex-shrink:0;border-bottom:1px solid var(--border-sub);"><canvas id="ob-stage-canvas" style="width:100%;height:100%;display:block;"></canvas></div>',
         '<div id="ob-feed" class="overlay-body no-scroll">' + st.obMsgs.map((m) => '<div class="bubble ' + (m.role === "user" ? "bubble-user" : "bubble-cali") + '">' + esc(m.text) + '</div>').join("") + '</div>',
@@ -598,7 +598,7 @@ flows.map((f) => '<div class="row-item"><div class="flex-1"><div style="font-siz
         (!isPwa ? '  <div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '  <div class="sub-txt">Tip: Save your passcode in iPhone Passwords for 1-tap Face ID unlock.' + (!isStandalone && isIos ? " Tap Safari Share -> Add to Home Screen for full-screen app mode." : "") + '</div>'),
         (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:11px;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : ""),
         '  <div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div>',
-        '  <div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.0.4 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div>',
+        '  <div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.0.5 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div>',
         '</div>'
       ].join("");
     }
@@ -999,7 +999,7 @@ flows.map((f) => '<div class="row-item"><div class="flex-1"><div style="font-siz
     if ($("btn-pick-lang")) $("btn-pick-lang").addEventListener("click", () => openCodedPicker("Preferred Language", [{"value":"English","label":"English (Default)"},{"value":"Filipino","label":"Filipino"},{"value":"Taglish","label":"Taglish (English + Filipino)"}], b.profile.languagePref || "English", async (v) => { b.profile.languagePref = v; await window.CaliVault.seal(); toast("Language set to " + v); render(); }));
     if ($("btn-v-lock")) $("btn-v-lock").addEventListener("click", lockNow);
     if ($("btn-v-onboard")) $("btn-v-onboard").addEventListener("click", () => { st.authMode = "onboard"; resetInterview(); window.CaliVault.lock(); render(); });
-    if ($("btn-upd-chk")) $("btn-upd-chk").addEventListener("click", async () => { toast("Checking for updates..."); try { const u = await window.CaliBrain.checkGithubReleaseUpdate("1.0.0"); if (u.hasUpdate) { toast("v" + u.latestVersion + " available"); window.CaliBrain.openUrlNative(u.releaseUrl); } else toast("You are on Cali v1.0.4"); } catch (e) { toast(e.message); } });
+    if ($("btn-upd-chk")) $("btn-upd-chk").addEventListener("click", async () => { toast("Checking for updates..."); try { const u = await window.CaliBrain.checkGithubReleaseUpdate("1.0.0"); if (u.hasUpdate) { toast("v" + u.latestVersion + " available"); window.CaliBrain.openUrlNative(u.releaseUrl); } else toast("You are on Cali v1.0.5"); } catch (e) { toast(e.message); } });
   }
 
   async function loadGithubCatalog() {
@@ -1201,9 +1201,11 @@ flows.map((f) => '<div class="row-item"><div class="flex-1"><div style="font-siz
     await window.CaliBrain.setVoiceForegroundActive(true, forSight ? "Cali Camera Guide" : "Cali Live Voice");
 
     const lang = (b.profile && b.profile.languagePref) || "English";
+    const styleNotes = (b.self_model && b.self_model.style_notes) || "Warm & concise";
+    const langRule = window.CaliBrain.getLanguageGuidance ? window.CaliBrain.getLanguageGuidance(b) : ("Always speak in " + lang + ".");
     const sys = forSight
       ? window.CaliBrain.getSightSystemInstruction(b, st.sightMode)
-      : ("You are Cali, a warm, capable JARVIS-like personal assistant for " + (b.profile.userName || "the user") + ". LANGUAGE RULE: " + (window.CaliBrain.getLanguageGuidance ? window.CaliBrain.getLanguageGuidance(b) : ("Always speak in " + lang + ".")) + " You have FULL tool access: call build_project_or_game for HTML games/apps/pages, create_artifact for documents/files, start_deep_research for research, open_camera_guide (or offer to open the camera) when asked to check a physical item, and log_journal_entry whenever the user shares personal feelings or diary-worthy reflections. Never say you cannot build projects or open the camera.");
+      : ("<role>You are Cali, a warm, capable personal AI companion for " + (b.profile.userName || "the user") + ". Style: " + styleNotes + ".</role>\n<voice_delivery>- " + langRule + "\n- Speak naturally in 1 to 3 crisp conversational sentences unless asked for detail.\n- Never speak Markdown symbols, asterisks, bullet points, JSON, or raw URLs aloud.</voice_delivery>\n<capabilities_rule>You have FULL tool access: call build_project_or_game for HTML games/apps/pages, create_artifact for documents/files, start_deep_research for multi-source research, open_camera_guide when asked to check or look at a physical item, log_journal_entry when the user shares personal feelings or diary-worthy moments, plus your calendar, contacts, call/SMS, smart-home, routines, page alerts, night mode, memory, alarm, media, and web tools. Never claim you lack these abilities.</capabilities_rule>");
 
     // Acquire microphone once up front
     try {
@@ -1469,6 +1471,7 @@ flows.map((f) => '<div class="row-item"><div class="flex-1"><div style="font-siz
   window.CaliBrain.setResearchListener(() => render());
   window.__caliOpenCanvasDirect = (id) => { closeVoiceHud(); openCanvas(id); };
   window.__caliOpenSightDirect = (mode) => { closeVoiceHud(); openSight(mode); };
+  window.__caliSetNightModeDirect = (en) => setGlobalStealth(Boolean(en));
   if ($("btn-appearance-quick")) $("btn-appearance-quick").addEventListener("click", () => { st.pillar = "settings"; st.setTab = "privacy"; render(); });
   window.CaliBrain.setUiActionListener((type, p) => {
     if (type === "open_sight") openSight(p && p.mode);
