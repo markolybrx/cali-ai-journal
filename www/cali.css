@@ -360,3 +360,52 @@ svg.ic-xs { width: 13px; height: 13px; }
 .dot-ok { background: var(--ok); }
 #overlay-sight { background: #000000; color: #FFFFFF; }
 #sight-video { width: 100%; height: 100%; object-fit: cover; }
+
+/* === Cali v1.0.2 Polish === */
+#quick-rail { padding: 8px 12px 14px; }
+#bottom-nav { padding: 10px 8px max(12px, env(safe-area-inset-bottom)); }
+.ask-wrap { margin-top: -6px; }
+.stage-box { height: 240px; }
+.home-wrap.horizon-mode .horizon-canvas-layer { height: 455px; }
+.home-wrap.horizon-mode .horizon-fade-overlay { height: 460px; }
+.home-wrap.horizon-mode .horizon-spacer { height: 190px; }
+.wx-pill {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 6px 14px; border-radius: 999px;
+  background: var(--bg-surface); border: 1px solid var(--border-strong);
+  font-size: 12px; font-weight: 500; color: var(--text-main);
+  margin: 0 auto;
+}
+.home-wrap.horizon-mode .wx-pill { background: var(--bg-horizon-card); backdrop-filter: blur(12px); }
+.media-card {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 12px; border-radius: 18px;
+  background: var(--bg-surface); border: 1px solid var(--border-sub);
+}
+.home-wrap.horizon-mode .media-card { background: var(--bg-horizon-card); backdrop-filter: blur(14px); border-color: var(--border-strong); }
+/* Kill Android WebView huge default play button / overlay on <video> */
+#sight-video::-webkit-media-controls,
+#sight-video::-webkit-media-controls-start-playback-button,
+#sight-video::-webkit-media-controls-overlay-play-button,
+#sight-video::-webkit-media-controls-enclosure {
+  display: none !important;
+  -webkit-appearance: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+/* Live Voice Morph Stage */
+#voice-morph-wrap {
+  width: 100%;
+  flex: 1;
+  min-height: 240px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#voice-stage-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+

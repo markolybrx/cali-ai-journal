@@ -1000,7 +1000,7 @@
   const STATIC_CHAT_SYS = [
     "You are Cali — an alive, calm, self-learning personal AI companion running natively on Android.",
     'Return ONLY valid JSON: {"status":"ok|needs_confirmation","message":"...","suggested_replies":[],"actions":[{"capability":"...","params":{}}],"memory_ops":[{"op":"upsert","key":"...","value":"...","details":"...","category":"identity|preferences|goals|routines|people|rules","subcategory":"...","triggers":[]}],"self_learning":{"lesson":"","focus_update":"","reflection":""}}.',
-    "CAPABILITIES: add_note({text}), add_reminder({text,due_at}), complete_item({text}), delete_item({text,reason}), log_journal_entry({title,raw_text,mood}), search_web({query}), read_clipboard({}), open_url({url}), run_speedtest({open_fast}), get_current_location({}), get_network_and_lan({scan_devices}), wake_lan_device({mac}), list_artifacts({}), read_artifact({title}), create_artifact({title,format,content}), start_deep_research({topic}), open_cali_sight({mode}), get_calendar_events({days}), set_system_alarm({hour,minute,message}), control_media({action}).",
+    "CAPABILITIES: add_note({text}), add_reminder({text,due_at}), complete_item({text}), delete_item({text,reason}), log_journal_entry({title,raw_text,mood}), search_web({query}), read_clipboard({}), open_url({url}), run_speedtest({open_fast}), get_current_location({}), get_network_and_lan({scan_devices}), wake_lan_device({mac}), list_artifacts({}), read_artifact({title}), create_artifact({title,format,content}), start_deep_research({topic}), open_cali_sight({mode}) (ALWAYS use or offer open_cali_sight when the user asks to check, inspect, or look at a physical item or surroundings), get_calendar_events({days}), set_system_alarm({hour,minute,message}), control_media({action}).",
     "Use local_clock from payload. Call search_web for live news/facts. Record newly shared user facts/preferences in memory_ops[]. Only include suggested_replies when asking a direct question."
   ].join(" ");
 
@@ -1508,6 +1508,116 @@
     } catch (err) {
       return { ok: false, query: cleanQ, error: err.message };
     }
+  };
+})();
+
+/* CALI_V102_FULL_CAPABILITIES */
+(function () {
+  "use strict";
+  const B = window.CaliBrain;
+  if (!B) return;
+
+  function getPlugins() {
+    return (window.Capacitor && window.Capacitor.Plugins) ? window.Capacitor.Plugins : {};
+  }
+
+  // Upgrade LIVE_VOICE_TOOLS so Voice has 100% access to every in-app & device capability
+  const fullDecls = [
+    { name: "build_project_or_game", description: "Build a complete interactive HTML game, web app, calculator, dashboard, or visual page and open it in Live Preview.", parameters: { type: "OBJECT", properties: { title: { type: "STRING" }, spec: { type: "STRING" }, format: { type: "STRING" } }, required: ["spec"] } },
+    { name: "create_artifact", description: "Create or update any document, note file, markdown, JSON, CSV, or code project in Create -> Projects.", parameters: { type: "OBJECT", properties: { title: { type: "STRING" }, format: { type: "STRING" }, content: { type: "STRING" } }, required: ["title", "content"] } },
+    { name: "list_artifacts", description: "List the user's saved projects and files.", parameters: { type: "OBJECT", properties: {} } },
+    { name: "read_artifact", description: "Read a saved project or document by title.", parameters: { type: "OBJECT", properties: { title: { type: "STRING" } }, required: ["title"] } },
+    { name: "start_deep_research", description: "Start multi-source background Deep Research and write a cited report.", parameters: { type: "OBJECT", properties: { topic: { type: "STRING" } }, required: ["topic"] } },
+    { name: "open_camera_guide", description: "Open the rear Camera Guide whenever the user wants you to see, inspect, read, or check a physical item, label, or surroundings.", parameters: { type: "OBJECT", properties: { mode: { type: "STRING" } } } },
+    { name: "trigger_screen_peek", description: "Capture and inspect what is currently on the user's phone screen.", parameters: { type: "OBJECT", properties: {} } },
+    { name: "add_note", description: "Save a quick note.", parameters: { type: "OBJECT", properties: { text: { type: "STRING" } }, required: ["text"] } },
+    { name: "add_reminder", description: "Add a task or reminder.", parameters: { type: "OBJECT", properties: { text: { type: "STRING" }, due_at: { type: "STRING" } }, required: ["text"] } },
+    { name: "complete_item", description: "Mark a task or reminder as done.", parameters: { type: "OBJECT", properties: { text: { type: "STRING" } }, required: ["text"] } },
+    { name: "list_notes_and_reminders", description: "List open tasks and notes.", parameters: { type: "OBJECT", properties: {} } },
+    { name: "search_memories", description: "Search what Cali remembers about the user.", parameters: { type: "OBJECT", properties: { query: { type: "STRING" } }, required: ["query"] } },
+    { name: "save_memory", description: "Remember a new fact, preference, person, or goal.", parameters: { type: "OBJECT", properties: { key: { type: "STRING" }, value: { type: "STRING" }, category: { type: "STRING" } }, required: ["key", "value"] } },
+    { name: "get_device_telemetry", description: "Check phone battery, Wi-Fi, and local time.", parameters: { type: "OBJECT", properties: {} } },
+    { name: "get_network_and_lan", description: "Scan home Wi-Fi devices and computers.", parameters: { type: "OBJECT", properties: { scan_devices: { type: "BOOLEAN" } } } },
+    { name: "wake_lan_device", description: "Wake up a home computer via Wake-on-LAN.", parameters: { type: "OBJECT", properties: { mac: { type: "STRING" } }, required: ["mac"] } },
+    { name: "get_current_location", description: "Check current GPS location.", parameters: { type: "OBJECT", properties: {} } },
+    { name: "get_calendar_events", description: "Read upcoming events from phone Calendar.", parameters: { type: "OBJECT", properties: { days: { type: "INTEGER" } } } },
+    { name: "add_calendar_event", description: "Create a new Calendar event.", parameters: { type: "OBJECT", properties: { title: { type: "STRING" }, location: { type: "STRING" } }, required: ["title"] } },
+    { name: "find_contact", description: "Search phone Contacts by name.", parameters: { type: "OBJECT", properties: { query: { type: "STRING" } }, required: ["query"] } },
+    { name: "set_system_alarm", description: "Set a phone alarm.", parameters: { type: "OBJECT", properties: { hour: { type: "INTEGER" }, minute: { type: "INTEGER" }, message: { type: "STRING" } }, required: ["hour", "minute"] } },
+    { name: "control_media", description: "Control music playback (play_pause, next, previous, volume_up, volume_down).", parameters: { type: "OBJECT", properties: { action: { type: "STRING" } }, required: ["action"] } },
+    { name: "search_web", description: "Search the live internet for current facts, news, or prices.", parameters: { type: "OBJECT", properties: { query: { type: "STRING" } }, required: ["query"] } },
+    { name: "open_url", description: "Open a website in the browser.", parameters: { type: "OBJECT", properties: { url: { type: "STRING" } }, required: ["url"] } },
+    { name: "run_speedtest", description: "Run an internet speed test.", parameters: { type: "OBJECT", properties: { open_fast: { type: "BOOLEAN" } } } }
+  ];
+
+  if (Array.isArray(B.LIVE_VOICE_TOOLS) && B.LIVE_VOICE_TOOLS[0]) {
+    B.LIVE_VOICE_TOOLS[0].functionDeclarations = fullDecls;
+  }
+
+  const origExec = B.executeVoiceTool.bind(B);
+  B.executeVoiceTool = async function (name, args) {
+    const a = args || {};
+    const brain = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    if (!brain) return { result: { ok: false, error: "Vault locked" }, mutated: false };
+
+    if (name === "build_project_or_game") {
+      try {
+        const spec = String(a.spec || a.title || "Interactive HTML app").trim();
+        const fmt = String(a.format || "html").toLowerCase();
+        const r = await B.generateStudioArtifact({ title: a.title || spec.slice(0, 42), spec, format: fmt });
+        if (window.__caliOpenCanvasDirect && r.artifact) window.__caliOpenCanvasDirect(r.artifact.id);
+        return { result: { ok: true, title: r.artifact.title, opened_in_preview: true }, mutated: true, label: "Built: " + r.artifact.title };
+      } catch (e) {
+        return { result: { ok: false, error: e.message }, mutated: false };
+      }
+    }
+    if (name === "create_artifact" && a.title && a.content) {
+      const art = await B.createOrUpdateArtifact(brain, a);
+      if (window.__caliOpenCanvasDirect) window.__caliOpenCanvasDirect(art.id);
+      return { result: { ok: true, id: art.id, title: art.title }, mutated: true, label: "Saved: " + art.title };
+    }
+    if (name === "list_artifacts") {
+      return { result: { ok: true, projects: (brain.workspace.artifacts || []).map((x) => ({ title: x.title, format: x.format })) }, mutated: false };
+    }
+    if (name === "read_artifact") {
+      const q = String(a.title || "").toLowerCase();
+      const hit = (brain.workspace.artifacts || []).find((x) => x.title.toLowerCase().includes(q));
+      return hit ? { result: { ok: true, title: hit.title, content: String(hit.content || "").slice(0, 5000) }, mutated: false } : { result: { ok: false, error: "Project not found" }, mutated: false };
+    }
+    if (name === "open_camera_guide" || name === "open_cali_sight") {
+      if (window.__caliOpenSightDirect) window.__caliOpenSightDirect(a.mode === "confirm" ? "confirm" : "guide");
+      return { result: { ok: true, camera_opened: true }, mutated: false, label: "Camera Guide opened" };
+    }
+    if (name === "trigger_screen_peek") {
+      return { result: await B.triggerScreenPeekNative(), mutated: false, label: "Inspecting screen" };
+    }
+    if (name === "complete_item" && a.text) {
+      const hit = (brain.workspace.tasks || []).find((t) => !t.done && t.text.toLowerCase().includes(String(a.text).toLowerCase()));
+      if (hit) { hit.done = true; await window.CaliVault.seal(); return { result: { ok: true, completed: hit.text }, mutated: true, label: "Marked done" }; }
+      return { result: { ok: false, error: "Task not found" }, mutated: false };
+    }
+    if (name === "list_notes_and_reminders") {
+      const tasks = brain.workspace.tasks || [];
+      return { result: { ok: true, tasks: tasks.filter((t) => !t.done && t.kind !== "note").map((t) => t.text), notes: tasks.filter((t) => !t.done && t.kind === "note").map((t) => t.text) }, mutated: false };
+    }
+    if (name === "get_device_telemetry") {
+      return { result: { ok: true, telemetry: await B.getNativeTelemetry(), clock: B.getLocalTimeContext() }, mutated: false };
+    }
+    if (name === "wake_lan_device") return { result: await B.wakeLanDevice(a.mac), mutated: false, label: "Wake signal sent" };
+    if (name === "get_current_location") return { result: await B.getNativeLocation(brain, true), mutated: false, label: "Location checked" };
+    if (name === "add_calendar_event") return { result: await B.addCalendarEvent(a), mutated: false, label: "Calendar opened" };
+    if (name === "find_contact") return { result: await B.searchContactsNative(a.query || "", true), mutated: false, label: "Contacts checked" };
+    if (name === "open_url") return { result: await B.openUrlNative(a.url || ""), mutated: false, label: "Opened link" };
+    if (name === "run_speedtest") return { result: await B.runSpeedTest(Boolean(a.open_fast)), mutated: false, label: "Speed test done" };
+    return await origExec(name, a);
+  };
+
+  B.getMediaStatusNative = async function () {
+    const { CaliAndroidData } = getPlugins();
+    if (CaliAndroidData && CaliAndroidData.getMediaStatus) {
+      try { return await CaliAndroidData.getMediaStatus(); } catch {}
+    }
+    return { ok: false, musicActive: false };
   };
 })();
 

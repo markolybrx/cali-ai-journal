@@ -1,5 +1,5 @@
 /**
- * Cali v1.0.0 — Cross-Platform Consumer App Controller (www/app.js)
+ * Cali v1.0.2 — Cross-Platform Consumer App Controller (www/app.js)
  * Works identically on Android (.apk) and iOS (.ipa).
  */
 (function () {
@@ -41,7 +41,7 @@
       { role: "cali", text: "Let us get acquainted first — what should I call you?" }
     ],
     pillar: "home", homeTab: "tasks", memTab: "saved", createTab: "projects", setTab: isPwa ? "ai" : "devices",
-    visualStyle: "ferrofluid", paletteId: "stenn",
+    visualStyle: (() => { try { return JSON.parse(localStorage.getItem("cali_ui_appearance") || "{}").visualStyle || "ferrofluid"; } catch { return "ferrofluid"; } })(), paletteId: (() => { try { return JSON.parse(localStorage.getItem("cali_ui_appearance") || "{}").paletteId || "stenn"; } catch { return "stenn"; } })(), helperQuery: "", liveMicLevel: 0,
     privacy: "private", stealth: false, popupMode: false, hudWakeLock: null,
     ov: { overlayGranted: false, orbRunning: false, isPopup: false, ringerSilent: false, dndActive: false },
     iosRefresh: null,
@@ -119,7 +119,7 @@
     const p = getPalette();
     const cx = w * 0.5, cy = isExtendedHorizon ? h * 0.36 : h * 0.5;
     const px = st.ptr.x * w, py = st.ptr.y * h;
-    const vm = (st.voiceOpen && st.voiceMicOn) ? (0.55 + 0.4 * Math.sin(animT * 10)) : (st.chatLoading ? 0.48 + 0.2 * Math.sin(animT * 6) : 0.08);
+    const vm = (st.voiceOpen && st.voiceMicOn) ? Math.min(1.25, 0.35 + (st.liveMicLevel || 0) * 3.2 + 0.22 * Math.sin(animT * 8)) : (st.chatLoading ? 0.48 + 0.2 * Math.sin(animT * 6) : 0.08);
 
     if (st.visualStyle === "ferrofluid") {
       const glow = ctx.createRadialGradient(cx, cy, 8, cx, cy, Math.min(w, h) * 0.6);
@@ -201,6 +201,8 @@
         if (homeCvs) drawLivingCanvas(homeCvs, st.visualStyle === "horizon");
         const obCvs = $("ob-stage-canvas");
         if (obCvs) drawLivingCanvas(obCvs, false);
+        const vCvs = $("voice-stage-canvas");
+        if (vCvs && st.voiceOpen) drawLivingCanvas(vCvs, false);
       }
       requestAnimationFrame(tick);
     };
@@ -290,7 +292,7 @@
       root.innerHTML = [
         '<div class="overlay-head">',
         '  <span class="s-title">Getting to know you</span>',
-        (st.hasVault ? '<button id="btn-back-unlock" type="button" class="btn btn-sm">Back to Unlock</button>' : '<span class="pill">Cali v1.0.0</span>'),
+        (st.hasVault ? '<button id="btn-back-unlock" type="button" class="btn btn-sm">Back to Unlock</button>' : '<span class="pill">Cali v1.0.2</span>'),
         '</div>',
         '<div style="height:140px;width:100%;flex-shrink:0;border-bottom:1px solid var(--border-sub);"><canvas id="ob-stage-canvas" style="width:100%;height:100%;display:block;"></canvas></div>',
         '<div id="ob-feed" class="overlay-body no-scroll">' + st.obMsgs.map((m) => '<div class="bubble ' + (m.role === "user" ? "bubble-user" : "bubble-cali") + '">' + esc(m.text) + '</div>').join("") + '</div>',
@@ -420,15 +422,11 @@
       '<div class="home-wrap ' + (isHorizon ? "horizon-mode" : "") + '">',
       stageMarkup,
       '  <div class="home-content">',
-      '    <section class="stack" style="text-align:center;gap:6px;">',
-      '      <div class="text-acc" style="font-size:11px;font-weight:500;">Tap above or press Speak</div>',
-      '      <p class="home-voice-text" style="font-size:16px;font-weight:500;line-height:1.42;margin:0;padding:0 4px;">' + esc(st.greeting || ("Ready whenever you need me" + (b.profile.userName ? ", " + b.profile.userName : "") + ".")) + '</p>',
-      '      <div class="flex items-center justify-center gap-2" style="padding-top:4px;">',
-      '        <button id="btn-home-speak" type="button" class="btn btn-primary"><svg class="ic ic-xs" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Speak</span></button>',
-      (!isIos && !isPwa ? '<button id="btn-home-med" type="button" class="btn">Play / Pause Music</button>' : ''),
-      '        <button id="btn-home-chat" type="button" class="btn">Type</button>',
-      '      </div>',
-      '    </section>',
+      '    <section class="stack" style="text-align:center;gap:8px;">',
+'      <button id="btn-wx-refresh" type="button" class="wx-pill"><svg class="ic ic-xs" viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg><span>' + esc(st.weather ? (st.weather.location + " • " + st.weather.temp + "°C " + st.weather.status) : ((b.profile.location && b.profile.location.label) || "Tap to check weather")) + '</span></button>',
+'      <p class="home-voice-text" style="font-size:16px;font-weight:500;line-height:1.42;margin:0;padding:0 4px;">' + esc(st.greeting || ("Ready whenever you need me" + (b.profile.userName ? ", " + b.profile.userName : "") + ".")) + '</p>',
+'    </section>',
+(!isIos && !isPwa ? '<section class="media-card"><div class="flex items-center gap-2" style="min-width:0;"><div style="width:32px;height:32px;border-radius:10px;background:var(--pri-soft);color:var(--hi);display:flex;align-items:center;justify-content:center;flex-shrink:0;"><svg class="ic ic-xs" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div><div class="truncate"><div style="font-size:12.5px;font-weight:600;">Music Player</div><div class="sub-txt" style="font-size:10px;">Tap to control audio</div></div></div><div class="flex items-center gap-1 shrink-0"><button type="button" data-med="previous" class="btn btn-icon btn-sm" aria-label="Previous"><svg class="ic ic-xs" viewBox="0 0 24 24"><polygon points="18 19 8 12 18 5 18 19"/><line x1="6" y1="19" x2="6" y2="5"/></svg></button><button type="button" data-med="play_pause" class="btn btn-icon btn-primary" aria-label="Play Pause"><svg class="ic ic-xs" viewBox="0 0 24 24"><polygon points="7 5 19 12 7 19 7 5"/></svg></button><button type="button" data-med="next" class="btn btn-icon btn-sm" aria-label="Next"><svg class="ic ic-xs" viewBox="0 0 24 24"><polygon points="6 5 16 12 6 19 6 5"/><line x1="18" y1="5" x2="18" y2="19"/></svg></button><button type="button" data-med="volume_down" class="btn btn-sm" style="padding:0 8px;">-</button><button type="button" data-med="volume_up" class="btn btn-sm" style="padding:0 8px;">+</button></div></section>' : ''),
       calamityHtml, decHtml,
       '    <section class="card stack">',
       '      <div class="seg-bar grid-4">' + [["tasks", "Tasks"], ["notes", "Notes"], ["calendar", "Calendar"], ["journal", "Journal"]].map(([k, lbl]) => '<button type="button" class="seg-btn ' + (st.homeTab === k ? "active" : "") + '" data-htab="' + k + '">' + lbl + '</button>').join("") + '</div>',
@@ -445,6 +443,7 @@
     const sharedCnt = nodes.filter((n) => n.scope === "shared").length;
     const body = st.memTab === "saved" ? [
       '<div class="card stack">',
+      '  <div style="position:relative;height:195px;border-radius:16px;background:#07060C;border:1px solid var(--border-sub);overflow:hidden;"><canvas id="jarvis-core-canvas" style="width:100%;height:100%;display:block;"></canvas><div style="position:absolute;top:10px;left:12px;font-size:10.5px;font-weight:500;color:var(--hi);">Memory Core • ' + nodes.length + ' Saved</div></div>',
       '  <div class="flex justify-between items-center gap-2"><div><div class="s-title">What Cali Knows</div><div class="sub-txt">Facts &amp; preferences remembered for you</div></div><button id="btn-tidy-mem" type="button" class="btn btn-sm btn-soft shrink-0">Tidy Up</button></div>',
       '  <form id="mem-add-form" class="flex gap-15"><input id="mem-add-inp" class="inp inp-sm flex-1" placeholder="Teach Cali something new..." /><button type="submit" class="btn btn-sm btn-primary shrink-0">Save</button></form>',
       nodes.length ? nodes.slice(0, 25).map((n) => '<button type="button" data-open-node="' + esc(n.id) + '" class="row-item w-full" style="text-align:left;"><div class="flex-1"><div style="font-size:12.5px;font-weight:500;" class="truncate">' + esc(n.value) + '</div><div class="text-mut" style="font-size:10.5px;text-transform:capitalize;">' + esc(n.category || "personal") + '</div></div><span class="pill ' + (n.scope === "shared" ? "pill-ok" : "") + '">' + (n.scope === "shared" ? "Shared" : "Private") + '</span></button>').join("") : '<p class="sub-txt">Nothing saved yet. Chat with Cali or add a preference above.</p>',
@@ -476,11 +475,19 @@
       }).join("") : '<div class="card"><p class="sub-txt">Start a Deep Research topic above and Cali will notify you when it finishes.</p></div>';
     } else {
       const subTabs = '<div class="seg-bar grid-3"><button type="button" class="seg-btn ' + (st.skillsTab === "installed" ? "active" : "") + '" data-sk-tab="installed">Added (' + skills.length + ')</button><button type="button" class="seg-btn ' + (st.skillsTab === "github" ? "active" : "") + '" data-sk-tab="github">Browse</button><button type="button" class="seg-btn ' + (st.skillsTab === "custom" ? "active" : "") + '" data-sk-tab="custom">Add Link</button></div>';
+      const hq = String(st.helperQuery || "").trim().toLowerCase();
+      const installedSlugs = new Set(skills.map((x) => String(x.slug || "").toLowerCase()));
+      const installedUrls = new Set(skills.map((x) => String(x.sourceUrl || "").toLowerCase()));
+      const installedNames = new Set(skills.map((x) => String(x.name || "").toLowerCase()));
+      const isSkillAdded = (it) => installedSlugs.has(String(it.slug || "").toLowerCase()) || installedUrls.has(String(it.downloadUrl || "").toLowerCase()) || installedNames.has(String(it.name || "").toLowerCase());
+      const searchBox = '<input id="helper-search-inp" class="inp inp-sm" value="' + esc(st.helperQuery || "") + '" placeholder="Search helpers by name or role..." />';
       if (st.skillsTab === "installed") {
-        body = subTabs + '<div class="card stack"><div class="flex justify-between items-center"><span class="s-title">Specialist Helpers</span><button id="btn-sk-starter" type="button" class="btn btn-sm btn-primary">Add Starter Pack</button></div>' + (skills.length ? skills.map((sk) => '<div class="row-item"><div class="flex-1"><div style="font-size:13px;font-weight:500;">' + esc(sk.name) + '</div><div class="sub-txt">' + esc(sk.description || sk.division) + '</div></div><button type="button" class="btn btn-sm btn-danger" data-sk-rm="' + esc(sk.slug) + '">Remove</button></div>').join("") : '<p class="sub-txt">Add specialist helpers to make Cali even sharper at web design, writing, and reviews.</p>') + '</div>';
+        const filt = hq ? skills.filter((sk) => (sk.name + " " + (sk.description || "") + " " + (sk.division || "")).toLowerCase().includes(hq)) : skills;
+        body = subTabs + '<div class="card stack"><div class="flex justify-between items-center"><span class="s-title">Specialist Helpers</span><button id="btn-sk-starter" type="button" class="btn btn-sm btn-primary">Add Starter Pack</button></div>' + searchBox + (filt.length ? filt.map((sk) => '<div class="row-item"><div class="flex-1"><div style="font-size:13px;font-weight:500;">' + esc(sk.name) + '</div><div class="sub-txt">' + esc(sk.description || sk.division) + '</div></div><button type="button" class="btn btn-sm btn-danger" data-sk-rm="' + esc(sk.slug) + '">Remove</button></div>').join("") : '<p class="sub-txt">' + (hq ? "No matching helpers found." : "Add specialist helpers to make Cali even sharper at web design, writing, and reviews.") + '</p>') + '</div>';
       } else if (st.skillsTab === "github") {
         const divs = ["engineering", "design", "testing", "product", "specialized"];
-        body = subTabs + '<div class="card stack"><div class="flex wrap gap-15">' + divs.map((d) => '<button type="button" class="btn btn-sm ' + (st.ghDiv === d ? "btn-primary" : "") + '" data-gh-div="' + d + '" style="text-transform:capitalize;">' + d + '</button>').join("") + '</div>' + (st.ghLoading ? '<p class="sub-txt">Loading helpers...</p>' : st.ghItems.map((it) => '<div class="row-item"><div class="flex-1"><div style="font-size:12.5px;font-weight:500;" class="truncate">' + esc(it.name) + '</div></div><button type="button" class="btn btn-sm btn-primary" data-gh-inst="' + esc(it.downloadUrl) + '" data-gh-name="' + esc(it.name) + '">Add</button></div>').join("")) + '</div>';
+        const filtGh = hq ? st.ghItems.filter((it) => (it.name + " " + it.slug).toLowerCase().includes(hq)) : st.ghItems;
+        body = subTabs + '<div class="card stack">' + searchBox + '<div class="flex wrap gap-15">' + divs.map((d) => '<button type="button" class="btn btn-sm ' + (st.ghDiv === d ? "btn-primary" : "") + '" data-gh-div="' + d + '" style="text-transform:capitalize;">' + d + '</button>').join("") + '</div>' + (st.ghLoading ? '<p class="sub-txt">Loading helpers...</p>' : (filtGh.length ? filtGh.map((it) => { const added = isSkillAdded(it); return '<div class="row-item"><div class="flex-1"><div style="font-size:12.5px;font-weight:500;" class="truncate">' + esc(it.name) + '</div></div>' + (added ? '<span class="pill pill-ok">Added ✓</span>' : '<button type="button" class="btn btn-sm btn-primary" data-gh-inst="' + esc(it.downloadUrl) + '" data-gh-name="' + esc(it.name) + '">Add</button>') + '</div>'; }).join("") : '<p class="sub-txt">No helpers match your search.</p>')) + '</div>';
       } else {
         body = subTabs + '<div class="card stack"><div class="s-title">Add Custom Helper</div><input id="sk-url-inp" class="inp inp-sm" placeholder="Paste helper link..." /><button id="btn-sk-url-go" type="button" class="btn btn-sm btn-primary w-full">Add Helper</button><label class="btn btn-sm w-full">Upload File<input id="sk-file-inp" type="file" accept=".md,.txt" class="hidden" /></label></div>';
       }
@@ -497,13 +504,17 @@
     } else if (st.setTab === "routines") {
       const flows = b.workspace.flows || [], watchers = b.workspace.watchers || [];
       body = [
-        '<div class="card stack"><div class="s-title">Automatic Routines</div>',
-        '  <input id="fl-name" class="inp inp-sm" placeholder="Routine name (e.g. Arrive Home)" />',
-        '  <div class="grid-2"><select id="fl-trig" class="inp inp-sm"><option value="wifi_ssid">Wi-Fi Name</option><option value="battery_below">Low Battery %</option><option value="geofence">Location Area</option><option value="nfc_tag">NFC Tag</option><option value="manual">Manual Button</option></select><input id="fl-tval" class="inp inp-sm" placeholder="Wi-Fi name / 20" /></div>',
-        '  <div class="grid-2"><select id="fl-act" class="inp inp-sm"><option value="stealth_quiet">Dim Night Mode</option><option value="wake_lan">Wake Computer</option><option value="open_voice">Start Voice</option><option value="open_sight">Open Camera</option><option value="media_play_pause">Play / Pause Music</option><option value="set_alarm">Set Alarm</option></select><input id="fl-aval" class="inp inp-sm" placeholder="Optional detail" /></div>',
-        '  <div class="grid-2"><button id="btn-fl-gps" type="button" class="btn btn-sm">Use Current Spot</button><button id="btn-fl-add" type="button" class="btn btn-sm btn-primary">+ Add Routine</button></div>',
-        flows.map((f) => '<div class="row-item"><div class="flex-1"><div style="font-size:12.5px;font-weight:500;" class="truncate">' + esc(f.name) + '</div></div><div class="flex gap-1"><button type="button" data-fl-run="' + esc(f.id) + '" class="btn btn-sm btn-soft">Run</button><button type="button" data-fl-tog="' + esc(f.id) + '" class="btn btn-sm ' + (f.enabled ? "btn-primary" : "") + '">' + (f.enabled ? "On" : "Off") + '</button></div></div>').join(""),
-        '</div>',
+        '<div class="card stack">',
+'  <div><div class="s-title">Automatic Routines</div><div class="sub-txt">Tell Cali what to do automatically when something happens</div></div>',
+'  <div class="flex wrap gap-15"><button type="button" class="btn btn-sm btn-soft" data-rt-preset="bedtime">+ Bedtime Wind-Down</button><button type="button" class="btn btn-sm btn-soft" data-rt-preset="lowbatt">+ Low Battery Saver</button><button type="button" class="btn btn-sm btn-soft" data-rt-preset="morning">+ Morning Voice</button></div>',
+'  <input id="fl-name" class="inp inp-sm" placeholder="Give your routine a simple name (e.g. Bedtime)" />',
+'  <label class="stack" style="gap:3px;"><span class="sub-txt">When this happens...</span><select id="fl-trig" class="inp inp-sm"><option value="wifi_ssid">I connect to a Wi-Fi network</option><option value="battery_below">My battery drops below %</option><option value="geofence">I arrive at my current place</option><option value="nfc_tag">I tap an NFC sticker</option><option value="manual">Only when I tap Run</option></select></label>',
+'  <input id="fl-tval" class="inp inp-sm" placeholder="Wi-Fi name or battery % (e.g. 20)" />',
+'  <label class="stack" style="gap:3px;"><span class="sub-txt">Cali should...</span><select id="fl-act" class="inp inp-sm"><option value="stealth_quiet">Turn on Dim Night Mode</option><option value="wake_lan">Wake up my home computer</option><option value="open_voice">Start a Voice Chat</option><option value="open_sight">Open Camera Guide</option><option value="media_play_pause">Play or pause music</option><option value="set_alarm">Set a morning alarm</option></select></label>',
+'  <input id="fl-aval" class="inp inp-sm" placeholder="Optional detail (e.g. 07:00 for alarm)" />',
+'  <div class="grid-2"><button id="btn-fl-gps" type="button" class="btn btn-sm">Use Where I Am Now</button><button id="btn-fl-add" type="button" class="btn btn-sm btn-primary">Save Routine</button></div>',
+flows.map((f) => '<div class="row-item"><div class="flex-1"><div style="font-size:12.5px;font-weight:500;" class="truncate">' + esc(f.name) + '</div></div><div class="flex gap-1"><button type="button" data-fl-run="' + esc(f.id) + '" class="btn btn-sm btn-soft">Run</button><button type="button" data-fl-tog="' + esc(f.id) + '" class="btn btn-sm ' + (f.enabled ? "btn-primary" : "") + '">' + (f.enabled ? "On" : "Off") + '</button></div></div>').join(""),
+'</div>',
         '<div class="card stack"><div class="flex justify-between items-center"><span class="s-title">Web Page Alerts</span><label class="flex items-center gap-1 sub-txt"><input id="wbg-en" type="checkbox" ' + (b.workspace.watcherBgEnabled ? "checked" : "") + ' /><span>Auto-Check</span></label></div>',
         '  <div class="flex gap-15"><input id="w-url" class="inp inp-sm flex-1" placeholder="https://example.com/page" /><button id="btn-w-add" type="button" class="btn btn-sm btn-primary shrink-0">+ Track</button></div>',
         watchers.map((w) => '<div class="row-item"><div class="flex-1"><div style="font-size:12.5px;font-weight:500;" class="truncate">' + esc(w.name) + '</div><div class="sub-txt truncate">' + esc(w.lastDiffSummary) + '</div></div><div class="flex gap-1"><button type="button" data-w-chk="' + esc(w.id) + '" class="btn btn-sm ' + (w.changed ? "btn-primary" : "") + '">Check</button><button type="button" data-w-del="' + esc(w.id) + '" class="btn btn-sm btn-danger">&times;</button></div></div>').join(""),
@@ -565,7 +576,7 @@
         (!isPwa ? '  <div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '  <div class="sub-txt">Tip: Save your passcode in iPhone Passwords for 1-tap Face ID unlock.' + (!isStandalone && isIos ? " Tap Safari Share -> Add to Home Screen for full-screen app mode." : "") + '</div>'),
         (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:11px;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : ""),
         '  <div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div>',
-        '  <div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.0.1 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div>',
+        '  <div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.0.2 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div>',
         '</div>'
       ].join("");
     }
@@ -595,9 +606,54 @@
 
     bindViewportEvents(b);
     syncScreenSecurity();
+    if (st.pillar === "memory" && st.memTab === "saved") startCoreCanvas(b);
     if (st.chatOpen) renderChatFeed();
     if (st.historyOpen) renderHistory();
     if (st.cvOpen) renderCanvasStage();
+  }
+
+  
+  let coreRafId = null;
+  function startCoreCanvas(b) {
+    if (coreRafId) { cancelAnimationFrame(coreRafId); coreRafId = null; }
+    const cvs = $("jarvis-core-canvas"); if (!cvs) return;
+    const ctx = cvs.getContext("2d"), dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.max(10, cvs.clientWidth), h = Math.max(10, cvs.clientHeight);
+    cvs.width = Math.round(w * dpr); cvs.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const p = getPalette();
+    const nodes = (b.memory_core && b.memory_core.nodes) || [];
+    const orbs = Array.from({ length: Math.max(6, Math.min(16, nodes.length || 8)) }, (_, i) => ({
+      a: i * 1.15, r: 42 + (i % 3) * 16, y: ((i % 3) - 1) * 15, col: [p.hi, "#34D399", "#38BDF8", "#F5C469", "#FB7185"][i % 5]
+    }));
+    let ct = 0;
+    const draw = () => {
+      if (document.hidden || st.pillar !== "memory" || st.memTab !== "saved" || !$("jarvis-core-canvas")) { coreRafId = null; return; }
+      const cx = w / 2, cy = h / 2;
+      ctx.clearRect(0, 0, w, h); ct += 0.013;
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(ct * 0.28);
+      for (let i = 0; i < 60; i++) {
+        const ang = (i / 60) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ang) * (i % 5 === 0 ? 64 : 68), Math.sin(ang) * (i % 5 === 0 ? 64 : 68));
+        ctx.lineTo(Math.cos(ang) * 72, Math.sin(ang) * 72);
+        ctx.strokeStyle = i % 5 === 0 ? rgba(p.hi, 0.58) : rgba(p.hi, 0.18);
+        ctx.stroke();
+      }
+      ctx.restore();
+      orbs.forEach((o) => {
+        const x = cx + Math.cos(o.a + ct * 0.65) * o.r, y = cy + Math.sin(o.a + ct * 0.65) * (o.r * 0.42) + o.y;
+        const g = ctx.createRadialGradient(x, y, 0, x, y, 9);
+        g.addColorStop(0, o.col); g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#FFFFFF"; ctx.beginPath(); ctx.arc(x, y, 2, 0, Math.PI * 2); ctx.fill();
+      });
+      const pr = 14 + Math.sin(ct * 2.5) * 2.5, cg = ctx.createRadialGradient(cx, cy, 2, cx, cy, pr * 2.2);
+      cg.addColorStop(0, "#FFFFFF"); cg.addColorStop(0.42, rgba(p.hi, 0.6)); cg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(cx, cy, pr * 2.2, 0, Math.PI * 2); ctx.fill();
+      coreRafId = requestAnimationFrame(draw);
+    };
+    coreRafId = requestAnimationFrame(draw);
   }
 
   function bindViewportEvents(b) {
@@ -623,7 +679,35 @@
     if ($("horizon-tap")) $("horizon-tap").addEventListener("click", () => openVoiceHud());
     if ($("btn-home-speak")) $("btn-home-speak").addEventListener("click", () => openVoiceHud());
     if ($("btn-home-chat")) $("btn-home-chat").addEventListener("click", () => openChat());
-    if ($("btn-home-med")) $("btn-home-med").addEventListener("click", () => window.CaliBrain.controlMediaNative("play_pause"));
+    if ($("btn-wx-refresh")) $("btn-wx-refresh").addEventListener("click", async () => {
+      toast("Updating location & weather...");
+      await window.CaliBrain.getNativeLocation(b, true).catch(() => {});
+      const wx = await window.CaliBrain.fetchWeatherAndCalamity(b.profile.location || {}).catch(() => null);
+      if (wx) { st.weather = wx.weather; st.calamity = wx.calamity; render(); }
+    });
+    vp.querySelectorAll("[data-med]").forEach((x) => x.addEventListener("click", async () => {
+      const act = x.getAttribute("data-med");
+      const r = await window.CaliBrain.controlMediaNative(act);
+      if (r && r.ok) toast(act === "play_pause" ? "Toggled music" : (act === "next" ? "Next track" : (act === "previous" ? "Previous track" : "Volume adjusted")));
+      else toast("Start a music app first");
+    }));
+    if ($("helper-search-inp")) $("helper-search-inp").addEventListener("input", (e) => {
+      const pos = e.target.selectionStart;
+      st.helperQuery = e.target.value;
+      render();
+      const ni = $("helper-search-inp"); if (ni) { ni.focus(); try { ni.setSelectionRange(pos, pos); } catch {} }
+    });
+    vp.querySelectorAll("[data-rt-preset]").forEach((x) => x.addEventListener("click", async () => {
+      const k = x.getAttribute("data-rt-preset");
+      const presets = {
+        bedtime: { name: "Bedtime Wind-Down", triggerType: "manual", triggerValue: "", actionType: "stealth_quiet", actionValue: "" },
+        lowbatt: { name: "Low Battery Saver (<20%)", triggerType: "battery_below", triggerValue: "20", actionType: "stealth_quiet", actionValue: "" },
+        morning: { name: "Morning Voice Check-In", triggerType: "manual", triggerValue: "", actionType: "open_voice", actionValue: "" }
+      };
+      const pr = presets[k]; if (!pr) return;
+      b.workspace.flows.unshift(Object.assign({ id: "fl_" + Date.now(), enabled: true, lastRunAt: null }, pr));
+      await window.CaliVault.seal(); render(); toast("Added routine: " + pr.name);
+    }));
 
     // Home Tasks / Notes / Calendar / Journal
     if ($("ws-add-form")) $("ws-add-form").addEventListener("submit", async (e) => { e.preventDefault(); const txt = ($("ws-add-inp").value || "").trim(); if (!txt) return; b.workspace.tasks.unshift({ id: "tsk_" + Date.now(), kind: st.homeTab === "notes" ? "note" : "reminder", text: txt, due_at: null, done: false, created_at: new Date().toISOString() }); await window.CaliVault.seal(); render(); });
@@ -690,7 +774,7 @@
     if ($("btn-test-loc")) $("btn-test-loc").addEventListener("click", async () => { toast("Checking Offline Home AI..."); try { const r = await window.CaliBrain.testLocalLlmConnection(); toast("Connected: " + r.model); } catch (e) { toast(e.message); } });
 
     // Privacy, Appearance & iOS 7-Day Refresh handlers
-    vp.querySelectorAll("[data-vstyle]").forEach((x) => x.addEventListener("click", async () => { st.visualStyle = x.getAttribute("data-vstyle"); b.profile.prefs.visualStyle = st.visualStyle; await window.CaliVault.seal({ skipDiskSync: true }); render(); }));
+    vp.querySelectorAll("[data-vstyle]").forEach((x) => x.addEventListener("click", async () => { st.visualStyle = x.getAttribute("data-vstyle"); b.profile.prefs.visualStyle = st.visualStyle; try { localStorage.setItem("cali_ui_appearance", JSON.stringify({ visualStyle: st.visualStyle, paletteId: st.paletteId })); } catch {} await window.CaliVault.seal(); render(); toast("Style set to " + st.visualStyle); }));
     function syncNativeThemeColors(switchIcon) {
       const p = getPalette();
       if (capPlugins.CaliNative && capPlugins.CaliNative.setAppThemeColors) {
@@ -702,8 +786,10 @@
       b.profile.prefs.paletteId = st.paletteId;
       await window.CaliVault.seal({ skipDiskSync: true });
       render();
-      syncNativeThemeColors(true);
-      toast("Theme & App Icon updated to " + getPalette().name);
+      try { localStorage.setItem("cali_ui_appearance", JSON.stringify({ visualStyle: st.visualStyle, paletteId: st.paletteId })); } catch {}
+      await window.CaliVault.seal();
+      syncNativeThemeColors(false);
+      toast("Theme changed to " + getPalette().name);
     }));
     if ($("btn-ios-refresh")) $("btn-ios-refresh").addEventListener("click", async () => {
       if (capPlugins.CaliNative && capPlugins.CaliNative.triggerSideloadRefresh) {
@@ -725,7 +811,7 @@
     vp.querySelectorAll("[data-sh]").forEach((x) => x.addEventListener("click", async () => { await window.CaliVault.setPrivacyShieldMode(x.getAttribute("data-sh")); toast("Updated"); render(); }));
     if ($("btn-v-lock")) $("btn-v-lock").addEventListener("click", lockNow);
     if ($("btn-v-onboard")) $("btn-v-onboard").addEventListener("click", () => { st.authMode = "onboard"; resetInterview(); window.CaliVault.lock(); render(); });
-    if ($("btn-upd-chk")) $("btn-upd-chk").addEventListener("click", async () => { toast("Checking for updates..."); try { const u = await window.CaliBrain.checkGithubReleaseUpdate("1.0.0"); if (u.hasUpdate) { toast("v" + u.latestVersion + " available"); window.CaliBrain.openUrlNative(u.releaseUrl); } else toast("You are on Cali v1.0.0"); } catch (e) { toast(e.message); } });
+    if ($("btn-upd-chk")) $("btn-upd-chk").addEventListener("click", async () => { toast("Checking for updates..."); try { const u = await window.CaliBrain.checkGithubReleaseUpdate("1.0.0"); if (u.hasUpdate) { toast("v" + u.latestVersion + " available"); window.CaliBrain.openUrlNative(u.releaseUrl); } else toast("You are on Cali v1.0.2"); } catch (e) { toast(e.message); } });
   }
 
   async function loadGithubCatalog() {
@@ -925,14 +1011,14 @@
     const ws = new WebSocket("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=" + encodeURIComponent(c.key));
     liveWs = ws;
     ws.onopen = async () => {
-      const sys = forSight ? window.CaliBrain.getSightSystemInstruction(b, st.sightMode) : ("You are Cali, a warm personal assistant for " + (b.profile.userName || "the user") + ".");
+      const sys = forSight ? window.CaliBrain.getSightSystemInstruction(b, st.sightMode) : ("You are Cali, a capable real-time JARVIS-like personal assistant for " + (b.profile.userName || "the user") + ". You have FULL tool access: call build_project_or_game whenever asked to build an HTML game, web app, dashboard, or project; call start_deep_research for research; call open_camera_guide (or offer to open the camera) whenever the user wants you to check or look at a physical item; and use your calendar, contacts, tasks, notes, memory, LAN, and web tools freely. Never say you cannot build projects or open the camera.");
       ws.send(JSON.stringify({ setup: { model: "models/" + c.model, generationConfig: { responseModalities: st.stealth ? ["TEXT"] : ["AUDIO"] }, contextWindowCompression: { slidingWindow: {} }, sessionResumption: resumeHandle ? { handle: resumeHandle } : {}, systemInstruction: { parts: [{ text: sys }] }, tools: window.CaliBrain.LIVE_VOICE_TOOLS } }));
       try {
         micStream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
         const AC = window.AudioContext || window.webkitAudioContext; micCtx = new AC();
         const src = micCtx.createMediaStreamSource(micStream); micProc = micCtx.createScriptProcessor(4096, 1, 1);
         micSink = micCtx.createGain(); micSink.gain.value = 0;
-        micProc.onaudioprocess = (ev) => { if (!voiceReady || !liveWs || liveWs.readyState !== 1) return; if (!forSight && !st.voiceMicOn) return; liveWs.send(JSON.stringify({ realtimeInput: { audio: { mimeType: "audio/pcm;rate=16000", data: to16kB64(ev.inputBuffer.getChannelData(0), micCtx.sampleRate) } } })); };
+        micProc.onaudioprocess = (ev) => { const ch = ev.inputBuffer.getChannelData(0); let sum = 0; for (let i = 0; i < ch.length; i += 16) sum += ch[i] * ch[i]; st.liveMicLevel = Math.sqrt(sum / (ch.length / 16)); if (!voiceReady || !liveWs || liveWs.readyState !== 1) return; if (!forSight && !st.voiceMicOn) return; liveWs.send(JSON.stringify({ realtimeInput: { audio: { mimeType: "audio/pcm;rate=16000", data: to16kB64(ch, micCtx.sampleRate) } } })); };
         src.connect(micProc); micProc.connect(micSink); micSink.connect(micCtx.destination);
       } catch (e) { toast("Microphone access needed"); }
     };
@@ -980,18 +1066,18 @@
         const diff = window.CaliBrain.computeGrayDiff(sightPrevGray, f.gray); sightPrevGray = f.gray;
         delay = diff >= 7.5 ? 1050 : 3800;
         $("sight-fps").textContent = "Live Guide Active";
-        liveWs.send(JSON.stringify({ realtimeInput: { mediaChunks: [{ mimeType: "image/jpeg", data: f.dataUrl.split(",")[1] }] } }));
+        liveWs.send(JSON.stringify({ realtimeInput: { video: { mimeType: "image/jpeg", data: f.dataUrl.split(",")[1] } } }));
       }
       sightTimer = setTimeout(tick, delay);
     };
-    sightTimer = setTimeout(tick, 600);
+    sightTimer = setTimeout(tick, 120);
   }
   async function openSight(mode) {
     st.sightMode = mode === "confirm" ? "confirm" : "guide"; st.sightOpen = true; st.sightLiveOn = false; sightPrevGray = null;
     $("overlay-sight").classList.remove("hidden");
     try {
       sightStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
-      $("sight-video").srcObject = sightStream; await $("sight-video").play().catch(() => {}); sightTrack = sightStream.getVideoTracks()[0] || null;
+      const vEl = $("sight-video"); vEl.muted = true; vEl.playsInline = true; vEl.srcObject = sightStream; vEl.onloadedmetadata = () => { vEl.play().catch(() => {}); }; await vEl.play().catch(() => {}); sightTrack = sightStream.getVideoTracks()[0] || null;
     } catch (e) { $("sight-out").textContent = "Allow Camera access to use Camera Guide."; }
   }
   function closeSight() {
@@ -1124,6 +1210,9 @@
 
   window.CaliBrain.setThinkingListener((msg) => { if (msg && $("chat-wd-text")) { $("chat-wd-text").textContent = msg; $("chat-watchdog").classList.remove("hidden"); } });
   window.CaliBrain.setResearchListener(() => render());
+  window.__caliOpenCanvasDirect = (id) => { closeVoiceHud(); openCanvas(id); };
+  window.__caliOpenSightDirect = (mode) => { closeVoiceHud(); openSight(mode); };
+  if ($("btn-appearance-quick")) $("btn-appearance-quick").addEventListener("click", () => { st.pillar = "settings"; st.setTab = "privacy"; render(); });
   window.CaliBrain.setUiActionListener((type, p) => {
     if (type === "open_sight") openSight(p && p.mode);
     else if (type === "open_voice") openVoiceHud();
@@ -1174,7 +1263,18 @@
     }
     if (ov.isPopup || st.pendingPopup) applyPopupHost(true);
     renderAuth();
-    if (st.hasVault && st.bioAvail && st.bioEnrolled) {
+    let autoUnlocked = false;
+    if (st.hasVault && capPlugins.CaliNative && capPlugins.CaliNative.getVolatileSession) {
+      try {
+        const vs = await capPlugins.CaliNative.getVolatileSession();
+        if (vs && vs.hasSession && vs.secret) {
+          await window.CaliVault.unlock(vs.secret, null);
+          autoUnlocked = true;
+          await onVaultUnlocked();
+        }
+      } catch {}
+    }
+    if (!autoUnlocked && st.hasVault && st.bioAvail && st.bioEnrolled) {
       setTimeout(() => { if (!window.CaliVault.isUnlocked()) triggerBiometricUnlock(); }, 260);
     }
   })();

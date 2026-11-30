@@ -202,6 +202,8 @@
         prefs: {
           theme: "stenn",
           accent: "violet",
+          visualStyle: "ferrofluid",
+          paletteId: "stenn",
           quietHours: false,
           autoLockSec: 0,
           haptics: true,
@@ -323,6 +325,8 @@
         prefs: {
           theme: typeof pref.theme === "string" ? pref.theme : "stenn",
           accent: typeof pref.accent === "string" ? pref.accent : "violet",
+          visualStyle: ["ferrofluid", "chladni", "horizon"].includes(pref.visualStyle) ? pref.visualStyle : "ferrofluid",
+          paletteId: typeof pref.paletteId === "string" && pref.paletteId.trim() ? pref.paletteId.trim() : "stenn",
           quietHours: Boolean(pref.quietHours),
           autoLockSec: Number.isFinite(Number(pref.autoLockSec)) ? Number(pref.autoLockSec) : 0,
           haptics: pref.haptics !== false,
@@ -612,6 +616,7 @@
       const env = await encryptEnvelope(key, saltB64, brain);
       await idbPut(RECORD_KEY, env);
       ramKey = key; ramSaltB64 = saltB64; ramBrain = brain; ramPassphrase = passphrase;
+      const _cn1 = getPlugins().CaliNative; if (_cn1 && _cn1.setVolatileSession) _cn1.setVolatileSession({ secret: passphrase }).catch(() => {});
       lastEnvelopeUpdatedAt = env.updated_at;
       broadcastSyncPing(env.updated_at);
       await applyNativeFlagSecure(brain.profile.prefs.privacyShieldMode === "always");
@@ -637,6 +642,7 @@
       const parsed = JSON.parse(new TextDecoder().decode(decBuf));
       const normalized = normalizeBrain(parsed);
       ramKey = key; ramSaltB64 = saltB64; ramBrain = normalized; ramPassphrase = passphrase;
+      const _cn2 = getPlugins().CaliNative; if (_cn2 && _cn2.setVolatileSession) _cn2.setVolatileSession({ secret: passphrase }).catch(() => {});
       await applyNativeFlagSecure(ramBrain.profile.prefs.privacyShieldMode === "always");
       const reSealed = await encryptEnvelope(ramKey, ramSaltB64, ramBrain);
       await idbPut(RECORD_KEY, reSealed);
@@ -774,6 +780,7 @@
     lock() {
       const keepBridge = Boolean(ramBrain && ramBrain.profile && ramBrain.profile.prefs && ramBrain.profile.prefs.keepBridgeWhileLocked);
       ramKey = null; ramSaltB64 = null; ramBrain = null; ramPassphrase = null;
+      const _cn3 = getPlugins().CaliNative; if (_cn3 && _cn3.clearVolatileSession) _cn3.clearVolatileSession().catch(() => {});
       if (!keepBridge) {
         const { CaliNative } = getPlugins();
         if (CaliNative && CaliNative.clearSharedMemoryBridge) {

@@ -39,6 +39,7 @@
           <svg class="ic ic-xs" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
           <span id="lbl-privacy">Private</span>
         </button>
+        <button id="btn-appearance-quick" type="button" class="btn btn-icon" aria-label="Appearance" title="Appearance &amp; Colors"><svg class="ic ic-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1.2" fill="currentColor"/><circle cx="15" cy="10" r="1.2" fill="currentColor"/><circle cx="12" cy="15" r="1.2" fill="currentColor"/></svg></button>
         <button id="btn-stealth" type="button" class="btn btn-icon" aria-label="Dim Night Mode" title="Dim Night Mode">
           <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a6.7 6.7 0 0 0 10.7 10.7z"/></svg>
         </button>
@@ -111,28 +112,24 @@
       <div id="history-body" class="overlay-body no-scroll"></div>
     </div>
 
-    <!-- OVERLAY 3: LIVE VOICE -->
-    <div id="overlay-voice" class="overlay hidden" style="z-index:56;justify-content:space-between;padding:24px;">
-      <div class="flex items-center justify-between" style="padding-top:env(safe-area-inset-top);">
+    <!-- OVERLAY 3: LIVE VOICE (MORPHED LIVING APPEARANCE) -->
+    <div id="overlay-voice" class="overlay hidden" style="z-index:56;justify-content:space-between;padding:max(14px,env(safe-area-inset-top)) 20px max(22px,env(safe-area-inset-bottom));">
+      <div class="flex items-center justify-between">
         <span id="voice-pill" class="pill">Live Voice</span>
         <button id="btn-voice-close" type="button" class="btn btn-icon"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
       </div>
-      <div class="flex-col items-center gap-3" style="text-align:center;">
-        <div style="width:136px;height:136px;border-radius:999px;background:var(--pri-soft);border:1px solid color-mix(in srgb,var(--hi) 38%,transparent);display:flex;align-items:center;justify-content:center;gap:6px;">
-          <span class="v-bar" style="animation-delay:0ms"></span><span class="v-bar" style="animation-delay:140ms"></span><span class="v-bar" style="animation-delay:280ms"></span><span class="v-bar" style="animation-delay:420ms"></span><span class="v-bar" style="animation-delay:180ms"></span>
-        </div>
+      <div id="voice-morph-wrap"><canvas id="voice-stage-canvas"></canvas></div>
+      <div class="flex-col items-center gap-25" style="text-align:center;">
         <h2 id="voice-status" style="font-size:20px;font-weight:600;margin:0;">Connecting...</h2>
-        <p class="sub-txt" style="max-width:250px;">Works with headphones and keeps listening even when your screen turns off.</p>
-      </div>
-      <div class="flex justify-center" style="padding-bottom:env(safe-area-inset-bottom);">
-        <button id="btn-voice-mic" type="button" class="btn btn-primary" style="width:64px;height:64px;border-radius:999px;"><svg class="ic" style="width:24px;height:24px;" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+        <p id="voice-sub-txt" class="sub-txt" style="max-width:280px;">Ask Cali to build apps, check items with Camera, research, or manage your day.</p>
+        <button id="btn-voice-mic" type="button" class="btn btn-primary" style="width:64px;height:64px;border-radius:999px;margin-top:6px;"><svg class="ic" style="width:24px;height:24px;" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
       </div>
     </div>
 
     <!-- OVERLAY 4: CAMERA GUIDE -->
     <div id="overlay-sight" class="overlay hidden" style="z-index:58;">
       <div style="position:relative;flex:1;min-height:0;overflow:hidden;">
-        <video id="sight-video" autoplay playsinline muted></video>
+        <video id="sight-video" autoplay playsinline muted disablePictureInPicture poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></video>
         <canvas id="sight-canvas" class="hidden"></canvas>
         <canvas id="sight-diff-canvas" width="32" height="32" class="hidden"></canvas>
         <div style="position:absolute;inset:0 0 auto 0;padding:max(12px,env(safe-area-inset-top)) 14px 12px;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(to bottom,rgba(0,0,0,0.82),transparent);">
