@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { webcrypto } from 'node:crypto';
+
+const root = process.cwd();
+const subtle = webcrypto.subtle;
+
+test('Zero-Knowledge Vault Crypto: PBKDF2 + AES-256-GCM round-trip & wrong-passphrase rejection', async () => {
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+  const salt = webcrypto.getRandomValues(new Uint8Array(16));
+  const iv = webcrypto.getRandomValues(new Uint8Array(12));
+  const aad = enc.encode('cali-vault-v1');
+  const payload = JSON.stringify({ user: 'Mark', lang: 'English', secret: 'K0-test' });
+
+  const derive = async (pass) => {
+    const km = await subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveKey']);
+    return subtle.deriveKey(
+      { name: 'PBKDF2', salt, iterations: 10000, hash: 'SHA-256' },
+      km,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt', 'decrypt']
+    );
+  };
+
+  const goodKey = await derive('correct-passphrase');
+  const badKey = await derive('wrong-passphrase');
+  const cipher = await subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad }, goodKey, enc.encode(payload));
+  const plain = dec.decode(await subtle.decrypt({ name: 'AES-GCM', iv, additionalData: aad }, goodKey, cipher));
+  assert.equal(plain, payload);
+
+  await assert.rejects(
+    () => subtle.decrypt({ name: 'AES-GCM', iv, additionalData: aad }, badKey, cipher),
+    'Decryption with wrong passphrase must throw'
+  );
+});
+
+test('Security Guardrails: No Play-Protect-blocking permissions & zeroable RAM session', () => {
+  const patchAndroid = fs.readFileSync(path.join(root, 'scripts', 'patch-android.mjs'), 'utf8');
+  assert.equal(/BIND_ACCESSIBILITY_SERVICE/.test(patchAndroid), false);
+  assert.equal(/BIND_NOTIFICATION_LISTENER_SERVICE/.test(patchAndroid), false);
+  assert.equal(/REQUEST_INSTALL_PACKAGES/.test(patchAndroid), false);
+  assert.equal(patchAndroid.includes('volatileSessionChars'), true, 'RAM session should use zeroable char[]');
+  assert.equal(patchAndroid.includes('minifyEnabled true'), true, 'R8 minification should be enabled');
+});
+
+test('Accessibility & Security HTML Guardrails: Pinch-to-zoom unlocked, CSP present & no sticky watchdog', () => {
+  const html = fs.readFileSync(path.join(root, 'www', 'index.html'), 'utf8');
+  assert.equal(/user-scalable=no/.test(html), false, 'Pinch-to-zoom must remain unlocked');
+  assert.equal(html.includes('Content-Security-Policy'), true, 'CSP meta tag must be present');
+  assert.equal(html.includes('id="chat-watchdog"'), false, 'Sticky watchdog bar must stay removed');
+  assert.equal(html.includes('aria-live="polite"'), true, 'ARIA live regions must be present');
+});
+
+test('Core Engine Guardrails: Native Function Calling, AudioWorklet & Offline Poppins present', () => {
+  const brain = fs.readFileSync(path.join(root, 'www', 'brain.js'), 'utf8');
+  const worklet = fs.readFileSync(path.join(root, 'www', 'pcm-worklet.js'), 'utf8');
+  assert.equal(brain.includes('CALI_V120_NATIVE_FC_REACT'), true, 'Native Function Calling ReAct loop present');
+  assert.equal(brain.includes('CALI_V111_LOCATION_GEOCODE'), true, 'Reverse-geocoding present');
+  assert.equal(worklet.includes('cali-pcm-processor'), true, 'AudioWorklet processor registered');
+});
+
+test('Version Manifest Integrity: Android and iOS versions valid', () => {
+  const cv = JSON.parse(fs.readFileSync(path.join(root, 'cali-versions.json'), 'utf8'));
+  assert.match(cv.android.version, /^\d+\.\d+\.\d+$/);
+  assert.match(cv.ios.version, /^\d+\.\d+\.\d+$/);
+  assert.ok(cv.android.code >= 10200);
+  assert.ok(cv.ios.build >= 10200);
+});

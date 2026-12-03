@@ -5,6 +5,7 @@ on:
     branches: [ main ]
     paths:
       - 'www/**'
+      - 'tests/**'
       - 'ios/**'
       - 'scripts/patch-ios.mjs'
       - 'cali-versions.json'
@@ -30,6 +31,7 @@ jobs:
       - name: Install Dependencies & Sync iOS
         run: |
           npm install --no-audit --no-fund
+          npm test
           if [ ! -d ios ]; then npx cap add ios; fi
           npx cap sync ios
           node scripts/patch-ios.mjs

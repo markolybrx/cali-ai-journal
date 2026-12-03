@@ -1,10 +1,11 @@
 {
   "name": "cali-standalone-apk",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "private": true,
   "description": "Cali Standalone Encrypted Android Companion (cali.dev)",
   "scripts": {
-    "sync:android": "npx cap sync android && node scripts/patch-android.mjs"
+    "sync:android": "npx cap sync android && node scripts/patch-android.mjs",
+    "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.0",
