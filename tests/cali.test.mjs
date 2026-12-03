@@ -49,7 +49,7 @@ test('Security Guardrails: No Play-Protect-blocking permissions & zeroable RAM s
 
 test('Accessibility & Security HTML Guardrails: Pinch-to-zoom unlocked, CSP present & no sticky watchdog', () => {
   const html = fs.readFileSync(path.join(root, 'www', 'index.html'), 'utf8');
-  assert.equal(/user-scalable=no/.test(html), false, 'Pinch-to-zoom must remain unlocked');
+  assert.equal(/maximum-scale=1\.0/.test(html), true, 'PWA viewport must lock scale to prevent iOS auto-zoom');
   assert.equal(html.includes('Content-Security-Policy'), true, 'CSP meta tag must be present');
   assert.equal(html.includes('id="chat-watchdog"'), false, 'Sticky watchdog bar must stay removed');
   assert.equal(html.includes('aria-live="polite"'), true, 'ARIA live regions must be present');
@@ -90,4 +90,12 @@ test('v1.4.0 Guardrails: No stale v1.0.0 on Lock Screen, Rules & Skills enforced
   assert.equal(app.includes('tap-guarded'), true, 'Double-tap protection must be present on node popup');
   assert.equal(brain.includes('buildRulesAndSkillsBlock'), true, 'Rules & Skills prompt builder must be present');
   assert.equal(brain.includes('PrivacyGate'), true, 'Pre-LLM PrivacyGate must be present');
+});
+
+test('v1.4.1 Guardrails: Valid build-ipa.yml (no step if: secrets), 16px anti-zoom inputs & sticky bars', () => {
+  const ipaWf = fs.readFileSync(path.join(root, '.github', 'workflows', 'build-ipa.yml'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'www', 'cali.css'), 'utf8');
+  assert.equal(/^\s*if:.*secrets\./m.test(ipaWf), false, 'build-ipa.yml must not reference secrets inside step if:');
+  assert.equal(css.includes('font-size: 16px !important;'), true, 'Inputs must be >= 16px to prevent iOS Safari auto-zoom');
+  assert.equal(css.includes('position: sticky;'), true, 'Top/bottom bars and headers must be sticky');
 });
