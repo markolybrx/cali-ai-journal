@@ -1,5 +1,5 @@
 /**
- * Cali v1.2.0 — Cross-Platform Consumer App Controller (www/app.js)
+ * Cali v1.3.0 — Cross-Platform Consumer App Controller (www/app.js)
  * Works identically on Android (.apk) and iOS (.ipa).
  */
 (function () {
@@ -332,7 +332,7 @@
       root.innerHTML = [
         '<div class="overlay-head">',
         '  <span class="s-title">Getting to know you</span>',
-        (st.hasVault ? '<button id="btn-back-unlock" type="button" class="btn btn-sm">Back to Unlock</button>' : '<span class="pill">Cali v1.2.0</span>'),
+        (st.hasVault ? '<button id="btn-back-unlock" type="button" class="btn btn-sm">Back to Unlock</button>' : '<span class="pill">Cali v1.3.0</span>'),
         '</div>',
         '<div style="height:140px;width:100%;flex-shrink:0;border-bottom:1px solid var(--border-sub);"><canvas id="ob-stage-canvas" style="width:100%;height:100%;display:block;"></canvas></div>',
         '<div id="ob-feed" class="overlay-body no-scroll">' + st.obMsgs.map((m) => '<div class="bubble ' + (m.role === "user" ? "bubble-user" : "bubble-cali") + '">' + esc(m.text) + '</div>').join("") + '</div>',
@@ -617,7 +617,7 @@
       body = [
         iosCard,
         '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Private Backup</div><div class="sub-txt">Encrypted locally on your device</div></div><span class="pill pill-ok">Protected</span></div><div class="grid-2"><label class="btn btn-primary">Restore Backup<input id="inp-v-import" type="file" accept=".json" class="hidden" /></label><button id="btn-v-export" type="button" class="btn">Save Backup</button></div><div class="grid-2"><label class="btn btn-sm">Compare Backup<input id="inp-v-diff" type="file" accept=".json" class="hidden" /></label><button id="btn-v-rot" type="button" class="btn btn-sm">Change Passcode</button></div></div>',
-        '<div class="card stack">' + (!isPwa ? '<div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '<div class="sub-txt">Tip: Save your passcode in Passwords for 1-tap Face ID unlock.</div>') + (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:0.75rem;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : '') + '<div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div><div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.2.0 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div></div>'
+        '<div class="card stack">' + (!isPwa ? '<div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '<div class="sub-txt">Tip: Save your passcode in Passwords for 1-tap Face ID unlock.</div>') + (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:0.75rem;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : '') + '<div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div><div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.3.0 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div></div>'
       ].join("");
     }
     const setTabs = isPwa ? [["look", "Look"], ["ai", "AI"], ["privacy", "Privacy"]] : [["look", "Look"], ["ai", "AI"], ["devices", "Devices"], ["privacy", "Privacy"]];
@@ -915,7 +915,7 @@
       };
       const pr = presets[k]; if (!pr) return;
       b.workspace.flows.unshift(Object.assign({ id: "fl_" + Date.now(), enabled: true, lastRunAt: null }, pr));
-      await window.CaliVault.seal(); render(); toast("Added routine: " + pr.name);
+      await window.CaliVault.seal(); if (window.CaliBrain.syncFlowsToBackground) window.CaliBrain.syncFlowsToBackground(); render(); toast("Added routine: " + pr.name);
     }));
 
     // Home Tasks / Notes / Calendar / Journal
@@ -938,7 +938,8 @@
     if ($("mem-add-form")) $("mem-add-form").addEventListener("submit", async (e) => { e.preventDefault(); const v = ($("mem-add-inp").value || "").trim(); if (!v) return; window.CaliBrain.upsertMemoryInBrain(b, { value: v, category: "preferences" }); await window.CaliVault.seal(); render(); toast("Remembered"); });
     vp.querySelectorAll("[data-open-node]").forEach((x) => x.addEventListener("click", () => openNodeDetail(x.getAttribute("data-open-node"))));
     if ($("btn-br-sync")) $("btn-br-sync").addEventListener("click", async () => { await window.CaliVault.syncSharedMemoryBridge(); toast("Shared apps synced"); });
-    if ($("btn-br-pull")) $("btn-br-pull").addEventListener("click", async () => { const r = await window.CaliBrain.consumeAgencyMemoryUpdates(); toast(r.count > 0 ? ("Merged " + r.count + " updates") : "All up to date"); render(); });
+    if ($("btn-br-pull")) $("btn-br-pull").addEventListener("click", async () => { const r = await window.CaliBrain.consumeAgencyMemoryUpdates();
+    if (window.CaliBrain.syncFlowsToBackground) window.CaliBrain.syncFlowsToBackground(); toast(r.count > 0 ? ("Merged " + r.count + " updates") : "All up to date"); render(); });
     if ($("btn-br-exp")) $("btn-br-exp").addEventListener("click", async () => { try { const r = await window.CaliVault.exportSharedBrainAndShare($("br-exp-pass").value, $("br-inc-keys").checked); $("br-exp-pass").value = ""; toast("Exported " + r.sharedNodes + " shared memories"); } catch (e) { toast(e.message); } });
     vp.querySelectorAll("[data-tog-scope]").forEach((x) => x.addEventListener("click", async () => { const n = b.memory_core.nodes.find((i) => i.id === x.getAttribute("data-tog-scope")); if (n) { n.scope = n.scope === "shared" ? "personal" : "shared"; await window.CaliVault.seal(); render(); } }));
 
@@ -962,9 +963,9 @@
     if ($("btn-pick-trig")) $("btn-pick-trig").addEventListener("click", () => openCodedPicker("When this happens...", [{"value":"wifi_ssid","label":"I connect to a Wi-Fi network"},{"value":"battery_below","label":"My battery drops below %"},{"value":"geofence","label":"I arrive at my current place"},{"value":"nfc_tag","label":"I tap an NFC sticker"},{"value":"manual","label":"Only when I tap Run"}], st.rtTrig, (v) => { st.rtTrig = v; render(); }));
     if ($("btn-pick-act")) $("btn-pick-act").addEventListener("click", () => openCodedPicker("Cali should...", [{"value":"stealth_quiet","label":"Turn on Dim Night Mode"},{"value":"wake_lan","label":"Wake up my home computer"},{"value":"open_voice","label":"Start a Voice Chat"},{"value":"open_sight","label":"Open Camera Guide"},{"value":"media_play_pause","label":"Play or pause music"},{"value":"set_alarm","label":"Set a morning alarm"}], st.rtAct, (v) => { st.rtAct = v; render(); }));
     if ($("btn-fl-gps")) $("btn-fl-gps").addEventListener("click", () => { const loc = b.profile.location; if (loc && loc.lat) { st.rtTrig = "geofence"; render(); if ($("fl-tval")) $("fl-tval").value = loc.lat.toFixed(5) + "," + loc.lon.toFixed(5) + ",200"; toast("Filled current location"); } });
-    if ($("btn-fl-add")) $("btn-fl-add").addEventListener("click", async () => { const name = ($("fl-name").value || "").trim(); if (!name) return toast("Enter a name"); b.workspace.flows.unshift({ id: "fl_" + Date.now(), name, enabled: true, triggerType: st.rtTrig, triggerValue: $("fl-tval").value.trim(), actionType: st.rtAct, actionValue: $("fl-aval").value.trim(), lastRunAt: null }); await window.CaliVault.seal(); render(); toast("Routine added"); });
+    if ($("btn-fl-add")) $("btn-fl-add").addEventListener("click", async () => { const name = ($("fl-name").value || "").trim(); if (!name) return toast("Enter a name"); b.workspace.flows.unshift({ id: "fl_" + Date.now(), name, enabled: true, triggerType: st.rtTrig, triggerValue: $("fl-tval").value.trim(), actionType: st.rtAct, actionValue: $("fl-aval").value.trim(), lastRunAt: null }); await window.CaliVault.seal(); if (window.CaliBrain.syncFlowsToBackground) window.CaliBrain.syncFlowsToBackground(); render(); toast("Routine added"); });
     vp.querySelectorAll("[data-fl-run]").forEach((x) => x.addEventListener("click", async () => { const r = await window.CaliBrain.runCaliFlow(x.getAttribute("data-fl-run")); toast(r.detail || "Done"); }));
-    vp.querySelectorAll("[data-fl-tog]").forEach((x) => x.addEventListener("click", async () => { const f = b.workspace.flows.find((i) => i.id === x.getAttribute("data-fl-tog")); if (f) { f.enabled = !f.enabled; await window.CaliVault.seal(); render(); } }));
+    vp.querySelectorAll("[data-fl-tog]").forEach((x) => x.addEventListener("click", async () => { const f = b.workspace.flows.find((i) => i.id === x.getAttribute("data-fl-tog")); if (f) { f.enabled = !f.enabled; await window.CaliVault.seal(); if (window.CaliBrain.syncFlowsToBackground) window.CaliBrain.syncFlowsToBackground(); render(); } }));
     if ($("wbg-en")) $("wbg-en").addEventListener("change", async () => { b.workspace.watcherBgEnabled = $("wbg-en").checked; await window.CaliVault.seal(); await window.CaliBrain.syncWatchersToWorkManager(); toast(b.workspace.watcherBgEnabled ? "Auto-check turned on" : "Auto-check paused"); });
     if ($("btn-w-add")) $("btn-w-add").addEventListener("click", async () => { try { await window.CaliBrain.addWebWatcher({ url: $("w-url").value }); render(); toast("Tracking page"); } catch (e) { toast(e.message); } });
     vp.querySelectorAll("[data-w-chk]").forEach((x) => x.addEventListener("click", async () => { toast("Checking page..."); try { const w = await window.CaliBrain.checkWebWatcher(x.getAttribute("data-w-chk")); toast(w.changed ? "Page updated!" : "No changes yet"); render(); } catch (e) { toast(e.message); } }));
@@ -1026,7 +1027,7 @@
     if ($("btn-hc-tog")) $("btn-hc-tog").addEventListener("click", async () => { b.profile.prefs.highContrast = !b.profile.prefs.highContrast; await window.CaliVault.seal({ skipDiskSync: true }); render(); });
     if ($("btn-v-lock")) $("btn-v-lock").addEventListener("click", lockNow);
     if ($("btn-v-onboard")) $("btn-v-onboard").addEventListener("click", () => { st.authMode = "onboard"; resetInterview(); window.CaliVault.lock(); render(); });
-    if ($("btn-upd-chk")) $("btn-upd-chk").addEventListener("click", async () => { toast("Checking for updates..."); try { const u = await window.CaliBrain.checkGithubReleaseUpdate("1.0.0"); if (u.hasUpdate) { toast("v" + u.latestVersion + " available"); window.CaliBrain.openUrlNative(u.releaseUrl); } else toast("You are on Cali v1.2.0"); } catch (e) { toast(e.message); } });
+    if ($("btn-upd-chk")) $("btn-upd-chk").addEventListener("click", async () => { toast("Checking for updates..."); try { const u = await window.CaliBrain.checkGithubReleaseUpdate("1.0.0"); if (u.hasUpdate) { toast("v" + u.latestVersion + " available"); window.CaliBrain.openUrlNative(u.releaseUrl); } else toast("You are on Cali v1.3.0"); } catch (e) { toast(e.message); } });
   }
 
   async function loadGithubCatalog() {
@@ -1555,6 +1556,13 @@
   window.addEventListener("focus", onAppVisible);
   if (capPlugins.App && capPlugins.App.addListener) {
     capPlugins.App.addListener("appStateChange", ({ isActive }) => { if (isActive) onAppVisible(); });
+    capPlugins.App.addListener("appUrlOpen", ({ url }) => {
+      const u = String(url || "").toLowerCase();
+      const act = u.includes("voice") ? "voice" : (u.includes("sight") || u.includes("camera") ? "sight" : (u.includes("chat") ? "chat" : ""));
+      if (!act) return;
+      if (window.CaliVault.isUnlocked()) executeLaunchAction(act, false);
+      else st.pendingAction = act;
+    });
     capPlugins.App.addListener("backButton", () => {
       if (st.sightOpen) closeSight();
       else if (st.voiceOpen) closeVoiceHud();

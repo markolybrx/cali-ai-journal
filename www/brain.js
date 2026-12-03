@@ -2272,3 +2272,24 @@
   };
 })();
 
+/* CALI_V130_BG_FLOWS_SYNC */
+(function () {
+  "use strict";
+  const B = window.CaliBrain;
+  if (!B) return;
+
+  B.syncFlowsToBackground = async function () {
+    const brain = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    const cap = window.Capacitor || {};
+    const CaliNative = cap.Plugins && cap.Plugins.CaliNative;
+    if (!brain || !CaliNative || !CaliNative.syncFlowsBackground) return { ok: false };
+    const flows = (brain.workspace && Array.isArray(brain.workspace.flows)) ? brain.workspace.flows : [];
+    const active = flows.filter((f) => f && f.enabled && f.triggerType !== "manual");
+    try {
+      return await CaliNative.syncFlowsBackground({ enabled: active.length > 0, flowsJson: JSON.stringify(active) });
+    } catch {
+      return { ok: false };
+    }
+  };
+})();
+

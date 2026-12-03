@@ -45,7 +45,7 @@ jobs:
             proj = Xcodeproj::Project.open(proj_path)
             target = proj.targets.find { |t| t.name == "App" }
             group = proj.main_group.find_subpath("App", true)
-            %w[CaliBiometricPlugin.swift CaliLanPlugin.swift CaliAppleDataPlugin.swift CaliNativePlugin.swift].each do |f|
+            %w[CaliBiometricPlugin.swift CaliLanPlugin.swift CaliAppleDataPlugin.swift CaliNativePlugin.swift CaliAppIntents.swift].each do |f|
               next if group.files.any? { |x| x.path == f }
               ref = group.new_reference(f)
               target.source_build_phase.add_file_reference(ref)

@@ -70,3 +70,13 @@ test('Version Manifest Integrity: Android and iOS versions valid', () => {
   assert.ok(cv.android.code >= 10200);
   assert.ok(cv.ios.build >= 10200);
 });
+
+test('v1.3.0 Guardrails: No undefined appDir, Android Background Flows & iOS Siri App Intents present', () => {
+  const patchAndroid = fs.readFileSync(path.join(root, 'scripts', 'patch-android.mjs'), 'utf8');
+  const patchIos = fs.readFileSync(path.join(root, 'scripts', 'patch-ios.mjs'), 'utf8');
+  assert.equal(/path\.join\(appDir\b/.test(patchAndroid), false, 'patch-android.mjs must not reference undefined appDir');
+  assert.equal(patchAndroid.includes('CaliFlowWorker'), true, 'Android Background Flow Worker must be present');
+  assert.equal(patchAndroid.includes('CaliFlowReceiver'), true, 'Android Background Flow Receiver must be present');
+  assert.equal(patchIos.includes('CaliAppIntents.swift'), true, 'iOS Siri/Action Button App Intents must be present');
+  assert.equal(patchIos.includes('CFBundleURLTypes'), true, 'iOS cali:// URL scheme must be registered');
+});
