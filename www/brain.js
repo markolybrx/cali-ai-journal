@@ -1896,3 +1896,116 @@
   };
 })();
 
+/* CALI_V111_LOCATION_GEOCODE */
+(function () {
+  "use strict";
+  const B = window.CaliBrain;
+  if (!B) return;
+
+  function getPlugins() {
+    return (window.Capacitor && window.Capacitor.Plugins) ? window.Capacitor.Plugins : {};
+  }
+
+  async function reverseGeocode(lat, lon) {
+    // 1. BigDataCloud free client reverse-geocoder (CORS-friendly for iOS Safari PWA + native)
+    try {
+      const ctrl = new AbortController();
+      const tm = setTimeout(() => ctrl.abort(), 5000);
+      const res = await fetch(
+        "https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=" + encodeURIComponent(lat) + "&longitude=" + encodeURIComponent(lon) + "&localityLanguage=en",
+        { signal: ctrl.signal }
+      );
+      clearTimeout(tm);
+      if (res.ok) {
+        const d = await res.json();
+        const city = d.city || d.locality || d.principalSubdivision || "";
+        const area = d.locality && d.city && d.locality !== d.city ? d.locality : "";
+        const label = [area, city].filter(Boolean).join(", ") || city || d.countryName || "";
+        if (label) return { label, exact_address: [d.locality, d.city, d.principalSubdivision, d.countryName].filter(Boolean).join(", ") };
+      }
+    } catch {}
+
+    // 2. Fallback: OpenStreetMap Nominatim
+    try {
+      const url = "https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=" + encodeURIComponent(lat) + "&lon=" + encodeURIComponent(lon) + "&zoom=14&addressdetails=1";
+      const { CapacitorHttp } = getPlugins();
+      let d = null;
+      if (CapacitorHttp && CapacitorHttp.get) {
+        const r = await CapacitorHttp.get({ url, headers: { "User-Agent": "CaliCompanion/1.1.1 (cali.dev)", "Accept-Language": "en" } });
+        d = typeof r.data === "string" ? JSON.parse(r.data) : r.data;
+      } else {
+        const r = await fetch(url, { headers: { "Accept-Language": "en" } });
+        if (r.ok) d = await r.json();
+      }
+      if (d && d.address) {
+        const a = d.address;
+        const city = a.city || a.town || a.municipality || a.suburb || a.state || "";
+        const area = a.neighbourhood || a.suburb || a.quarter || "";
+        const label = (area && city && area !== city) ? (area + ", " + city) : (city || area);
+        if (label) return { label, exact_address: String(d.display_name || label) };
+      }
+    } catch {}
+    return null;
+  }
+
+  B.getNativeLocation = async function (brain, req) {
+    const { Geolocation } = getPlugins();
+    let lat = null, lon = null, acc = null;
+    try {
+      if (Geolocation && Geolocation.getCurrentPosition) {
+        if (req !== false && Geolocation.requestPermissions) {
+          await Geolocation.requestPermissions().catch(() => {});
+        }
+        const pos = await Geolocation.getCurrentPosition({ enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 });
+        if (pos && pos.coords) {
+          lat = Number(pos.coords.latitude);
+          lon = Number(pos.coords.longitude);
+          acc = Math.round(Number(pos.coords.accuracy || 0));
+        }
+      } else if (navigator.geolocation) {
+        const pos = await new Promise((resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(resolve, reject, {
+            enableHighAccuracy: true,
+            timeout: 10000,
+            maximumAge: 15000
+          });
+        });
+        if (pos && pos.coords) {
+          lat = Number(pos.coords.latitude);
+          lon = Number(pos.coords.longitude);
+          acc = Math.round(Number(pos.coords.accuracy || 0));
+        }
+      } else {
+        return { ok: false, error: "Location is not supported in this browser." };
+      }
+    } catch (e) {
+      const msg = (e && e.code === 1)
+        ? "Location permission denied. Enable Location in your phone settings."
+        : ((e && e.message) || "Could not get GPS lock.");
+      return { ok: false, error: msg };
+    }
+
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+      return { ok: false, error: "GPS coordinates unavailable." };
+    }
+
+    const geo = await reverseGeocode(lat, lon);
+    const prevLabel = (brain && brain.profile && brain.profile.location && brain.profile.location.label) || "";
+    const newLabel = (geo && geo.label) ? geo.label : (prevLabel || (lat.toFixed(3) + ", " + lon.toFixed(3)));
+    const loc = {
+      lat: Number(lat.toFixed(6)),
+      lon: Number(lon.toFixed(6)),
+      accuracy_m: acc,
+      label: newLabel,
+      exact_address: (geo && geo.exact_address) || "",
+      source: "gps",
+      updated_at: new Date().toISOString()
+    };
+    if (brain && brain.profile) {
+      brain.profile.location = loc;
+      await window.CaliVault.seal({ skipDiskSync: true });
+    }
+    return { ok: true, location: loc };
+  };
+})();
+

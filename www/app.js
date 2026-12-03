@@ -1,5 +1,5 @@
 /**
- * Cali v1.1.0 — Cross-Platform Consumer App Controller (www/app.js)
+ * Cali v1.1.1 — Cross-Platform Consumer App Controller (www/app.js)
  * Works identically on Android (.apk) and iOS (.ipa).
  */
 (function () {
@@ -332,7 +332,7 @@
       root.innerHTML = [
         '<div class="overlay-head">',
         '  <span class="s-title">Getting to know you</span>',
-        (st.hasVault ? '<button id="btn-back-unlock" type="button" class="btn btn-sm">Back to Unlock</button>' : '<span class="pill">Cali v1.1.0</span>'),
+        (st.hasVault ? '<button id="btn-back-unlock" type="button" class="btn btn-sm">Back to Unlock</button>' : '<span class="pill">Cali v1.1.1</span>'),
         '</div>',
         '<div style="height:140px;width:100%;flex-shrink:0;border-bottom:1px solid var(--border-sub);"><canvas id="ob-stage-canvas" style="width:100%;height:100%;display:block;"></canvas></div>',
         '<div id="ob-feed" class="overlay-body no-scroll">' + st.obMsgs.map((m) => '<div class="bubble ' + (m.role === "user" ? "bubble-user" : "bubble-cali") + '">' + esc(m.text) + '</div>').join("") + '</div>',
@@ -449,7 +449,7 @@
       const doneCnt = list.filter((t) => t.done).length;
       wsHtml = '<form id="ws-add-form" class="flex gap-15"><input id="ws-add-inp" class="inp inp-sm flex-1" placeholder="' + (st.homeTab === "tasks" ? "Add a reminder..." : "Jot down a note...") + '" /><button type="submit" class="btn btn-sm btn-primary shrink-0">Add</button>' + (doneCnt ? '<button id="btn-clear-done" type="button" class="btn btn-sm shrink-0">Clear Done</button>' : "") + '</form>';
       wsHtml += list.length ? list.map((t) => '<div class="row-item"><button type="button" data-tog-t="' + esc(t.id) + '" class="task-check-btn ' + (t.done ? "done" : "") + '" aria-label="Toggle task">' + (t.done ? "✓" : "") + '</button><div class="flex-1" style="font-size:12.5px;' + (t.done ? "text-decoration:line-through;opacity:0.5;" : "") + '">' + esc(t.text) + (t.due_at ? '<div class="text-mut" style="font-size:10px;">' + esc(t.due_at) + '</div>' : "") + '</div><button type="button" data-del-t="' + esc(t.id) + '" class="task-del-btn" aria-label="Delete task">&times;</button></div>').join("") : '<p class="sub-txt" style="padding:6px 2px;">All clear here.</p>';
-    } else if (st.homeTab === "calendar") {
+    } else if (st.homeTab === "calendar" && !isPwa) {
       wsHtml = '<div class="flex justify-between items-center"><span class="sub-txt">Upcoming on your phone (7 days)</span><div class="flex gap-1"><button id="btn-cal-sync" type="button" class="btn btn-sm btn-soft">Sync</button><button id="btn-cal-add" type="button" class="btn btn-sm">+ Event</button></div></div>';
       wsHtml += st.calEvents.length ? st.calEvents.map((e) => '<div class="row-item"><div class="flex-1"><div style="font-size:12.5px;font-weight:600;">' + esc(e.title) + '</div><div class="sub-txt">' + new Date(e.startMs).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + (e.location ? " • " + esc(e.location) : "") + '</div></div></div>').join("") : '<p class="sub-txt" style="padding:6px 2px;">Tap Sync to load upcoming calendar events.</p>';
     } else {
@@ -480,7 +480,7 @@
 (!isIos && !isPwa && st.musicPlaying ? '<section class="media-card"><div class="flex items-center gap-2" style="min-width:0;"><div style="width:32px;height:32px;border-radius:10px;background:var(--pri-soft);color:var(--hi);display:flex;align-items:center;justify-content:center;flex-shrink:0;"><svg class="ic ic-xs" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div><div class="truncate"><div style="font-size:12.5px;font-weight:600;">Music Player</div><div class="sub-txt" style="font-size:10px;">Tap to control audio</div></div></div><div class="flex items-center gap-1 shrink-0"><button type="button" data-med="previous" class="btn btn-icon btn-sm" aria-label="Previous"><svg class="ic ic-xs" viewBox="0 0 24 24"><polygon points="18 19 8 12 18 5 18 19"/><line x1="6" y1="19" x2="6" y2="5"/></svg></button><button type="button" data-med="play_pause" class="btn btn-icon btn-primary" aria-label="Play Pause"><svg class="ic ic-xs" viewBox="0 0 24 24"><polygon points="7 5 19 12 7 19 7 5"/></svg></button><button type="button" data-med="next" class="btn btn-icon btn-sm" aria-label="Next"><svg class="ic ic-xs" viewBox="0 0 24 24"><polygon points="6 5 16 12 6 19 6 5"/><line x1="18" y1="5" x2="18" y2="19"/></svg></button><button type="button" data-med="volume_down" class="btn btn-sm" style="padding:0 8px;">-</button><button type="button" data-med="volume_up" class="btn btn-sm" style="padding:0 8px;">+</button></div></section>' : ''),
       calamityHtml, decHtml,
       '    <section class="card stack">',
-      '      <div class="seg-bar grid-4">' + [["tasks", "Tasks"], ["notes", "Notes"], ["calendar", "Calendar"], ["journal", "Journal"]].map(([k, lbl]) => '<button type="button" class="seg-btn ' + (st.homeTab === k ? "active" : "") + '" data-htab="' + k + '">' + lbl + '</button>').join("") + '</div>',
+      '      <div class="seg-bar ' + (isPwa ? "grid-3" : "grid-4") + '">' + (isPwa ? [["tasks", "Tasks"], ["notes", "Notes"], ["journal", "Journal"]] : [["tasks", "Tasks"], ["notes", "Notes"], ["calendar", "Calendar"], ["journal", "Journal"]]).map(([k, lbl]) => '<button type="button" class="seg-btn ' + (st.homeTab === k ? "active" : "") + '" data-htab="' + k + '">' + lbl + '</button>').join("") + '</div>',
       '      <div class="stack" style="gap:8px;">' + wsHtml + '</div>',
       '    </section>',
       resHtml,
@@ -617,7 +617,7 @@
       body = [
         iosCard,
         '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Private Backup</div><div class="sub-txt">Encrypted locally on your device</div></div><span class="pill pill-ok">Protected</span></div><div class="grid-2"><label class="btn btn-primary">Restore Backup<input id="inp-v-import" type="file" accept=".json" class="hidden" /></label><button id="btn-v-export" type="button" class="btn">Save Backup</button></div><div class="grid-2"><label class="btn btn-sm">Compare Backup<input id="inp-v-diff" type="file" accept=".json" class="hidden" /></label><button id="btn-v-rot" type="button" class="btn btn-sm">Change Passcode</button></div></div>',
-        '<div class="card stack">' + (!isPwa ? '<div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '<div class="sub-txt">Tip: Save your passcode in Passwords for 1-tap Face ID unlock.</div>') + (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:0.75rem;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : '') + '<div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div><div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.1.0 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div></div>'
+        '<div class="card stack">' + (!isPwa ? '<div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '<div class="sub-txt">Tip: Save your passcode in Passwords for 1-tap Face ID unlock.</div>') + (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:0.75rem;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : '') + '<div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div><div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.1.1 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div></div>'
       ].join("");
     }
     const setTabs = isPwa ? [["look", "Look"], ["ai", "AI"], ["privacy", "Privacy"]] : [["look", "Look"], ["ai", "AI"], ["devices", "Devices"], ["privacy", "Privacy"]];
@@ -885,7 +885,12 @@
     if ($("btn-home-chat")) $("btn-home-chat").addEventListener("click", () => openChat());
     if ($("btn-wx-refresh")) $("btn-wx-refresh").addEventListener("click", async () => {
       toast("Updating location & weather...");
-      await window.CaliBrain.getNativeLocation(b, true).catch(() => {});
+      const locRes = await window.CaliBrain.getNativeLocation(b, true).catch((e) => ({ ok: false, error: e.message }));
+      if (!locRes || !locRes.ok) {
+        toast((locRes && locRes.error) || "Could not update location");
+      } else if (locRes.location && locRes.location.label) {
+        toast("Location updated: " + locRes.location.label);
+      }
       const wx = await window.CaliBrain.fetchWeatherAndCalamity(b.profile.location || {}).catch(() => null);
       if (wx) { st.weather = wx.weather; st.calamity = wx.calamity; render(); }
     });
@@ -1021,7 +1026,7 @@
     if ($("btn-hc-tog")) $("btn-hc-tog").addEventListener("click", async () => { b.profile.prefs.highContrast = !b.profile.prefs.highContrast; await window.CaliVault.seal({ skipDiskSync: true }); render(); });
     if ($("btn-v-lock")) $("btn-v-lock").addEventListener("click", lockNow);
     if ($("btn-v-onboard")) $("btn-v-onboard").addEventListener("click", () => { st.authMode = "onboard"; resetInterview(); window.CaliVault.lock(); render(); });
-    if ($("btn-upd-chk")) $("btn-upd-chk").addEventListener("click", async () => { toast("Checking for updates..."); try { const u = await window.CaliBrain.checkGithubReleaseUpdate("1.0.0"); if (u.hasUpdate) { toast("v" + u.latestVersion + " available"); window.CaliBrain.openUrlNative(u.releaseUrl); } else toast("You are on Cali v1.1.0"); } catch (e) { toast(e.message); } });
+    if ($("btn-upd-chk")) $("btn-upd-chk").addEventListener("click", async () => { toast("Checking for updates..."); try { const u = await window.CaliBrain.checkGithubReleaseUpdate("1.0.0"); if (u.hasUpdate) { toast("v" + u.latestVersion + " available"); window.CaliBrain.openUrlNative(u.releaseUrl); } else toast("You are on Cali v1.1.1"); } catch (e) { toast(e.message); } });
   }
 
   async function loadGithubCatalog() {
@@ -1401,7 +1406,7 @@
     if (!b.profile.models.chatPrimary && b.keys.K0) { window.CaliBrain.fetchAvailableModels(b, { freeOnly: true, autoSelect: true }).catch(() => {}); }
     const [tel, wx, greet, ov, bio] = await Promise.all([
       window.CaliBrain.getNativeTelemetry().catch(() => null),
-      window.CaliBrain.fetchWeatherAndCalamity(b.profile.location || {}).catch(() => ({ weather: null, calamity: { active: false } })),
+      /* CALI_V111_AUTO_GPS */ window.CaliBrain.getNativeLocation(b, false).catch(() => null).then(() => window.CaliBrain.fetchWeatherAndCalamity(b.profile.location || {})).catch(() => ({ weather: null, calamity: { active: false } })),
       window.CaliBrain.generateDynamicGreeting(b).catch(() => ""),
       window.CaliBrain.getOverlayStatus().catch(() => st.ov),
       window.CaliVault.getBiometricStatus().catch(() => ({ available: false, enrolled: false }))
@@ -1658,6 +1663,23 @@
     } catch {}
   }
   setTimeout(runV110IdleChecks, 3500);
+
+  
+  /* CALI_V111_IOS_VISUAL_VIEWPORT */
+  if (window.visualViewport) {
+    const syncVv = () => {
+      const vv = window.visualViewport;
+      document.documentElement.style.setProperty("--vvh", Math.round(vv.height) + "px");
+      document.documentElement.style.setProperty("--vv-top", Math.max(0, Math.round(vv.offsetTop)) + "px");
+      if (window.scrollY !== 0) window.scrollTo(0, 0);
+      const feed = $("chat-feed");
+      if (feed && st.chatOpen) feed.scrollTop = feed.scrollHeight;
+    };
+    window.visualViewport.addEventListener("resize", syncVv);
+    window.visualViewport.addEventListener("scroll", syncVv);
+    window.addEventListener("orientationchange", () => setTimeout(syncVv, 200));
+    syncVv();
+  }
 
   // Boot
   (async () => {
