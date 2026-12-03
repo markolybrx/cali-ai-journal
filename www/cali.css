@@ -733,3 +733,81 @@ html, body {
   padding-top: max(12px, env(safe-area-inset-top));
 }
 
+/* === Cali v1.4.0 Full-Screen Core, Confirm Sheet & Safe Popups === */
+/* Full-Screen Memory Core Layout */
+.whisper-core-full {
+  position: relative;
+  width: 100%;
+  height: calc(var(--vvh, 100dvh) - 228px);
+  min-height: 410px;
+  border-radius: 24px;
+  background: #040308;
+  border: 1px solid var(--border-sub);
+  overflow: hidden;
+}
+body[data-light-theme="true"] .whisper-core-full {
+  background: #ECE9F6;
+  border-color: var(--border-strong);
+}
+.core-top-bar {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+.core-top-bar > * { pointer-events: auto; }
+.core-pill-btn {
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
+  font-size: 0.74rem;
+  font-weight: 500;
+  backdrop-filter: blur(8px);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Accidental Double-Tap Guard on newly opened popups/sheets */
+.tap-guarded { pointer-events: none !important; }
+
+/* Safe Danger-Zone Confirmation Sheet */
+.confirm-card {
+  background: var(--bg-elevated);
+  border-top: 1px solid var(--border-strong);
+  border-radius: 26px 26px 0 0;
+  padding: 14px 18px max(24px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.confirm-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding-top: 6px;
+}
+
+/* Subtle Active Context Pill below Chat replies */
+.ctx-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-sub);
+  font-size: 0.66rem;
+  color: var(--text-sec);
+}
+

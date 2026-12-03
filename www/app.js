@@ -1,9 +1,10 @@
 /**
- * Cali v1.3.0 — Cross-Platform Consumer App Controller (www/app.js)
+ * Cali v1.4.0 — Cross-Platform Consumer App Controller (www/app.js)
  * Works identically on Android (.apk) and iOS (.ipa).
  */
 (function () {
   "use strict";
+  const APP_VERSION = "1.4.0";
   const $ = (id) => document.getElementById(id);
   const cap = window.Capacitor || {};
   const capPlugins = cap.Plugins || {};
@@ -13,23 +14,18 @@
   const isStandalone = window.matchMedia("(display-mode: standalone)").matches || Boolean(window.navigator.standalone);
 
   // All 15 color palettes available for all 3 living visual styles
-  const PALETTES = [
-    { id: "stenn", name: "Stenn Violet", light: false, bg: "#07060D", elev: "#12111C", pri: "#5B46C6", hi: "#7C6AE6", ink: "#FFFFFF", text: "#FFFFFF", sec: "#A5A3B8" },
-    { id: "mercury", name: "Liquid Mercury", light: false, bg: "#08090C", elev: "#13151B", pri: "#CBD5E1", hi: "#F8FAFC", ink: "#090B10", text: "#F8FAFC", sec: "#94A3B8" },
-    { id: "cobalt", name: "Cobalt Arc", light: false, bg: "#040812", elev: "#0C1426", pri: "#0284C7", hi: "#38BDF8", ink: "#FFFFFF", text: "#F0F9FF", sec: "#93C5FD" },
-    { id: "gold", name: "Obsidian Gold", light: false, bg: "#0A0908", elev: "#161411", pri: "#D97706", hi: "#F5C469", ink: "#14110A", text: "#FAF7F0", sec: "#B5AA96" },
-    { id: "alabaster", name: "Alabaster", light: true, bg: "#F5F4F8", elev: "#FFFFFF", pri: "#5B46C6", hi: "#4330A8", ink: "#FFFFFF", text: "#14131C", sec: "#5D5B6E" },
-    { id: "indigo", name: "Deep Indigo", light: false, bg: "#06060B", elev: "#11111A", pri: "#6366F1", hi: "#A5B4FC", ink: "#FFFFFF", text: "#FFFFFF", sec: "#A1A1B5" },
-    { id: "emerald", name: "Emerald Calm", light: false, bg: "#040A08", elev: "#0B1612", pri: "#059669", hi: "#34D399", ink: "#FFFFFF", text: "#ECFDF5", sec: "#86EFAC" },
-    { id: "cyan", name: "Ocean Cyan", light: false, bg: "#04090D", elev: "#0B151D", pri: "#0891B2", hi: "#22D3EE", ink: "#FFFFFF", text: "#ECFEFF", sec: "#A5F3FC" },
-    { id: "amber", name: "Warm Amber", light: false, bg: "#0B0805", elev: "#17120C", pri: "#EA580C", hi: "#FDBA74", ink: "#FFFFFF", text: "#FFF7ED", sec: "#D6B99B" },
-    { id: "paper", name: "Warm Paper", light: true, bg: "#F4F4F0", elev: "#FFFFFF", pri: "#18181B", hi: "#5B46C6", ink: "#FFFFFF", text: "#18181B", sec: "#52525B" },
-    { id: "twilight", name: "Soft Twilight", light: false, bg: "#06050B", elev: "#11101B", pri: "#7C3AED", hi: "#C4B5FD", ink: "#FFFFFF", text: "#FFFFFF", sec: "#A6A4B8" },
-    { id: "velvet", name: "Velvet Rose", light: false, bg: "#0B0507", elev: "#180D11", pri: "#E11D48", hi: "#FDA4AF", ink: "#FFFFFF", text: "#FFF1F2", sec: "#C8A2AA" },
-    { id: "champagne", name: "Champagne", light: false, bg: "#0A090D", elev: "#16141C", pri: "#C7A977", hi: "#E8CFA2", ink: "#141118", text: "#F5F2EB", sec: "#A59EA8" },
-    { id: "arctic", name: "Arctic Mist", light: false, bg: "#05080D", elev: "#0E1520", pri: "#3B82F6", hi: "#93C5FD", ink: "#FFFFFF", text: "#F0F7FF", sec: "#94A8C4" },
-    { id: "daylight", name: "Daylight", light: true, bg: "#F7F5F0", elev: "#FFFFFF", pri: "#5B46C6", hi: "#5B46C6", ink: "#FFFFFF", text: "#19181F", sec: "#625F70" }
+  // 8 Distinct, Zero-Duplicate Accent Palettes (Dark & Light modes are 100% separate!)
+  const ACCENT_PALETTES = [
+    { id: "stenn", name: "Stenn Violet", dark: { bg: "#07060D", elev: "#12111C", pri: "#5B46C6", hi: "#7C6AE6", ink: "#FFFFFF" }, light: { bg: "#F5F4F8", elev: "#FFFFFF", pri: "#5B46C6", hi: "#4330A8", ink: "#FFFFFF" } },
+    { id: "cobalt", name: "Cobalt Blue", dark: { bg: "#040812", elev: "#0C1426", pri: "#0284C7", hi: "#38BDF8", ink: "#FFFFFF" }, light: { bg: "#F2F7FC", elev: "#FFFFFF", pri: "#0284C7", hi: "#0369A1", ink: "#FFFFFF" } },
+    { id: "emerald", name: "Emerald", dark: { bg: "#040A08", elev: "#0B1612", pri: "#059669", hi: "#34D399", ink: "#FFFFFF" }, light: { bg: "#F2FAF6", elev: "#FFFFFF", pri: "#059669", hi: "#047857", ink: "#FFFFFF" } },
+    { id: "velvet", name: "Crimson Rose", dark: { bg: "#0B0507", elev: "#180D11", pri: "#E11D48", hi: "#FB7185", ink: "#FFFFFF" }, light: { bg: "#FDF3F5", elev: "#FFFFFF", pri: "#E11D48", hi: "#BE123C", ink: "#FFFFFF" } },
+    { id: "amber", name: "Solar Amber", dark: { bg: "#0A0907", elev: "#16130E", pri: "#D97706", hi: "#F59E0B", ink: "#FFFFFF" }, light: { bg: "#FCF8F2", elev: "#FFFFFF", pri: "#D97706", hi: "#B45309", ink: "#FFFFFF" } },
+    { id: "champagne", name: "Champagne", dark: { bg: "#0A090D", elev: "#16141C", pri: "#B08D57", hi: "#E8CFA2", ink: "#141118" }, light: { bg: "#F8F5EE", elev: "#FFFFFF", pri: "#9A7742", hi: "#7C5E30", ink: "#FFFFFF" } },
+    { id: "teal", name: "Deep Teal", dark: { bg: "#040A0B", elev: "#0C1719", pri: "#0D9488", hi: "#2DD4BF", ink: "#FFFFFF" }, light: { bg: "#F1FAF9", elev: "#FFFFFF", pri: "#0D9488", hi: "#0F766E", ink: "#FFFFFF" } },
+    { id: "slate", name: "Monochrome", dark: { bg: "#08090C", elev: "#13151B", pri: "#CBD5E1", hi: "#F8FAFC", ink: "#090B10" }, light: { bg: "#F4F4F2", elev: "#FFFFFF", pri: "#18181B", hi: "#3F3F46", ink: "#FFFFFF" } }
   ];
+  const PALETTES = ACCENT_PALETTES;
 
   const st = {
     hasVault: false, bioAvail: false, bioEnrolled: false, importedEnv: null,
@@ -40,7 +36,8 @@
       { role: "cali", text: "Hi, I am Cali. I am here to help you stay organized, remember what matters, and look things up whenever you need." },
       { role: "cali", text: "Let us get acquainted first — what should I call you?" }
     ],
-    pillar: "home", homeTab: "tasks", memTab: "saved", createTab: "projects", setTab: "look",
+    pillar: "home", homeTab: "tasks", memTab: "core", createTab: "projects", setTab: "look",
+    colorMode: (() => { try { return JSON.parse(localStorage.getItem("cali_ui_appearance") || "{}").colorMode || "dark"; } catch { return "dark"; } })(),
     visualStyle: (() => { try { return JSON.parse(localStorage.getItem("cali_ui_appearance") || "{}").visualStyle || "ferrofluid"; } catch { return "ferrofluid"; } })(), paletteId: (() => { try { return JSON.parse(localStorage.getItem("cali_ui_appearance") || "{}").paletteId || "stenn"; } catch { return "stenn"; } })(), helperQuery: "", liveMicLevel: 0, caliSpeakLevel: 0, rtTrig: "wifi_ssid", rtAct: "stealth_quiet",
     privacy: "private", stealth: false, popupMode: false, hudWakeLock: null,
     ov: { overlayGranted: false, orbRunning: false, isPopup: false, ringerSilent: false, dndActive: false },
@@ -81,7 +78,23 @@
   function maskKey(k) { const s = String(k || "").trim(); if (!s) return ""; if (st.showKeys) return s; return s.length > 10 ? (s.slice(0, 5) + "••••" + s.slice(-4)) : "••••••"; }
   function hexRgb(hex) { const h = String(hex || "#5B46C6").replace("#", ""); const n = parseInt(h.length === 3 ? h.split("").map((x) => x + x).join("") : h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
   function rgba(hex, a) { const c = hexRgb(hex); return "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + a + ")"; }
-  function getPalette() { return PALETTES.find((p) => p.id === st.paletteId) || PALETTES[0]; }
+  function getPalette() {
+    const base = ACCENT_PALETTES.find((p) => p.id === st.paletteId) || ACCENT_PALETTES[0];
+    const isLight = st.colorMode === "light";
+    const t = isLight ? base.light : base.dark;
+    return {
+      id: base.id,
+      name: base.name,
+      light: isLight,
+      bg: t.bg,
+      elev: t.elev,
+      pri: t.pri,
+      hi: t.hi,
+      ink: t.ink,
+      text: isLight ? "#14131C" : "#FFFFFF",
+      sec: isLight ? "#525066" : "#A5A3B8"
+    };
+  }
 
   function applyThemeTokens() {
     const p = getPalette();
@@ -303,7 +316,7 @@
         '      </div>',
         '    </form>',
         '  </div>',
-        '  <div class="text-mut" style="text-align:center;font-size:11px;">Private &amp; stored securely on your device • v1.0.0</div>',
+        '  <div class="text-mut" style="text-align:center;font-size:11px;">Private &amp; stored securely on your device • v" + APP_VERSION + "</div>',
         '</div>'
       ].join("");
 
@@ -332,7 +345,7 @@
       root.innerHTML = [
         '<div class="overlay-head">',
         '  <span class="s-title">Getting to know you</span>',
-        (st.hasVault ? '<button id="btn-back-unlock" type="button" class="btn btn-sm">Back to Unlock</button>' : '<span class="pill">Cali v1.3.0</span>'),
+        (st.hasVault ? '<button id="btn-back-unlock" type="button" class="btn btn-sm">Back to Unlock</button>' : '<span class="pill">Cali v1.4.0</span>'),
         '</div>',
         '<div style="height:140px;width:100%;flex-shrink:0;border-bottom:1px solid var(--border-sub);"><canvas id="ob-stage-canvas" style="width:100%;height:100%;display:block;"></canvas></div>',
         '<div id="ob-feed" class="overlay-body no-scroll">' + st.obMsgs.map((m) => '<div class="bubble ' + (m.role === "user" ? "bubble-user" : "bubble-cali") + '">' + esc(m.text) + '</div>').join("") + '</div>',
@@ -491,24 +504,57 @@
 
   function renderMemory(b) {
     const nodes = (b.memory_core && b.memory_core.nodes) || [];
+    const rules = window.CaliBrain.getAllUserRules ? window.CaliBrain.getAllUserRules(b) : (b.memory_core.standing_rules || []);
     const sharedCnt = nodes.filter((n) => n.scope === "shared").length;
-    const body = st.memTab === "saved" ? [
-      '<div class="card stack">',
-      '  <div class="whisper-core-box"><canvas id="jarvis-core-canvas"></canvas><button id="btn-core-reset" type="button" class="core-reset-btn">Reset</button><div class="core-zoom-stack"><button id="btn-core-zin" type="button" class="core-ctrl-btn" aria-label="Zoom In">+</button><button id="btn-core-zout" type="button" class="core-ctrl-btn" aria-label="Zoom Out">&minus;</button></div></div>',
-      '  <div class="flex justify-between items-center gap-2"><div><div class="s-title">What Cali Knows</div><div class="sub-txt">Facts &amp; preferences remembered for you</div></div><button id="btn-tidy-mem" type="button" class="btn btn-sm btn-soft shrink-0">Tidy Up</button></div>',
-      '  <form id="mem-add-form" class="flex gap-15"><input id="mem-add-inp" class="inp inp-sm flex-1" placeholder="Teach Cali something new..." /><button type="submit" class="btn btn-sm btn-primary shrink-0">Save</button></form>',
-      nodes.length ? nodes.slice(0, 25).map((n) => '<button type="button" data-open-node="' + esc(n.id) + '" class="row-item w-full" style="text-align:left;"><div class="flex-1"><div style="font-size:12.5px;font-weight:500;" class="truncate">' + esc(n.value) + '</div><div class="text-mut" style="font-size:10.5px;text-transform:capitalize;">' + esc(n.category || "personal") + '</div></div><span class="pill ' + (n.scope === "shared" ? "pill-ok" : "") + '">' + (n.scope === "shared" ? "Shared" : "Private") + '</span></button>').join("") : '<p class="sub-txt">Nothing saved yet. Chat with Cali or add a preference above.</p>',
-      '</div>'
-    ].join("") : [
-      '<div class="card stack">',
-      '  <div class="flex justify-between items-center"><div><div class="s-title">Share With Other Cali Apps</div><div class="sub-txt">Your Private Journal always stays locked here</div></div><span class="pill pill-ok">' + sharedCnt + ' Shared</span></div>',
-      (!isPwa ? '  <div class="grid-2"><button id="btn-br-sync" type="button" class="btn btn-sm">Sync Now</button><button id="btn-br-pull" type="button" class="btn btn-sm btn-soft">Check Updates</button></div>' : ''),
-      '  <div class="flex gap-15"><input id="br-exp-pass" type="password" class="inp inp-sm flex-1" placeholder="Passcode for shared file" /><button id="btn-br-exp" type="button" class="btn btn-sm btn-primary shrink-0">Export</button></div>',
-      '  <label class="flex items-center gap-15 sub-txt"><input id="br-inc-keys" type="checkbox" /><span>Also include AI connection keys</span></label>',
-      nodes.map((n) => '<div class="row-item"><div class="flex-1"><div style="font-size:12.5px;font-weight:500;" class="truncate">' + esc(n.value) + '</div><div class="text-mut" style="font-size:10px;text-transform:capitalize;">' + esc(n.category || "") + '</div></div><button type="button" data-tog-scope="' + esc(n.id) + '" class="btn btn-sm ' + (n.scope === "shared" ? "btn-ok" : "") + '">' + (n.scope === "shared" ? "Shared" : "Private") + '</button></div>').join(""),
-      '</div>'
-    ].join("");
-    return '<div class="page-pad"><div class="seg-bar grid-2"><button type="button" class="seg-btn ' + (st.memTab === "saved" ? "active" : "") + '" data-mtab="saved">Saved (' + nodes.length + ')</button><button type="button" class="seg-btn ' + (st.memTab === "sync" ? "active" : "") + '" data-mtab="sync">Shared Apps</button></div>' + body + '</div>';
+    if (!["core", "list", "rules", "sync"].includes(st.memTab)) st.memTab = "core";
+
+    let body = "";
+    if (st.memTab === "core") {
+      body = [
+        '<div class="whisper-core-full">',
+        '  <canvas id="jarvis-core-canvas"></canvas>',
+        '  <div class="core-top-bar">',
+        '    <span class="core-pill-btn" style="pointer-events:none;">' + nodes.length + ' Memories</span>',
+        '    <div class="flex gap-15">',
+        '      <button id="btn-core-add" type="button" class="core-pill-btn">+ Add</button>',
+        '      <button id="btn-tidy-mem" type="button" class="core-pill-btn">Tidy</button>',
+        '    </div>',
+        '  </div>',
+        '  <button id="btn-core-reset" type="button" class="core-reset-btn">Reset</button>',
+        '  <div class="core-zoom-stack">',
+        '    <button id="btn-core-zin" type="button" class="core-ctrl-btn" aria-label="Zoom In">+</button>',
+        '    <button id="btn-core-zout" type="button" class="core-ctrl-btn" aria-label="Zoom Out">&minus;</button>',
+        '  </div>',
+        '</div>'
+      ].join("");
+    } else if (st.memTab === "list") {
+      body = [
+        '<div class="card stack">',
+        '  <div class="flex justify-between items-center gap-2"><div><div class="s-title">Saved Memories</div><div class="sub-txt">Tap any memory to edit or forget</div></div><button id="btn-tidy-mem" type="button" class="btn btn-sm btn-soft shrink-0">Tidy Up</button></div>',
+        '  <form id="mem-add-form" class="flex gap-15"><input id="mem-add-inp" class="inp inp-sm flex-1" placeholder="Teach Cali something new..." /><button type="submit" class="btn btn-sm btn-primary shrink-0">Save</button></form>',
+        nodes.length ? nodes.slice(0, 40).map((n) => '<button type="button" data-open-node="' + esc(n.id) + '" class="row-item w-full" style="text-align:left;"><div class="flex-1"><div style="font-size:0.8rem;font-weight:500;" class="truncate">' + esc(n.value) + '</div><div class="text-mut" style="font-size:0.7rem;text-transform:capitalize;">' + esc(n.category || "personal") + '</div></div><span class="pill ' + (n.scope === "shared" ? "pill-ok" : "") + '">' + (n.scope === "shared" ? "Shared" : "Private") + '</span></button>').join("") : '<p class="sub-txt">Nothing saved yet. Chat with Cali or add a memory above.</p>',
+        '</div>'
+      ].join("");
+    } else if (st.memTab === "rules") {
+      body = [
+        '<div class="card stack">',
+        '  <div><div class="s-title">Mandatory Rules (' + rules.length + ')</div><div class="sub-txt">Cali strictly obeys these rules in every Chat, Voice, and Project build</div></div>',
+        '  <form id="rule-add-form" class="flex gap-15"><input id="rule-add-inp" class="inp inp-sm flex-1" placeholder="e.g. Always keep answers under 3 bullets..." /><button type="submit" class="btn btn-sm btn-primary shrink-0">+ Rule</button></form>',
+        rules.length ? rules.map((r, idx) => '<div class="row-item"><div class="flex-1" style="font-size:0.8rem;font-weight:500;">' + esc(r) + '</div><button type="button" class="btn btn-sm btn-danger" data-del-rule="' + idx + '">Remove</button></div>').join("") : '<p class="sub-txt">No standing rules yet. Add your first rule above.</p>',
+        '</div>'
+      ].join("");
+    } else {
+      body = [
+        '<div class="card stack">',
+        '  <div class="flex justify-between items-center"><div><div class="s-title">Share With Other Cali Apps</div><div class="sub-txt">Private Journal always stays locked here</div></div><span class="pill pill-ok">' + sharedCnt + ' Shared</span></div>',
+        (!isPwa ? '  <div class="grid-2"><button id="btn-br-sync" type="button" class="btn btn-sm">Sync Now</button><button id="btn-br-pull" type="button" class="btn btn-sm btn-soft">Check Updates</button></div>' : ''),
+        '  <div class="flex gap-15"><input id="br-exp-pass" type="password" class="inp inp-sm flex-1" placeholder="Passcode for shared file" /><button id="btn-br-exp" type="button" class="btn btn-sm btn-primary shrink-0">Export</button></div>',
+        '  <label class="flex items-center gap-15 sub-txt"><input id="br-inc-keys" type="checkbox" /><span>Also include AI connection keys</span></label>',
+        nodes.map((n) => '<div class="row-item"><div class="flex-1"><div style="font-size:0.8rem;font-weight:500;" class="truncate">' + esc(n.value) + '</div><div class="text-mut" style="font-size:0.68rem;text-transform:capitalize;">' + esc(n.category || "") + '</div></div><button type="button" data-tog-scope="' + esc(n.id) + '" class="btn btn-sm ' + (n.scope === "shared" ? "btn-ok" : "") + '">' + (n.scope === "shared" ? "Shared" : "Private") + '</button></div>').join(""),
+        '</div>'
+      ].join("");
+    }
+    return '<div class="page-pad"><div class="seg-bar grid-4">' + [["core", "Core"], ["list", "List"], ["rules", "Rules"], ["sync", "Shared"]].map(([k, l]) => '<button type="button" class="seg-btn ' + (st.memTab === k ? "active" : "") + '" data-mtab="' + k + '">' + l + '</button>').join("") + '</div>' + body + '</div>';
   }
 
   function renderCreate(b) {
@@ -534,7 +580,7 @@
       const searchBox = '<input id="helper-search-inp" class="inp inp-sm" value="' + esc(st.helperQuery || "") + '" placeholder="Search helpers by name or role..." />';
       if (st.skillsTab === "installed") {
         const filt = hq ? skills.filter((sk) => (sk.name + " " + (sk.description || "") + " " + (sk.division || "")).toLowerCase().includes(hq)) : skills;
-        body = subTabs + '<div class="card stack"><div class="flex justify-between items-center"><span class="s-title">Specialist Helpers</span><button id="btn-sk-starter" type="button" class="btn btn-sm btn-primary">Add Starter Pack</button></div>' + searchBox + (filt.length ? filt.map((sk) => '<div class="row-item"><div class="flex-1"><div style="font-size:13px;font-weight:500;">' + esc(sk.name) + '</div><div class="sub-txt">' + esc(sk.description || sk.division) + '</div></div><button type="button" class="btn btn-sm btn-danger" data-sk-rm="' + esc(sk.slug) + '">Remove</button></div>').join("") : '<p class="sub-txt">' + (hq ? "No matching helpers found." : "Add specialist helpers to make Cali even sharper at web design, writing, and reviews.") + '</p>') + '</div>';
+        body = subTabs + '<div class="card stack"><div class="flex justify-between items-center"><span class="s-title">Specialist Helpers</span><button id="btn-sk-starter" type="button" class="btn btn-sm btn-primary">Add Starter Pack</button></div>' + searchBox + (filt.length ? filt.map((sk) => '<div class="row-item"><div class="flex-1"><div style="font-size:13px;font-weight:500;">' + esc(sk.name) + '</div><div class="sub-txt">' + esc(sk.description || sk.division) + '</div></div><div class="flex gap-1"><button type="button" class="btn btn-sm ' + (sk.pinned ? "btn-primary" : "") + '" data-sk-pin="' + esc(sk.slug) + '">' + (sk.pinned ? "Pinned" : "Pin") + '</button><button type="button" class="btn btn-sm btn-danger" data-sk-rm="' + esc(sk.slug) + '">Remove</button></div></div>').join("") : '<p class="sub-txt">' + (hq ? "No matching helpers found." : "Add specialist helpers to make Cali even sharper at web design, writing, and reviews.") + '</p>') + '</div>';
       } else if (st.skillsTab === "github") {
         const divs = ["engineering", "design", "testing", "product", "specialized"];
         const filtGh = hq ? st.ghItems.filter((it) => (it.name + " " + it.slug).toLowerCase().includes(hq)) : st.ghItems;
@@ -552,8 +598,11 @@
     if (st.setTab === "look") {
       body = [
         '<div class="card stack">',
-        '  <div><div class="s-title">Living Style &amp; Colors</div><div class="sub-txt">Pair any living animation with any of the 15 palettes</div></div>',
-        '  <div class="seg-bar grid-3">' + [["ferrofluid", "Ferrofluid"], ["chladni", "Sound Wave"], ["horizon", "Horizon"]].map(([k, lbl]) => '<button type="button" class="seg-btn ' + (st.visualStyle === k ? "active" : "") + '" data-vstyle="' + k + '">' + lbl + '</button>').join("") + '</div>',
+        '  <div><div class="s-title">Theme &amp; Colors</div><div class="sub-txt">Dark or Light mode stays locked when you switch accent colors</div></div>',
+'  <div class="stack" style="gap:4px;"><span class="sub-txt">Theme Mode</span><div class="seg-bar grid-2">' + [["dark", "Dark Mode"], ["light", "Light Mode"]].map(([k, lbl]) => '<button type="button" class="seg-btn ' + (st.colorMode === k ? "active" : "") + '" data-cmode="' + k + '">' + lbl + '</button>').join("") + '</div></div>',
+'  <div class="stack" style="gap:4px;"><span class="sub-txt">Accent Color (' + esc(getPalette().name) + ')</span><div class="flex gap-2 wrap" style="padding:4px 2px;">' + ACCENT_PALETTES.map((pal) => { const sw = st.colorMode === "light" ? pal.light.pri : pal.dark.pri; return '<button type="button" class="swatch-btn ' + (st.paletteId === pal.id ? "active" : "") + '" data-pal="' + pal.id + '" aria-label="' + esc(pal.name) + '" title="' + esc(pal.name) + '" style="background:' + sw + ';"></button>'; }).join("") + '</div></div>',
+'  <div class="stack" style="gap:4px;"><span class="sub-txt">Living Animation</span><div class="seg-bar grid-3">' + [["ferrofluid", "Ferrofluid"], ["chladni", "Sound Wave"], ["horizon", "Horizon"]].map(([k, lbl]) => '<button type="button" class="seg-btn ' + (st.visualStyle === k ? "active" : "") + '" data-vstyle="' + k + '">' + lbl + '</button>').join("") + '</div></div>',
+'</div>',
         '  <div class="flex gap-2 no-scroll" style="overflow-x:auto;padding:6px 2px;">' + PALETTES.map((pal) => '<button type="button" class="swatch-btn ' + (st.paletteId === pal.id ? "active" : "") + '" data-pal="' + pal.id + '" aria-label="' + esc(pal.name) + '" title="' + esc(pal.name) + '" style="background:' + pal.pri + ';"></button>').join("") + '</div>',
         '  <div class="sub-txt">Active palette: <strong>' + esc(getPalette().name) + '</strong></div>',
         '</div>',
@@ -616,8 +665,9 @@
       ].join("") : "";
       body = [
         iosCard,
+        '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Cloud Sync (Android &harr; iPhone)</div><div class="sub-txt">Syncs your encrypted backup via a private GitHub Gist</div></div></div><input id="gs-tok" type="password" class="inp inp-sm" value="' + esc((b.keys.gistSync && b.keys.gistSync.token) || "") + '" placeholder="GitHub Token (gist scope)" /><input id="gs-id" class="inp inp-sm" value="' + esc((b.keys.gistSync && b.keys.gistSync.gistId) || "") + '" placeholder="Gist ID (auto-filled after first upload)" /><div class="grid-2"><button id="btn-gist-push" type="button" class="btn btn-sm btn-primary">Upload Sync</button><button id="btn-gist-pull" type="button" class="btn btn-sm btn-soft">Pull Sync</button></div></div>',
         '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Private Backup</div><div class="sub-txt">Encrypted locally on your device</div></div><span class="pill pill-ok">Protected</span></div><div class="grid-2"><label class="btn btn-primary">Restore Backup<input id="inp-v-import" type="file" accept=".json" class="hidden" /></label><button id="btn-v-export" type="button" class="btn">Save Backup</button></div><div class="grid-2"><label class="btn btn-sm">Compare Backup<input id="inp-v-diff" type="file" accept=".json" class="hidden" /></label><button id="btn-v-rot" type="button" class="btn btn-sm">Change Passcode</button></div></div>',
-        '<div class="card stack">' + (!isPwa ? '<div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '<div class="sub-txt">Tip: Save your passcode in Passwords for 1-tap Face ID unlock.</div>') + (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:0.75rem;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : '') + '<div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div><div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.3.0 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div></div>'
+        '<div class="card stack">' + (!isPwa ? '<div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '<div class="sub-txt">Tip: Save your passcode in Passwords for 1-tap Face ID unlock.</div>') + (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:0.75rem;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : '') + '<div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div><div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.4.0 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div></div>'
       ].join("");
     }
     const setTabs = isPwa ? [["look", "Look"], ["ai", "AI"], ["privacy", "Privacy"]] : [["look", "Look"], ["ai", "AI"], ["devices", "Devices"], ["privacy", "Privacy"]];
@@ -647,7 +697,7 @@
 
     bindViewportEvents(b);
     syncScreenSecurity();
-    if (st.pillar === "memory" && st.memTab === "saved") startCoreCanvas(b);
+    if (st.pillar === "memory" && st.memTab === "core") startCoreCanvas(b);
     if (st.chatOpen) renderChatFeed();
     if (st.historyOpen) renderHistory();
     if (st.cvOpen) renderCanvasStage();
@@ -920,9 +970,9 @@
 
     // Home Tasks / Notes / Calendar / Journal
     if ($("ws-add-form")) $("ws-add-form").addEventListener("submit", async (e) => { e.preventDefault(); const txt = ($("ws-add-inp").value || "").trim(); if (!txt) return; b.workspace.tasks.unshift({ id: "tsk_" + Date.now(), kind: st.homeTab === "notes" ? "note" : "reminder", text: txt, due_at: null, done: false, created_at: new Date().toISOString() }); await window.CaliVault.seal(); render(); });
-    if ($("btn-clear-done")) $("btn-clear-done").addEventListener("click", async () => { b.workspace.tasks = b.workspace.tasks.filter((t) => !t.done || (st.homeTab === "notes" ? t.kind !== "note" : t.kind === "note")); await window.CaliVault.seal(); render(); });
+    if ($("btn-clear-done")) $("btn-clear-done").addEventListener("click", () => openConfirmSheet("Clear completed items?", "Remove all checked items in this tab?", "Clear Done", async () => { b.workspace.tasks = b.workspace.tasks.filter((t) => !t.done || (st.homeTab === "notes" ? t.kind !== "note" : t.kind === "note")); await window.CaliVault.seal(); render(); }));
     vp.querySelectorAll("[data-tog-t]").forEach((x) => x.addEventListener("click", async () => { const t = b.workspace.tasks.find((i) => i.id === x.getAttribute("data-tog-t")); if (t) { t.done = !t.done; await window.CaliVault.seal(); render(); } }));
-    vp.querySelectorAll("[data-del-t]").forEach((x) => x.addEventListener("click", async () => { const id = x.getAttribute("data-del-t"); const idx = b.workspace.tasks.findIndex((i) => i.id === id); if (idx < 0) return; const removed = b.workspace.tasks.splice(idx, 1)[0]; await window.CaliVault.seal(); render(); toast("Item deleted", { onUndo: async () => { b.workspace.tasks.splice(idx, 0, removed); await window.CaliVault.seal(); render(); } }); }));
+    vp.querySelectorAll("[data-del-t]").forEach((x) => x.addEventListener("click", () => { const id = x.getAttribute("data-del-t"); const idx = b.workspace.tasks.findIndex((i) => i.id === id); if (idx < 0) return; const item = b.workspace.tasks[idx]; openConfirmSheet("Delete item?", "Remove \"" + String(item.text || "").slice(0, 60) + "\"?", "Delete", async () => { const removed = b.workspace.tasks.splice(idx, 1)[0]; await window.CaliVault.seal(); render(); toast("Item deleted", { onUndo: async () => { b.workspace.tasks.splice(idx, 0, removed); await window.CaliVault.seal(); render(); } }); }); }));
     if ($("btn-cal-sync")) $("btn-cal-sync").addEventListener("click", async () => { const r = await window.CaliBrain.getCalendarEvents(7, true); if (r && r.ok) { st.calEvents = r.events || []; toast("Synced " + st.calEvents.length + " events"); render(); } else toast("Allow Calendar access to sync"); });
     if ($("btn-cal-add")) $("btn-cal-add").addEventListener("click", () => window.CaliBrain.addCalendarEvent({ title: "Cali Event" }));
     if ($("jrn-add-form")) $("jrn-add-form").addEventListener("submit", async (e) => { e.preventDefault(); const txt = ($("jrn-add-inp").value || "").trim(); if (!txt) return; b.workspace.journal_entries.unshift({ id: "jrn_" + Date.now(), timestamp: new Date().toISOString(), title: txt.slice(0, 32), raw_text: txt, mood: "Private" }); await window.CaliVault.seal(); render(); toast("Reflection saved"); });
@@ -948,10 +998,11 @@
     vp.querySelectorAll("[data-open-art]").forEach((x) => x.addEventListener("click", () => openCanvas(x.getAttribute("data-open-art"))));
     if ($("res-start-form")) $("res-start-form").addEventListener("submit", async (e) => { e.preventDefault(); const t = ($("res-topic-inp").value || "").trim(); if (!t) return; try { await window.CaliBrain.startDeepResearch(t); toast("Research started in background"); render(); } catch (err) { toast(err.message); } });
     vp.querySelectorAll("[data-res-resume]").forEach((x) => x.addEventListener("click", () => { window.CaliBrain.runDeepResearchJob(x.getAttribute("data-res-resume")); toast("Continuing research..."); }));
-    vp.querySelectorAll("[data-res-cancel]").forEach((x) => x.addEventListener("click", async () => { const j = (b.workspace.research_jobs || []).find((i) => i.id === x.getAttribute("data-res-cancel")); if (j) { j.status = "CANCELED"; await window.CaliVault.seal(); render(); } }));
+    vp.querySelectorAll("[data-res-cancel]").forEach((x) => x.addEventListener("click", () => { const jid = x.getAttribute("data-res-cancel"); openConfirmSheet("Stop research?", "Cancel this Deep Research job?", "Stop", async () => { const j = (b.workspace.research_jobs || []).find((i) => i.id === jid); if (j) { j.status = "CANCELED"; await window.CaliVault.seal(); render(); } }); }));
     vp.querySelectorAll("[data-sk-tab]").forEach((x) => x.addEventListener("click", () => { st.skillsTab = x.getAttribute("data-sk-tab"); if (st.skillsTab === "github" && !st.ghItems.length) loadGithubCatalog(); else render(); }));
     if ($("btn-sk-starter")) $("btn-sk-starter").addEventListener("click", async () => { toast("Adding starter helpers..."); try { const r = await window.CaliBrain.installAgencyStarterPack(); toast("Added " + r.length + " helpers"); render(); } catch (e) { toast(e.message); } });
-    vp.querySelectorAll("[data-sk-rm]").forEach((x) => x.addEventListener("click", async () => { b.workspace.skills = b.workspace.skills.filter((i) => i.slug !== x.getAttribute("data-sk-rm")); await window.CaliVault.seal(); render(); }));
+    vp.querySelectorAll("[data-sk-pin]").forEach((x) => x.addEventListener("click", async () => { const sk = b.workspace.skills.find((i) => i.slug === x.getAttribute("data-sk-pin")); if (sk) { sk.pinned = !sk.pinned; await window.CaliVault.seal(); render(); toast(sk.pinned ? (sk.name + " pinned Always On") : (sk.name + " unpinned")); } }));
+    vp.querySelectorAll("[data-sk-rm]").forEach((x) => x.addEventListener("click", () => { const slug = x.getAttribute("data-sk-rm"); openConfirmSheet("Remove helper?", "Remove this specialist helper from Cali?", "Remove", async () => { b.workspace.skills = b.workspace.skills.filter((i) => i.slug !== slug); await window.CaliVault.seal(); render(); toast("Helper removed"); }); }));
     vp.querySelectorAll("[data-gh-div]").forEach((x) => x.addEventListener("click", () => { st.ghDiv = x.getAttribute("data-gh-div"); loadGithubCatalog(); }));
     vp.querySelectorAll("[data-gh-inst]").forEach((x) => x.addEventListener("click", async () => { x.textContent = "..."; try { const sk = await window.CaliBrain.installSkillFromUrl(x.getAttribute("data-gh-inst"), { name: x.getAttribute("data-gh-name"), division: st.ghDiv }); x.textContent = "Added"; toast("Added " + sk.name); } catch (e) { x.textContent = "Retry"; toast(e.message); } }));
     if ($("btn-sk-url-go")) $("btn-sk-url-go").addEventListener("click", async () => { try { const sk = await window.CaliBrain.installSkillFromUrl($("sk-url-inp").value); toast("Added " + sk.name); st.skillsTab = "installed"; render(); } catch (e) { toast(e.message); } });
@@ -969,14 +1020,14 @@
     if ($("wbg-en")) $("wbg-en").addEventListener("change", async () => { b.workspace.watcherBgEnabled = $("wbg-en").checked; await window.CaliVault.seal(); await window.CaliBrain.syncWatchersToWorkManager(); toast(b.workspace.watcherBgEnabled ? "Auto-check turned on" : "Auto-check paused"); });
     if ($("btn-w-add")) $("btn-w-add").addEventListener("click", async () => { try { await window.CaliBrain.addWebWatcher({ url: $("w-url").value }); render(); toast("Tracking page"); } catch (e) { toast(e.message); } });
     vp.querySelectorAll("[data-w-chk]").forEach((x) => x.addEventListener("click", async () => { toast("Checking page..."); try { const w = await window.CaliBrain.checkWebWatcher(x.getAttribute("data-w-chk")); toast(w.changed ? "Page updated!" : "No changes yet"); render(); } catch (e) { toast(e.message); } }));
-    vp.querySelectorAll("[data-w-del]").forEach((x) => x.addEventListener("click", async () => { b.workspace.watchers = b.workspace.watchers.filter((i) => i.id !== x.getAttribute("data-w-del")); await window.CaliVault.seal(); await window.CaliBrain.syncWatchersToWorkManager(); render(); }));
+    vp.querySelectorAll("[data-w-del]").forEach((x) => x.addEventListener("click", () => { const wid = x.getAttribute("data-w-del"); openConfirmSheet("Remove page alert?", "Stop tracking this webpage for updates?", "Remove", async () => { b.workspace.watchers = b.workspace.watchers.filter((i) => i.id !== wid); await window.CaliVault.seal(); await window.CaliBrain.syncWatchersToWorkManager(); render(); }); }));
     if ($("btn-cnt-go")) $("btn-cnt-go").addEventListener("click", async () => { const r = await window.CaliBrain.searchContactsNative($("cnt-q").value, true); if (r && r.ok) { st.contacts = r.contacts || []; render(); } else toast("Allow Contacts access to search"); });
     if ($("btn-quick-alarm")) $("btn-quick-alarm").addEventListener("click", () => window.CaliBrain.setSystemAlarmNative(7, 0, "Cali Alarm"));
 
     if ($("btn-key-vis")) $("btn-key-vis").addEventListener("click", () => { st.showKeys = !st.showKeys; render(); });
     if ($("btn-save-k0")) $("btn-save-k0").addEventListener("click", async () => { b.keys.K0 = ($("inp-k0").value || "").trim(); await window.CaliVault.seal(); toast("Primary key saved"); render(); });
     if ($("btn-add-wk")) $("btn-add-wk").addEventListener("click", async () => { const v = ($("inp-new-wk").value || "").trim(); if (!v) return; b.keys.pool.push(v); await window.CaliVault.seal(); toast("Backup key added"); render(); });
-    vp.querySelectorAll("[data-rm-wk]").forEach((x) => x.addEventListener("click", async () => { b.keys.pool.splice(parseInt(x.getAttribute("data-rm-wk"), 10), 1); await window.CaliVault.seal(); render(); }));
+    vp.querySelectorAll("[data-rm-wk]").forEach((x) => x.addEventListener("click", () => { const idx = parseInt(x.getAttribute("data-rm-wk"), 10); openConfirmSheet("Remove backup key?", "Remove Backup Key " + (idx + 1) + " from your pool?", "Remove", async () => { b.keys.pool.splice(idx, 1); await window.CaliVault.seal(); render(); toast("Backup key removed"); }); }));
     if ($("btn-det-free")) $("btn-det-free").addEventListener("click", async () => { toast("Refreshing AI connection..."); try { await window.CaliBrain.fetchAvailableModels(b, { freeOnly: true, autoSelect: true }); toast("Connection ready"); render(); } catch (e) { toast(e.message); } });
     if ($("btn-adv-ai")) $("btn-adv-ai").addEventListener("click", () => { st.showAdvAi = !st.showAdvAi; render(); });
     const bindSel = (id, key) => { if ($(id)) $(id).addEventListener("change", async () => { b.profile.models[key] = $(id).value; await window.CaliVault.seal(); toast("Saved"); }); };
@@ -986,7 +1037,8 @@
     if ($("btn-test-loc")) $("btn-test-loc").addEventListener("click", async () => { toast("Checking Offline Home AI..."); try { const r = await window.CaliBrain.testLocalLlmConnection(); toast("Connected: " + r.model); } catch (e) { toast(e.message); } });
 
     // Privacy, Appearance & iOS 7-Day Refresh handlers
-    vp.querySelectorAll("[data-vstyle]").forEach((x) => x.addEventListener("click", async () => { st.visualStyle = x.getAttribute("data-vstyle"); b.profile.prefs.visualStyle = st.visualStyle; try { localStorage.setItem("cali_ui_appearance", JSON.stringify({ visualStyle: st.visualStyle, paletteId: st.paletteId })); } catch {} await window.CaliVault.seal(); render(); toast("Style set to " + st.visualStyle); }));
+    vp.querySelectorAll("[data-cmode]").forEach((x) => x.addEventListener("click", async () => { st.colorMode = x.getAttribute("data-cmode"); b.profile.prefs.colorMode = st.colorMode; try { localStorage.setItem("cali_ui_appearance", JSON.stringify({ colorMode: st.colorMode, visualStyle: st.visualStyle, paletteId: st.paletteId })); } catch {} await window.CaliVault.seal(); render(); toast(st.colorMode === "light" ? "Switched to Light Mode" : "Switched to Dark Mode"); }));
+    vp.querySelectorAll("[data-vstyle]").forEach((x) => x.addEventListener("click", async () => { st.visualStyle = x.getAttribute("data-vstyle"); b.profile.prefs.visualStyle = st.visualStyle; try { localStorage.setItem("cali_ui_appearance", JSON.stringify({ colorMode: st.colorMode, visualStyle: st.visualStyle, paletteId: st.paletteId })); } catch {} await window.CaliVault.seal(); render(); toast("Style set to " + st.visualStyle); }));
     function syncNativeThemeColors(switchIcon) {
       const p = getPalette();
       if (capPlugins.CaliNative && capPlugins.CaliNative.setAppThemeColors) {
@@ -1016,6 +1068,16 @@
       }
     });
     if ($("inp-v-import")) $("inp-v-import").addEventListener("change", async (e) => { await handleVaultFilePick(e); window.CaliVault.lock(); render(); });
+    if ($("btn-gist-push")) $("btn-gist-push").addEventListener("click", async () => {
+      b.keys.gistSync = { token: ($("gs-tok").value || "").trim(), gistId: ($("gs-id").value || "").trim(), lastSyncAt: (b.keys.gistSync && b.keys.gistSync.lastSyncAt) || null };
+      await window.CaliVault.seal({ skipDiskSync: true }); toast("Uploading encrypted vault...");
+      try { const r = await window.CaliVault.pushEncryptedGist(); render(); toast("Synced! Gist ID: " + r.gistId.slice(0, 8) + "..."); } catch (e) { toast(e.message); }
+    });
+    if ($("btn-gist-pull")) $("btn-gist-pull").addEventListener("click", () => {
+      b.keys.gistSync = { token: ($("gs-tok").value || "").trim(), gistId: ($("gs-id").value || "").trim(), lastSyncAt: (b.keys.gistSync && b.keys.gistSync.lastSyncAt) || null };
+      openDetail("Pull Encrypted Cloud Sync", "Enter your passcode to decrypt the synced backup", '<div class="card stack"><input id="gp-pass" type="password" class="inp" placeholder="Vault passcode..." /><button id="gp-go" type="button" class="btn btn-primary">Pull &amp; Restore</button></div>');
+      $("gp-go").onclick = async () => { try { await window.CaliVault.pullEncryptedGist($("gp-pass").value); toast("Vault synced from cloud!"); closeDetail(); } catch (e) { toast(e.message); } };
+    });
     if ($("btn-v-export")) $("btn-v-export").addEventListener("click", async () => { try { const r = await window.CaliVault.exportToDeviceAndShare(); toast("Saved backup to " + r.path); } catch (e) { toast(e.message); } });
     if ($("inp-v-diff")) $("inp-v-diff").addEventListener("change", async (e) => { const f = e.target.files && e.target.files[0]; if (!f) return; try { openVaultDiffDetail(JSON.parse(await f.text())); } catch { toast("Invalid backup file"); } e.target.value = ""; });
     if ($("btn-v-rot")) $("btn-v-rot").addEventListener("click", openRotatePassDetail);
@@ -1025,9 +1087,9 @@
     vp.querySelectorAll("[data-tscale]").forEach((x) => x.addEventListener("click", async () => { b.profile.prefs.textScale = x.getAttribute("data-tscale"); await window.CaliVault.seal({ skipDiskSync: true }); render(); }));
     vp.querySelectorAll("[data-rmotion]").forEach((x) => x.addEventListener("click", async () => { b.profile.prefs.reducedMotion = x.getAttribute("data-rmotion"); await window.CaliVault.seal({ skipDiskSync: true }); render(); }));
     if ($("btn-hc-tog")) $("btn-hc-tog").addEventListener("click", async () => { b.profile.prefs.highContrast = !b.profile.prefs.highContrast; await window.CaliVault.seal({ skipDiskSync: true }); render(); });
-    if ($("btn-v-lock")) $("btn-v-lock").addEventListener("click", lockNow);
-    if ($("btn-v-onboard")) $("btn-v-onboard").addEventListener("click", () => { st.authMode = "onboard"; resetInterview(); window.CaliVault.lock(); render(); });
-    if ($("btn-upd-chk")) $("btn-upd-chk").addEventListener("click", async () => { toast("Checking for updates..."); try { const u = await window.CaliBrain.checkGithubReleaseUpdate("1.0.0"); if (u.hasUpdate) { toast("v" + u.latestVersion + " available"); window.CaliBrain.openUrlNative(u.releaseUrl); } else toast("You are on Cali v1.3.0"); } catch (e) { toast(e.message); } });
+    if ($("btn-v-lock")) $("btn-v-lock").addEventListener("click", () => openConfirmSheet("Lock Cali now?", "You will need Fingerprint, Face ID, or your passcode to unlock.", "Lock Cali", async () => { lockNow(); }));
+    if ($("btn-v-onboard")) $("btn-v-onboard").addEventListener("click", () => openConfirmSheet("Replay onboarding?", "This will lock your current session and start the welcome interview.", "Replay Intro", async () => { st.authMode = "onboard"; resetInterview(); window.CaliVault.lock(); render(); }));
+    if ($("btn-upd-chk")) $("btn-upd-chk").addEventListener("click", async () => { toast("Checking for updates..."); try { const u = await window.CaliBrain.checkGithubReleaseUpdate("1.0.0"); if (u.hasUpdate) { toast("v" + u.latestVersion + " available"); window.CaliBrain.openUrlNative(u.releaseUrl); } else toast("You are on Cali v1.4.0"); } catch (e) { toast(e.message); } });
   }
 
   async function loadGithubCatalog() {
@@ -1049,7 +1111,7 @@
     const starters = ["Summarize my day", "Build a sleek timer app", "Check something with Camera"];
     const msgsHtml = thread.messages.length ? thread.messages.map((m) => {
       const imgHtml = m.image ? '<div class="peek-thumb-bar" style="margin-bottom:6px;"><img src="' + esc(m.image) + '" alt="Photo" /><div class="sub-txt truncate">Attached photo</div></div>' : "";
-      return '<div class="bubble ' + (m.role === "user" ? "bubble-user" : "bubble-cali") + '">' + imgHtml + esc(m.text) + (m.isError ? '<div style="margin-top:6px;"><button type="button" class="btn btn-sm btn-soft" data-retry-last="1">Try Again</button></div>' : "") + '</div>';
+      return '<div class="bubble ' + (m.role === "user" ? "bubble-user" : "bubble-cali") + '">' + imgHtml + esc(m.text) + (m.ctxNote ? '<div class="ctx-pill">Applied: ' + esc(m.ctxNote) + '</div>' : "") + (m.isError ? '<div style="margin-top:6px;"><button type="button" class="btn btn-sm btn-soft" data-retry-last="1">Try Again</button></div>' : "") + '</div>';
     }).join("") : '<div class="card stack" style="margin:auto 0;text-align:center;"><div class="s-title">How can I help?</div><p class="sub-txt">Your chats stay encrypted on your device.</p><div class="flex wrap justify-center gap-15" style="padding-top:4px;">' + starters.map((s) => '<button type="button" class="btn btn-sm btn-soft" data-starter="' + esc(s) + '">' + esc(s) + '</button>').join("") + '</div></div>';
     const thinkingHtml = st.chatLoading
       ? '<div id="inline-thinking-bubble" class="thinking-bubble" role="status" aria-live="polite"><div class="thinking-bars" aria-hidden="true"><span></span><span></span><span></span></div><span id="inline-thinking-text" class="thinking-shimmer">' + esc(st.thinkingLabel || "Thinking...") + '</span></div>'
@@ -1084,7 +1146,7 @@
     st.thinkingLabel = "Thinking..."; renderChatFeed();
     try {
       const out = await window.CaliBrain.runChatTurn(st.lastPrompt, { environment: st.privacy, imageDataUrl: img || undefined });
-      await window.CaliVault.appendChatMessage({ role: "cali", text: (out.response && out.response.message) || "Done." });
+      const _ac = out.activeContext; const _ctxNote = _ac && (_ac.rulesCount || (_ac.skillNames && _ac.skillNames.length)) ? ([_ac.rulesCount ? (_ac.rulesCount + " rule" + (_ac.rulesCount > 1 ? "s" : "")) : "", (_ac.skillNames && _ac.skillNames.length) ? _ac.skillNames.join(", ") : ""].filter(Boolean).join(" • ")) : ""; await window.CaliVault.appendChatMessage({ role: "cali", text: (out.response && out.response.message) || "Done.", ctxNote: _ctxNote });
       st.chatChips = (out.response && Array.isArray(out.response.suggested_replies)) ? out.response.suggested_replies.slice(0, 4) : [];
     } catch (err) {
       await window.CaliVault.appendChatMessage({ role: "cali", text: err.message || "Could not reach AI.", isError: true });
@@ -1119,7 +1181,7 @@
     const chats = b.workspace.chats || [], curId = b.workspace.activeChatId;
     $("history-body").innerHTML = chats.map((c) => '<div class="row-item"><button type="button" data-sel-cht="' + esc(c.id) + '" class="flex-1" style="text-align:left;"><div style="font-size:13px;font-weight:500;" class="truncate">' + esc(c.title) + (c.id === curId ? " • Open" : "") + '</div><div class="sub-txt">' + (c.messages ? c.messages.length : 0) + ' messages</div></button><button type="button" data-del-cht="' + esc(c.id) + '" class="btn btn-sm btn-danger">Delete</button></div>').join("");
     $("history-body").querySelectorAll("[data-sel-cht]").forEach((x) => x.addEventListener("click", async () => { await window.CaliVault.selectChatThread(x.getAttribute("data-sel-cht")); st.historyOpen = false; $("overlay-history").classList.add("hidden"); renderChatFeed(); }));
-    $("history-body").querySelectorAll("[data-del-cht]").forEach((x) => x.addEventListener("click", async () => { await window.CaliVault.deleteChatThread(x.getAttribute("data-del-cht")); renderHistory(); renderChatFeed(); }));
+    $("history-body").querySelectorAll("[data-del-cht]").forEach((x) => x.addEventListener("click", () => { const cid = x.getAttribute("data-del-cht"); openConfirmSheet("Delete conversation?", "This encrypted chat thread will be permanently removed.", "Delete Chat", async () => { await window.CaliVault.deleteChatThread(cid); renderHistory(); renderChatFeed(); toast("Conversation deleted"); }); }));
   }
 
   function openCanvas(artId) { st.cvOpen = true; st.cvArtId = artId; st.cvMode = "preview"; $("overlay-canvas").classList.remove("hidden"); renderCanvasStage(); }
@@ -1162,12 +1224,44 @@
   function openDetail(title, sub, html) { st.detailOpen = true; $("detail-title").textContent = title; $("detail-sub").textContent = sub || ""; $("detail-body").innerHTML = html; $("overlay-detail").classList.remove("hidden"); }
   function closeDetail() { st.detailOpen = false; $("overlay-detail").classList.add("hidden"); render(); }
 
+  function openConfirmSheet(title, message, confirmLabel, onConfirm) {
+    const root = $("overlay-picker"); if (!root) return;
+    root.classList.remove("hidden");
+    root.setAttribute("role", "alertdialog");
+    root.setAttribute("aria-modal", "true");
+    root.innerHTML = '<div class="confirm-card tap-guarded" id="cf-card"><div class="grab-handle"></div><div class="s-title">' + esc(title) + '</div><p class="sub-txt">' + esc(message) + '</p><div class="confirm-actions"><button id="cf-cancel" type="button" class="btn">Cancel</button><button id="cf-ok" type="button" class="btn btn-danger">' + esc(confirmLabel || "Confirm") + '</button></div></div>';
+    // 320ms accidental double-tap guard
+    setTimeout(() => { const c = $("cf-card"); if (c) c.classList.remove("tap-guarded"); }, 320);
+    const closeCf = () => { root.classList.add("hidden"); root.innerHTML = ""; root.removeAttribute("role"); };
+    root.onclick = (e) => { if (e.target === root) closeCf(); };
+    $("cf-cancel").onclick = closeCf;
+    $("cf-ok").onclick = async () => { closeCf(); await onConfirm(); };
+  }
+
   function openNodeDetail(nodeId) {
     const b = window.CaliVault.getBrain(), n = b && b.memory_core.nodes.find((x) => x.id === nodeId); if (!n) return;
-    openDetail(n.value, n.scope === "shared" ? "Shared with Cali Apps" : "Private Memory", '<div class="card stack"><label class="stack" style="gap:4px;"><span class="sub-txt">Summary</span><input id="nd-val" class="inp" value="' + esc(n.value) + '" /></label><label class="stack" style="gap:4px;"><span class="sub-txt">Notes</span><textarea id="nd-det" class="inp" style="height:90px;padding:10px;">' + esc(n.details || "") + '</textarea></label><div class="grid-2"><button id="nd-scope" type="button" class="btn btn-soft">' + (n.scope === "shared" ? "Shared" : "Private") + '</button><button id="nd-save" type="button" class="btn btn-primary">Save</button></div><button id="nd-del" type="button" class="btn btn-danger w-full">Forget This</button></div>');
+    // Place read-only content first & guard action buttons for 350ms so double-tapping a node never hits Delete/Save
+    openDetail(n.value, n.scope === "shared" ? "Shared with Cali Apps" : "Private Memory", [
+      '<div class="card stack">',
+      '  <label class="stack" style="gap:4px;"><span class="sub-txt">Summary</span><input id="nd-val" class="inp" value="' + esc(n.value) + '" /></label>',
+      '  <label class="stack" style="gap:4px;"><span class="sub-txt">Notes</span><textarea id="nd-det" class="inp" style="height:110px;padding:10px;">' + esc(n.details || "") + '</textarea></label>',
+      '</div>',
+      '<div id="nd-actions-wrap" class="card stack tap-guarded" style="margin-top:auto;">',
+      '  <div class="grid-2"><button id="nd-scope" type="button" class="btn btn-soft">' + (n.scope === "shared" ? "Shared" : "Private") + '</button><button id="nd-save" type="button" class="btn btn-primary">Save</button></div>',
+      '  <button id="nd-del" type="button" class="btn btn-danger w-full">Forget This Memory</button>',
+      '</div>'
+    ].join(""));
+    setTimeout(() => { const w = $("nd-actions-wrap"); if (w) w.classList.remove("tap-guarded"); }, 350);
     $("nd-scope").addEventListener("click", async () => { n.scope = n.scope === "shared" ? "personal" : "shared"; await window.CaliVault.seal(); openNodeDetail(n.id); });
-    $("nd-save").addEventListener("click", async () => { n.value = $("nd-val").value.trim() || n.value; n.details = $("nd-det").value.trim(); await window.CaliVault.seal(); toast("Updated"); closeDetail(); });
-    $("nd-del").addEventListener("click", async () => { b.memory_core.nodes = b.memory_core.nodes.filter((x) => x.id !== n.id); await window.CaliVault.seal(); toast("Forgotten"); closeDetail(); });
+    $("nd-save").addEventListener("click", async () => { n.value = $("nd-val").value.trim() || n.value; n.details = $("nd-det").value.trim(); await window.CaliVault.seal(); toast("Memory updated"); closeDetail(); });
+    $("nd-del").addEventListener("click", () => {
+      openConfirmSheet("Forget this memory?", '"' + n.value + '" will be removed from Cali\'s Memory Core.', "Forget", async () => {
+        b.memory_core.nodes = b.memory_core.nodes.filter((x) => x.id !== n.id);
+        await window.CaliVault.seal();
+        toast("Memory forgotten");
+        closeDetail();
+      });
+    });
   }
 
   function openLanDetail(ip) {
@@ -1248,9 +1342,10 @@
     const lang = (b.profile && b.profile.languagePref) || "English";
     const styleNotes = (b.self_model && b.self_model.style_notes) || "Warm & concise";
     const langRule = window.CaliBrain.getLanguageGuidance ? window.CaliBrain.getLanguageGuidance(b) : ("Always speak in " + lang + ".");
+    const _voiceRs = window.CaliBrain.buildRulesAndSkillsBlock ? window.CaliBrain.buildRulesAndSkillsBlock(b, "") : { xml: "" };
     const sys = forSight
       ? window.CaliBrain.getSightSystemInstruction(b, st.sightMode)
-      : ("<role>You are Cali, a warm, capable personal AI companion for " + (b.profile.userName || "the user") + ". Style: " + styleNotes + ".</role>\n<voice_delivery>- " + langRule + "\n- Speak naturally in 1 to 3 crisp conversational sentences unless asked for detail.\n- Never speak Markdown symbols, asterisks, bullet points, JSON, or raw URLs aloud.</voice_delivery>\n<capabilities_rule>You have FULL tool access: call build_project_or_game for HTML games/apps/pages, create_artifact for documents/files, start_deep_research for multi-source research, open_camera_guide when asked to check or look at a physical item, log_journal_entry when the user shares personal feelings or diary-worthy moments, plus your calendar, contacts, call/SMS, smart-home, routines, page alerts, night mode, memory, alarm, media, and web tools. Never claim you lack these abilities.</capabilities_rule>");
+      : ("<role>You are Cali, a warm, capable personal AI companion for " + (b.profile.userName || "the user") + ". Style: " + styleNotes + ".</role>\n<voice_delivery>- " + langRule + "\n- Speak naturally in 1 to 3 crisp conversational sentences unless asked for detail.\n- Never speak Markdown symbols, asterisks, bullet points, JSON, or raw URLs aloud.</voice_delivery>\n<capabilities_rule>You have FULL tool access: call build_project_or_game for HTML games/apps/pages, create_artifact for documents/files, start_deep_research for multi-source research, open_camera_guide when asked to check or look at a physical item, log_journal_entry when the user shares personal feelings or diary-worthy moments, plus your calendar, contacts, call/SMS, smart-home, routines, page alerts, night mode, memory, alarm, media, and web tools. Never claim you lack these abilities.</capabilities_rule>" + (_voiceRs.xml ? ("\n" + _voiceRs.xml + "\nYou MUST strictly follow all rules in <mandatory_user_rules> and skills in <active_skills>.") : ""));
 
     // Acquire microphone once up front
     try {

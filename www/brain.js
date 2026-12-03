@@ -2036,6 +2036,7 @@
     "3. AUTO-JOURNAL: When environment is 'private' and the user shares personal feelings, stress, wins, gratitude, or diary-worthy reflections, call log_journal_entry and briefly mention you saved it privately.",
     "4. MEMORY: Whenever the user shares durable new facts, preferences, people, or goals, call save_memory.",
     "5. MULTI-STEP: You may chain up to 3 tool steps (e.g., search_web -> create_artifact) before writing your final helpful reply.",
+    "6. MANDATORY RULES & SKILLS: Whenever <mandatory_user_rules> or <active_skills> are provided in the user turn, you MUST strictly obey every rule and apply every active skill instruction in your reply and tool outputs.",
     "</tool_rules>"
   ].join("\n");
 
@@ -2291,5 +2292,98 @@
       return { ok: false };
     }
   };
+})();
+
+/* CALI_V140_RULES_SKILLS_PRIVACYGATE */
+(function () {
+  "use strict";
+  const B = window.CaliBrain;
+  if (!B) return;
+
+  // Collect 100% of Standing Rules (standing_rules[] + memory nodes with category="rules" or type="standing_rule")
+  B.getAllUserRules = function (brain) {
+    if (!brain || !brain.memory_core) return [];
+    const rules = [];
+    const seen = new Set();
+    const pushRule = (txt) => {
+      const clean = String(txt || "").trim();
+      const key = clean.toLowerCase();
+      if (clean && !seen.has(key)) { seen.add(key); rules.push(clean); }
+    };
+    (brain.memory_core.standing_rules || []).forEach(pushRule);
+    (brain.memory_core.nodes || []).forEach((n) => {
+      if (n && (n.category === "rules" || n.type === "standing_rule")) pushRule(n.value);
+    });
+    return rules;
+  };
+
+  // Match active Helper Skills: (1) explicit @slug, (2) Pinned "Always On" skills, (3) Smart intent auto-match
+  B.resolveMatchingSkills = function (brain, queryText) {
+    const skills = (brain && brain.workspace && Array.isArray(brain.workspace.skills)) ? brain.workspace.skills : [];
+    if (!skills.length) return [];
+    const q = String(queryText || "").toLowerCase();
+    const chosen = [];
+    const add = (sk) => { if (sk && !chosen.some((x) => x.slug === sk.slug)) chosen.push(sk); };
+
+    // 1. Explicit @mentions
+    const mentions = q.match(/@([a-z0-9_-]+)/g) || [];
+    for (const m of mentions) {
+      const slug = m.slice(1);
+      add(skills.find((s) => (s.slug + " " + s.name).toLowerCase().includes(slug)));
+    }
+    // 2. Pinned "Always On" helpers
+    skills.filter((s) => s && s.pinned).forEach(add);
+
+    // 3. Smart keyword/intent auto-matching against installed helpers (up to 2 total if none pinned/mentioned)
+    if (q.length >= 4 && chosen.length < 2) {
+      const qWords = q.replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length > 3);
+      const scored = skills
+        .filter((s) => !chosen.some((x) => x.slug === s.slug))
+        .map((s) => {
+          const hay = (s.slug + " " + s.name + " " + (s.description || "") + " " + (s.division || "")).toLowerCase();
+          let score = 0;
+          for (const w of qWords) { if (hay.includes(w)) score++; }
+          return { s, score };
+        })
+        .filter((x) => x.score >= 1)
+        .sort((a, b) => b.score - a.score);
+      if (scored[0]) add(scored[0].s);
+    }
+    return chosen.slice(0, 3);
+  };
+
+  // Build XML <mandatory_user_rules> + <active_skills> block for Chat, Voice, and Studio Coder
+  B.buildRulesAndSkillsBlock = function (brain, queryText) {
+    const rules = B.getAllUserRules(brain);
+    const skills = B.resolveMatchingSkills(brain, queryText);
+    const parts = [];
+    if (rules.length) {
+      parts.push("<mandatory_user_rules>\n" + rules.map((r, i) => (i + 1) + ". " + r).join("\n") + "\n</mandatory_user_rules>");
+    }
+    if (skills.length) {
+      const perCap = skills.length === 1 ? 2600 : 1500;
+      parts.push("<active_skills>\n" + skills.map((s) => "### " + s.name + " (@" + s.slug + ")\n" + String(s.content || "").slice(0, perCap)).join("\n\n") + "\n</active_skills>");
+    }
+    return { xml: parts.join("\n"), rulesCount: rules.length, skillNames: skills.map((s) => s.name) };
+  };
+
+  // Pre-LLM PrivacyGate for Screen Peek (blocks sensitive banking/OTP/password apps before sending to Gemini)
+  const origAnalyzePeek = B.analyzeScreenPeek;
+  if (typeof origAnalyzePeek === "function") {
+    const SENSITIVE_RX = /\b(gcash|maya|bpi|bdo|unionbank|metrobank|landbank|gotyme|seabank|paypal|1password|bitwarden|keepass|authenticator|one-time password|otp|cvv|passphrase|seed phrase|recovery phrase)\b/i;
+    B.analyzeScreenPeek = async function (capture) {
+      const txt = String((capture && capture.screenText) || "") + " " + String((capture && capture.sourcePackage) || "");
+      if (SENSITIVE_RX.test(txt)) {
+        return {
+          message: "PrivacyGate blocked this Screen Peek because sensitive banking, password, or OTP content was detected. Nothing was sent to the cloud.",
+          chips: ["Understood"],
+          model: "Local PrivacyGate",
+          usedFailover: false,
+          keySlot: "LOCAL"
+        };
+      }
+      return await origAnalyzePeek(capture);
+    };
+  }
 })();
 

@@ -80,3 +80,14 @@ test('v1.3.0 Guardrails: No undefined appDir, Android Background Flows & iOS Sir
   assert.equal(patchIos.includes('CaliAppIntents.swift'), true, 'iOS Siri/Action Button App Intents must be present');
   assert.equal(patchIos.includes('CFBundleURLTypes'), true, 'iOS cali:// URL scheme must be registered');
 });
+
+test('v1.4.0 Guardrails: No stale v1.0.0 on Lock Screen, Rules & Skills enforced, Separated Themes & Confirmations', () => {
+  const app = fs.readFileSync(path.join(root, 'www', 'app.js'), 'utf8');
+  const brain = fs.readFileSync(path.join(root, 'www', 'brain.js'), 'utf8');
+  assert.equal(app.includes('• v1.0.0'), false, 'Lock screen must not show stale v1.0.0');
+  assert.equal(app.includes('openConfirmSheet'), true, 'Universal danger-zone confirmation sheet must be present');
+  assert.equal(app.includes('ACCENT_PALETTES'), true, 'Separated zero-duplicate accent palettes must be present');
+  assert.equal(app.includes('tap-guarded'), true, 'Double-tap protection must be present on node popup');
+  assert.equal(brain.includes('buildRulesAndSkillsBlock'), true, 'Rules & Skills prompt builder must be present');
+  assert.equal(brain.includes('PrivacyGate'), true, 'Pre-LLM PrivacyGate must be present');
+});

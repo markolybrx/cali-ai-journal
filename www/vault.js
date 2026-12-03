@@ -803,3 +803,126 @@
     }
   });
 })();
+
+/* CALI_V140_VAULT */
+(function () {
+  "use strict";
+  const V = window.CaliVault;
+  if (!V) return;
+
+  const LEGACY_PAL_MAP = {
+    stenn: { mode: "dark", pal: "stenn" },
+    indigo: { mode: "dark", pal: "stenn" },
+    twilight: { mode: "dark", pal: "stenn" },
+    alabaster: { mode: "light", pal: "stenn" },
+    daylight: { mode: "light", pal: "stenn" },
+    cobalt: { mode: "dark", pal: "cobalt" },
+    cyan: { mode: "dark", pal: "cobalt" },
+    arctic: { mode: "dark", pal: "cobalt" },
+    emerald: { mode: "dark", pal: "emerald" },
+    velvet: { mode: "dark", pal: "velvet" },
+    amber: { mode: "dark", pal: "amber" },
+    gold: { mode: "dark", pal: "amber" },
+    champagne: { mode: "dark", pal: "champagne" },
+    mercury: { mode: "dark", pal: "slate" },
+    paper: { mode: "light", pal: "slate" },
+    slate: { mode: "dark", pal: "slate" },
+    teal: { mode: "dark", pal: "teal" }
+  };
+
+  function upgradeV140Schema(brain) {
+    if (!brain || typeof brain !== "object") return brain;
+    brain.profile = brain.profile || {};
+    brain.profile.prefs = brain.profile.prefs || {};
+    const pr = brain.profile.prefs;
+
+    // Separate Dark/Light mode from Accent Color & migrate legacy duplicate palettes cleanly
+    if (pr.colorMode !== "dark" && pr.colorMode !== "light") {
+      const mapped = LEGACY_PAL_MAP[pr.paletteId] || { mode: "dark", pal: "stenn" };
+      pr.colorMode = mapped.mode;
+      pr.paletteId = mapped.pal;
+    } else {
+      const mapped = LEGACY_PAL_MAP[pr.paletteId];
+      pr.paletteId = mapped ? mapped.pal : "stenn";
+    }
+    if (typeof pr.showContextPill !== "boolean") pr.showContextPill = true;
+
+    // Encrypted GitHub Gist Cloud Sync metadata (stores ONLY AES-256-GCM ciphertext!)
+    brain.keys = brain.keys || {};
+    if (!brain.keys.gistSync || typeof brain.keys.gistSync !== "object") {
+      brain.keys.gistSync = { token: "", gistId: "", lastSyncAt: null };
+    }
+
+    // Ensure skills support "pinned" (Always On) flag
+    brain.workspace = brain.workspace || {};
+    if (Array.isArray(brain.workspace.skills)) {
+      for (const sk of brain.workspace.skills) {
+        if (sk && typeof sk.pinned !== "boolean") sk.pinned = false;
+      }
+    }
+
+    // Ensure standing_rules is always a clean array of strings
+    brain.memory_core = brain.memory_core || { nodes: [], edges: [], standing_rules: [] };
+    if (!Array.isArray(brain.memory_core.standing_rules)) brain.memory_core.standing_rules = [];
+    return brain;
+  }
+
+  const prevInit = V.initialize.bind(V);
+  const prevUnlock = V.unlock.bind(V);
+  const prevSeal = V.seal.bind(V);
+
+  V.initialize = async function (pass, seed) { return upgradeV140Schema(await prevInit(pass, seed)); };
+  V.unlock = async function (pass, env) { return upgradeV140Schema(await prevUnlock(pass, env)); };
+  V.seal = async function (opts) {
+    const b = V.getBrain();
+    if (b) upgradeV140Schema(b);
+    return await prevSeal(opts);
+  };
+
+  // Zero-Knowledge Encrypted Cloud Sync via Private GitHub Gist (Android <-> iPhone PWA)
+  V.pushEncryptedGist = async function () {
+    const b = V.getBrain();
+    if (!b) throw new Error("Unlock Cali first.");
+    const gs = b.keys && b.keys.gistSync;
+    const tok = gs && String(gs.token || "").trim();
+    if (!tok) throw new Error("Add a GitHub Personal Access Token (gist scope) first.");
+    const env = await V.exportEnvelope();
+    const body = {
+      description: "Cali Zero-Knowledge Encrypted Vault (AES-256-GCM)",
+      public: false,
+      files: { "cali-vault.enc.json": { content: JSON.stringify(env, null, 2) } }
+    };
+    const isUpdate = Boolean(gs.gistId && String(gs.gistId).trim());
+    const url = isUpdate ? ("https://api.github.com/gists/" + encodeURIComponent(gs.gistId.trim())) : "https://api.github.com/gists";
+    const res = await fetch(url, {
+      method: isUpdate ? "PATCH" : "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/vnd.github+json", "Authorization": "Bearer " + tok },
+      body: JSON.stringify(body)
+    });
+    if (!res.ok) throw new Error("GitHub Gist HTTP " + res.status);
+    const data = await res.json();
+    gs.gistId = data.id || gs.gistId;
+    gs.lastSyncAt = new Date().toISOString();
+    await V.seal({ skipDiskSync: true });
+    return { ok: true, gistId: gs.gistId, at: gs.lastSyncAt };
+  };
+
+  V.pullEncryptedGist = async function (passphrase) {
+    const b = V.getBrain();
+    const gs = b && b.keys && b.keys.gistSync;
+    const tok = gs && String(gs.token || "").trim();
+    const gid = gs && String(gs.gistId || "").trim();
+    if (!tok || !gid) throw new Error("Enter both your GitHub Token and Gist ID first.");
+    const res = await fetch("https://api.github.com/gists/" + encodeURIComponent(gid), {
+      headers: { "Accept": "application/vnd.github+json", "Authorization": "Bearer " + tok }
+    });
+    if (!res.ok) throw new Error("GitHub Gist HTTP " + res.status);
+    const data = await res.json();
+    const fileObj = data && data.files && data.files["cali-vault.enc.json"];
+    if (!fileObj || !fileObj.content) throw new Error("No cali-vault.enc.json found in that Gist.");
+    const env = JSON.parse(fileObj.content);
+    await V.unlock(passphrase, env);
+    return { ok: true, updatedAt: env.updated_at || "" };
+  };
+})();
+
