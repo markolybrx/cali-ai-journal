@@ -1,10 +1,10 @@
 {
   "android": {
-    "version": "1.0.5",
-    "code": 10005
+    "version": "1.1.0",
+    "code": 10100
   },
   "ios": {
-    "version": "1.0.4",
-    "build": 10004
+    "version": "1.1.0",
+    "build": 10100
   }
 }

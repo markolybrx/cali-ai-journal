@@ -1,5 +1,5 @@
 /**
- * Cali v1.0.5 — Cross-Platform Consumer App Controller (www/app.js)
+ * Cali v1.1.0 — Cross-Platform Consumer App Controller (www/app.js)
  * Works identically on Android (.apk) and iOS (.ipa).
  */
 (function () {
@@ -40,14 +40,14 @@
       { role: "cali", text: "Hi, I am Cali. I am here to help you stay organized, remember what matters, and look things up whenever you need." },
       { role: "cali", text: "Let us get acquainted first — what should I call you?" }
     ],
-    pillar: "home", homeTab: "tasks", memTab: "saved", createTab: "projects", setTab: isPwa ? "ai" : "devices",
+    pillar: "home", homeTab: "tasks", memTab: "saved", createTab: "projects", setTab: "look",
     visualStyle: (() => { try { return JSON.parse(localStorage.getItem("cali_ui_appearance") || "{}").visualStyle || "ferrofluid"; } catch { return "ferrofluid"; } })(), paletteId: (() => { try { return JSON.parse(localStorage.getItem("cali_ui_appearance") || "{}").paletteId || "stenn"; } catch { return "stenn"; } })(), helperQuery: "", liveMicLevel: 0, caliSpeakLevel: 0, rtTrig: "wifi_ssid", rtAct: "stealth_quiet",
     privacy: "private", stealth: false, popupMode: false, hudWakeLock: null,
     ov: { overlayGranted: false, orbRunning: false, isPopup: false, ringerSilent: false, dndActive: false },
     iosRefresh: null,
     weather: null, calamity: { active: false }, calamityOpen: false, telemetry: null, greeting: "",
     pendingAction: null, pendingPopup: false,
-    chatOpen: false, chatLoading: false, chatChips: [], attachImg: null, attachName: "", lastPrompt: "",
+    chatOpen: false, chatLoading: false, thinkingLabel: "Thinking...", musicPlaying: false, chatChips: [], attachImg: null, attachName: "", lastPrompt: "",
     cvOpen: false, cvArtId: null, cvMode: "preview", cvSkill: "", cvTwoPass: true,
     skillsTab: "installed", ghDiv: "engineering", ghItems: [], ghLoading: false,
     lanWifi: null, lanDevices: [], lanScanning: false, calEvents: [], contacts: [],
@@ -61,12 +61,22 @@
   let animT = 0, caliSpeakQueue = [];
 
   function esc(s) { return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
-  function toast(msg) {
+  function toast(msg, opts) {
+    const o = opts || {};
     const root = $("toast-root"); if (!root) return;
     const el = document.createElement("div"); el.className = "toast";
-    el.innerHTML = '<span class="dot"></span><span class="truncate">' + esc(msg) + '</span>';
+    const span = document.createElement("span"); span.className = "truncate"; span.textContent = String(msg || "");
+    const left = document.createElement("div"); left.className = "flex items-center gap-2"; left.style.minWidth = "0";
+    const dot = document.createElement("span"); dot.className = "dot";
+    left.appendChild(dot); left.appendChild(span);
+    el.appendChild(left);
+    if (typeof o.onUndo === "function") {
+      const ub = document.createElement("button"); ub.type = "button"; ub.className = "toast-undo-btn"; ub.textContent = "Undo";
+      ub.onclick = () => { try { o.onUndo(); } catch {} el.remove(); };
+      el.appendChild(ub);
+    }
     root.appendChild(el);
-    setTimeout(() => { el.style.opacity = "0"; el.style.transition = "opacity .2s"; setTimeout(() => el.remove(), 220); }, 2500);
+    setTimeout(() => { el.style.opacity = "0"; el.style.transition = "opacity .2s"; setTimeout(() => el.remove(), 220); }, o.onUndo ? 5000 : 2500);
   }
   function maskKey(k) { const s = String(k || "").trim(); if (!s) return ""; if (st.showKeys) return s; return s.length > 10 ? (s.slice(0, 5) + "••••" + s.slice(-4)) : "••••••"; }
   function hexRgb(hex) { const h = String(hex || "#5B46C6").replace("#", ""); const n = parseInt(h.length === 3 ? h.split("").map((x) => x + x).join("") : h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
@@ -91,6 +101,12 @@
     r.setProperty("--border-strong", p.light ? "rgba(20,18,30,0.18)" : "rgba(255,255,255,0.18)");
     r.setProperty("--pri-soft", rgba(p.pri, p.light ? 0.12 : 0.22));
     document.body.classList.toggle("cinema-stealth", st.stealth);
+    document.body.setAttribute("data-light-theme", p.light && !st.stealth ? "true" : "false");
+    const _b = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    const _pr = (_b && _b.profile && _b.profile.prefs) || {};
+    document.documentElement.setAttribute("data-text-scale", _pr.textScale || "normal");
+    document.documentElement.setAttribute("data-high-contrast", _pr.highContrast ? "true" : "false");
+    document.documentElement.setAttribute("data-reduced-motion", _pr.reducedMotion || "auto");
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) metaTheme.setAttribute("content", st.stealth ? "#000000" : p.pri);
     const favLink = document.querySelector('link[rel="icon"]');
@@ -192,9 +208,19 @@
     }
   }
 
+  function isReducedMotionActive() {
+    const pref = document.documentElement.getAttribute("data-reduced-motion");
+    if (pref === "on") return true;
+    if (pref === "off") return false;
+    return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+  let lastAnimTs = 0;
   function startAnimationLoop() {
-    const tick = () => {
-      if (!document.hidden) {
+    const tick = (ts) => {
+      const activeAnim = st.voiceOpen || st.ptr.active || st.chatLoading;
+      const minGap = isReducedMotionActive() ? 500 : (activeAnim ? 16 : 45);
+      if (!document.hidden && (!lastAnimTs || ts - lastAnimTs >= minGap)) {
+        lastAnimTs = ts;
         animT += 0.016;
         st.energy += (st.targetEnergy - st.energy) * 0.08;
         if (playCtx && caliSpeakQueue.length) {
@@ -221,7 +247,11 @@
   // =========================================================================
   // 2. EVENT-DRIVEN PRIVACY SHIELD & DIM NIGHT MODE
   // =========================================================================
-  function syncScreenSecurity() {
+  function syncModalInert() {
+    const anyModal = st.chatOpen || st.historyOpen || st.voiceOpen || st.sightOpen || st.cvOpen || st.detailOpen;
+    ["app-header", "main-viewport", "bottom-nav"].forEach((id) => { const el = $(id); if (el) el.inert = Boolean(anyModal); });
+  }
+  function syncScreenSecurity() { syncModalInert();
     if (!window.CaliVault.isUnlocked()) return;
     const sensitive = (st.pillar === "home" && st.homeTab === "journal") || (st.pillar === "settings" && st.setTab === "ai");
     window.CaliVault.applyScreenSecurity(sensitive);
@@ -302,7 +332,7 @@
       root.innerHTML = [
         '<div class="overlay-head">',
         '  <span class="s-title">Getting to know you</span>',
-        (st.hasVault ? '<button id="btn-back-unlock" type="button" class="btn btn-sm">Back to Unlock</button>' : '<span class="pill">Cali v1.0.5</span>'),
+        (st.hasVault ? '<button id="btn-back-unlock" type="button" class="btn btn-sm">Back to Unlock</button>' : '<span class="pill">Cali v1.1.0</span>'),
         '</div>',
         '<div style="height:140px;width:100%;flex-shrink:0;border-bottom:1px solid var(--border-sub);"><canvas id="ob-stage-canvas" style="width:100%;height:100%;display:block;"></canvas></div>',
         '<div id="ob-feed" class="overlay-body no-scroll">' + st.obMsgs.map((m) => '<div class="bubble ' + (m.role === "user" ? "bubble-user" : "bubble-cali") + '">' + esc(m.text) + '</div>').join("") + '</div>',
@@ -418,7 +448,7 @@
       const list = st.homeTab === "tasks" ? flowItems : noteItems;
       const doneCnt = list.filter((t) => t.done).length;
       wsHtml = '<form id="ws-add-form" class="flex gap-15"><input id="ws-add-inp" class="inp inp-sm flex-1" placeholder="' + (st.homeTab === "tasks" ? "Add a reminder..." : "Jot down a note...") + '" /><button type="submit" class="btn btn-sm btn-primary shrink-0">Add</button>' + (doneCnt ? '<button id="btn-clear-done" type="button" class="btn btn-sm shrink-0">Clear Done</button>' : "") + '</form>';
-      wsHtml += list.length ? list.map((t) => '<div class="row-item"><button type="button" data-tog-t="' + esc(t.id) + '" class="btn btn-sm ' + (t.done ? "btn-primary" : "") + '" style="width:26px;height:26px;padding:0;border-radius:8px;">' + (t.done ? "✓" : "") + '</button><div class="flex-1" style="font-size:12.5px;' + (t.done ? "text-decoration:line-through;opacity:0.5;" : "") + '">' + esc(t.text) + (t.due_at ? '<div class="text-mut" style="font-size:10px;">' + esc(t.due_at) + '</div>' : "") + '</div><button type="button" data-del-t="' + esc(t.id) + '" class="text-mut" style="font-size:14px;padding:4px;">&times;</button></div>').join("") : '<p class="sub-txt" style="padding:6px 2px;">All clear here.</p>';
+      wsHtml += list.length ? list.map((t) => '<div class="row-item"><button type="button" data-tog-t="' + esc(t.id) + '" class="task-check-btn ' + (t.done ? "done" : "") + '" aria-label="Toggle task">' + (t.done ? "✓" : "") + '</button><div class="flex-1" style="font-size:12.5px;' + (t.done ? "text-decoration:line-through;opacity:0.5;" : "") + '">' + esc(t.text) + (t.due_at ? '<div class="text-mut" style="font-size:10px;">' + esc(t.due_at) + '</div>' : "") + '</div><button type="button" data-del-t="' + esc(t.id) + '" class="task-del-btn" aria-label="Delete task">&times;</button></div>').join("") : '<p class="sub-txt" style="padding:6px 2px;">All clear here.</p>';
     } else if (st.homeTab === "calendar") {
       wsHtml = '<div class="flex justify-between items-center"><span class="sub-txt">Upcoming on your phone (7 days)</span><div class="flex gap-1"><button id="btn-cal-sync" type="button" class="btn btn-sm btn-soft">Sync</button><button id="btn-cal-add" type="button" class="btn btn-sm">+ Event</button></div></div>';
       wsHtml += st.calEvents.length ? st.calEvents.map((e) => '<div class="row-item"><div class="flex-1"><div style="font-size:12.5px;font-weight:600;">' + esc(e.title) + '</div><div class="sub-txt">' + new Date(e.startMs).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + (e.location ? " • " + esc(e.location) : "") + '</div></div></div>').join("") : '<p class="sub-txt" style="padding:6px 2px;">Tap Sync to load upcoming calendar events.</p>';
@@ -447,7 +477,7 @@
 '      <button id="btn-wx-refresh" type="button" class="wx-pill"><svg class="ic ic-xs" viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg><span>' + esc(st.weather ? (st.weather.location + " • " + st.weather.temp + "°C " + st.weather.status) : ((b.profile.location && b.profile.location.label) || "Tap to check weather")) + '</span></button>',
 '      <p class="home-voice-text" style="font-size:16px;font-weight:500;line-height:1.42;margin:0;padding:0 4px;">' + esc(st.greeting || ("Ready whenever you need me" + (b.profile.userName ? ", " + b.profile.userName : "") + ".")) + '</p>',
 '    </section>',
-(!isIos && !isPwa ? '<section class="media-card"><div class="flex items-center gap-2" style="min-width:0;"><div style="width:32px;height:32px;border-radius:10px;background:var(--pri-soft);color:var(--hi);display:flex;align-items:center;justify-content:center;flex-shrink:0;"><svg class="ic ic-xs" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div><div class="truncate"><div style="font-size:12.5px;font-weight:600;">Music Player</div><div class="sub-txt" style="font-size:10px;">Tap to control audio</div></div></div><div class="flex items-center gap-1 shrink-0"><button type="button" data-med="previous" class="btn btn-icon btn-sm" aria-label="Previous"><svg class="ic ic-xs" viewBox="0 0 24 24"><polygon points="18 19 8 12 18 5 18 19"/><line x1="6" y1="19" x2="6" y2="5"/></svg></button><button type="button" data-med="play_pause" class="btn btn-icon btn-primary" aria-label="Play Pause"><svg class="ic ic-xs" viewBox="0 0 24 24"><polygon points="7 5 19 12 7 19 7 5"/></svg></button><button type="button" data-med="next" class="btn btn-icon btn-sm" aria-label="Next"><svg class="ic ic-xs" viewBox="0 0 24 24"><polygon points="6 5 16 12 6 19 6 5"/><line x1="18" y1="5" x2="18" y2="19"/></svg></button><button type="button" data-med="volume_down" class="btn btn-sm" style="padding:0 8px;">-</button><button type="button" data-med="volume_up" class="btn btn-sm" style="padding:0 8px;">+</button></div></section>' : ''),
+(!isIos && !isPwa && st.musicPlaying ? '<section class="media-card"><div class="flex items-center gap-2" style="min-width:0;"><div style="width:32px;height:32px;border-radius:10px;background:var(--pri-soft);color:var(--hi);display:flex;align-items:center;justify-content:center;flex-shrink:0;"><svg class="ic ic-xs" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div><div class="truncate"><div style="font-size:12.5px;font-weight:600;">Music Player</div><div class="sub-txt" style="font-size:10px;">Tap to control audio</div></div></div><div class="flex items-center gap-1 shrink-0"><button type="button" data-med="previous" class="btn btn-icon btn-sm" aria-label="Previous"><svg class="ic ic-xs" viewBox="0 0 24 24"><polygon points="18 19 8 12 18 5 18 19"/><line x1="6" y1="19" x2="6" y2="5"/></svg></button><button type="button" data-med="play_pause" class="btn btn-icon btn-primary" aria-label="Play Pause"><svg class="ic ic-xs" viewBox="0 0 24 24"><polygon points="7 5 19 12 7 19 7 5"/></svg></button><button type="button" data-med="next" class="btn btn-icon btn-sm" aria-label="Next"><svg class="ic ic-xs" viewBox="0 0 24 24"><polygon points="6 5 16 12 6 19 6 5"/><line x1="18" y1="5" x2="18" y2="19"/></svg></button><button type="button" data-med="volume_down" class="btn btn-sm" style="padding:0 8px;">-</button><button type="button" data-med="volume_up" class="btn btn-sm" style="padding:0 8px;">+</button></div></section>' : ''),
       calamityHtml, decHtml,
       '    <section class="card stack">',
       '      <div class="seg-bar grid-4">' + [["tasks", "Tasks"], ["notes", "Notes"], ["calendar", "Calendar"], ["journal", "Journal"]].map(([k, lbl]) => '<button type="button" class="seg-btn ' + (st.homeTab === k ? "active" : "") + '" data-htab="' + k + '">' + lbl + '</button>').join("") + '</div>',
@@ -517,30 +547,22 @@
   }
 
   function renderSettings(b) {
+    const p = b.profile.prefs || {}, shield = p.privacyShieldMode || "off";
     let body = "";
-    if (st.setTab === "devices") {
-      const saved = b.workspace.lanDevices || [], live = st.lanDevices || [], merged = [...saved];
-      live.forEach((d) => { if (!merged.some((x) => x.ip === d.ip)) merged.push(d); });
-      body = '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Home Devices</div><div class="sub-txt">' + esc((st.lanWifi && st.lanWifi.ssid) ? ("Connected to " + st.lanWifi.ssid) : "Find computers &amp; smart devices on your Wi-Fi") + '</div></div><button id="btn-lan-scan" type="button" class="btn btn-sm btn-primary">' + (st.lanScanning ? "Scanning..." : "Scan") + '</button></div>' + (merged.length ? merged.map((d) => '<button type="button" data-open-lan="' + esc(d.ip) + '" class="row-item w-full" style="text-align:left;"><div class="flex-1"><div style="font-size:13px;font-weight:500;" class="truncate">' + esc(d.name || d.ip) + '</div><div class="sub-txt">' + esc(d.ip) + '</div></div><span class="btn btn-sm btn-soft">Control</span></button>').join("") : '<p class="sub-txt">Tap Scan to discover computers, TVs, and smart lights on your Wi-Fi.</p>') + '</div>';
-    } else if (st.setTab === "routines") {
-      const flows = b.workspace.flows || [], watchers = b.workspace.watchers || [];
+    if (st.setTab === "look") {
       body = [
         '<div class="card stack">',
-'  <div><div class="s-title">Automatic Routines</div><div class="sub-txt">Tell Cali what to do automatically when something happens</div></div>',
-'  <div class="flex wrap gap-15"><button type="button" class="btn btn-sm btn-soft" data-rt-preset="bedtime">+ Bedtime Wind-Down</button><button type="button" class="btn btn-sm btn-soft" data-rt-preset="lowbatt">+ Low Battery Saver</button><button type="button" class="btn btn-sm btn-soft" data-rt-preset="morning">+ Morning Voice</button></div>',
-'  <input id="fl-name" class="inp inp-sm" placeholder="Give your routine a simple name (e.g. Bedtime)" />',
-'  <div class="stack" style="gap:3px;"><span class="sub-txt">When this happens...</span><button id="btn-pick-trig" type="button" class="select-btn"><span>' + esc(([{"value":"wifi_ssid","label":"I connect to a Wi-Fi network"},{"value":"battery_below","label":"My battery drops below %"},{"value":"geofence","label":"I arrive at my current place"},{"value":"nfc_tag","label":"I tap an NFC sticker"},{"value":"manual","label":"Only when I tap Run"}].find((x) => x.value === st.rtTrig) || { label: "Choose trigger" }).label) + '</span><span>▾</span></button></div>',
-'  <input id="fl-tval" class="inp inp-sm" placeholder="Wi-Fi name or battery % (e.g. 20)" />',
-'  <div class="stack" style="gap:3px;"><span class="sub-txt">Cali should...</span><button id="btn-pick-act" type="button" class="select-btn"><span>' + esc(([{"value":"stealth_quiet","label":"Turn on Dim Night Mode"},{"value":"wake_lan","label":"Wake up my home computer"},{"value":"open_voice","label":"Start a Voice Chat"},{"value":"open_sight","label":"Open Camera Guide"},{"value":"media_play_pause","label":"Play or pause music"},{"value":"set_alarm","label":"Set a morning alarm"}].find((x) => x.value === st.rtAct) || { label: "Choose action" }).label) + '</span><span>▾</span></button></div>',
-'  <input id="fl-aval" class="inp inp-sm" placeholder="Optional detail (e.g. 07:00 for alarm)" />',
-'  <div class="grid-2"><button id="btn-fl-gps" type="button" class="btn btn-sm">Use Where I Am Now</button><button id="btn-fl-add" type="button" class="btn btn-sm btn-primary">Save Routine</button></div>',
-flows.map((f) => '<div class="row-item"><div class="flex-1"><div style="font-size:12.5px;font-weight:500;" class="truncate">' + esc(f.name) + '</div></div><div class="flex gap-1"><button type="button" data-fl-run="' + esc(f.id) + '" class="btn btn-sm btn-soft">Run</button><button type="button" data-fl-tog="' + esc(f.id) + '" class="btn btn-sm ' + (f.enabled ? "btn-primary" : "") + '">' + (f.enabled ? "On" : "Off") + '</button></div></div>').join(""),
-'</div>',
-        '<div class="card stack"><div class="flex justify-between items-center"><span class="s-title">Web Page Alerts</span><label class="flex items-center gap-1 sub-txt"><input id="wbg-en" type="checkbox" ' + (b.workspace.watcherBgEnabled ? "checked" : "") + ' /><span>Auto-Check</span></label></div>',
-        '  <div class="flex gap-15"><input id="w-url" class="inp inp-sm flex-1" placeholder="https://example.com/page" /><button id="btn-w-add" type="button" class="btn btn-sm btn-primary shrink-0">+ Track</button></div>',
-        watchers.map((w) => '<div class="row-item"><div class="flex-1"><div style="font-size:12.5px;font-weight:500;" class="truncate">' + esc(w.name) + '</div><div class="sub-txt truncate">' + esc(w.lastDiffSummary) + '</div></div><div class="flex gap-1"><button type="button" data-w-chk="' + esc(w.id) + '" class="btn btn-sm ' + (w.changed ? "btn-primary" : "") + '">Check</button><button type="button" data-w-del="' + esc(w.id) + '" class="btn btn-sm btn-danger">&times;</button></div></div>').join(""),
+        '  <div><div class="s-title">Living Style &amp; Colors</div><div class="sub-txt">Pair any living animation with any of the 15 palettes</div></div>',
+        '  <div class="seg-bar grid-3">' + [["ferrofluid", "Ferrofluid"], ["chladni", "Sound Wave"], ["horizon", "Horizon"]].map(([k, lbl]) => '<button type="button" class="seg-btn ' + (st.visualStyle === k ? "active" : "") + '" data-vstyle="' + k + '">' + lbl + '</button>').join("") + '</div>',
+        '  <div class="flex gap-2 no-scroll" style="overflow-x:auto;padding:6px 2px;">' + PALETTES.map((pal) => '<button type="button" class="swatch-btn ' + (st.paletteId === pal.id ? "active" : "") + '" data-pal="' + pal.id + '" aria-label="' + esc(pal.name) + '" title="' + esc(pal.name) + '" style="background:' + pal.pri + ';"></button>').join("") + '</div>',
+        '  <div class="sub-txt">Active palette: <strong>' + esc(getPalette().name) + '</strong></div>',
         '</div>',
-        '<div class="card stack"><div class="s-title">Contacts &amp; Quick Alarm</div><div class="flex gap-15"><input id="cnt-q" class="inp inp-sm flex-1" placeholder="Search phone contacts..." /><button id="btn-cnt-go" type="button" class="btn btn-sm btn-soft">Find</button><button id="btn-quick-alarm" type="button" class="btn btn-sm">7:00 AM</button></div>' + st.contacts.map((c) => '<div class="row-item"><div class="flex-1"><div style="font-size:12.5px;font-weight:500;">' + esc(c.name) + '</div><div class="sub-txt">' + esc(c.phone) + '</div></div><div class="flex gap-1"><button type="button" class="btn btn-sm btn-soft" data-dial="' + esc(c.phone) + '">Call</button><button type="button" class="btn btn-sm" data-sms="' + esc(c.phone) + '">Text</button></div></div>').join("") + '</div>'
+        '<div class="card stack">',
+        '  <div><div class="s-title">Accessibility</div><div class="sub-txt">Comfort &amp; readability across your phone</div></div>',
+        '  <div class="stack" style="gap:4px;"><span class="sub-txt">Text Size</span><div class="seg-bar grid-3">' + [["normal", "Normal"], ["large", "Large"], ["xl", "Extra Large"]].map(([k, l]) => '<button type="button" class="seg-btn ' + ((p.textScale || "normal") === k ? "active" : "") + '" data-tscale="' + k + '">' + l + '</button>').join("") + '</div></div>',
+        '  <div class="stack" style="gap:4px;"><span class="sub-txt">Reduce Motion</span><div class="seg-bar grid-3">' + [["auto", "Auto"], ["on", "On"], ["off", "Off"]].map(([k, l]) => '<button type="button" class="seg-btn ' + ((p.reducedMotion || "auto") === k ? "active" : "") + '" data-rmotion="' + k + '">' + l + '</button>').join("") + '</div></div>',
+        '  <div class="flex justify-between items-center" style="padding-top:4px;"><div><div class="s-title">High Contrast</div><div class="sub-txt">Sharper borders &amp; brighter secondary text</div></div><button id="btn-hc-tog" type="button" class="btn btn-sm ' + (p.highContrast ? "btn-primary" : "") + '">' + (p.highContrast ? "On" : "Off") + '</button></div>',
+        '</div>'
       ].join("");
     } else if (st.setTab === "ai") {
       const mod = b.profile.models || {}, ep = b.keys.emergencyProvider || {}, loc = b.keys.localLlm || {};
@@ -548,14 +570,18 @@ flows.map((f) => '<div class="row-item"><div class="flex-1"><div style="font-siz
       const mkOpts = (list, cur, allowAuto) => (allowAuto ? '<option value="">Automatic (Recommended)</option>' : "") + Array.from(new Set([cur, ...list].filter(Boolean))).map((id) => '<option value="' + esc(id) + '" ' + (id === cur ? "selected" : "") + '>' + esc(id) + '</option>').join("");
       body = [
         '<div class="card stack">',
-        '  <div class="flex justify-between items-center"><div><div class="s-title">AI Connection</div><div class="sub-txt">Cali picks the best speed &amp; quality automatically</div></div><button id="btn-key-vis" type="button" class="btn btn-sm">' + (st.showKeys ? "Hide" : "Show") + '</button></div>',
+        '  <div><div class="s-title">Preferred Language</div><div class="sub-txt">Used across Voice, Chat, Camera &amp; Greetings</div></div>',
+        '  <button id="btn-pick-lang" type="button" class="select-btn"><span>' + esc(b.profile.languagePref || "English") + '</span><span>▾</span></button>',
+        '</div>',
+        '<div class="card stack">',
+        '  <div class="flex justify-between items-center"><div><div class="s-title">AI Connection</div><div class="sub-txt">K0 serves you; K1-K4 handle background work</div></div><button id="btn-key-vis" type="button" class="btn btn-sm">' + (st.showKeys ? "Hide" : "Show") + '</button></div>',
         '  <div class="flex gap-15"><input id="inp-k0" type="' + (st.showKeys ? "text" : "password") + '" class="inp inp-sm flex-1" value="' + esc(b.keys.K0 || "") + '" placeholder="Paste your primary AI key..." /><button id="btn-save-k0" type="button" class="btn btn-sm btn-primary shrink-0">Save</button></div>',
-        (b.keys.pool || []).map((wk, idx) => '<div class="row-item"><span class="truncate" style="font-size:11.5px;">Backup Key ' + (idx + 1) + ": " + esc(maskKey(wk)) + '</span><button type="button" class="btn btn-sm btn-danger" data-rm-wk="' + idx + '">Remove</button></div>').join(""),
-        '  <div class="flex gap-15"><input id="inp-new-wk" type="password" class="inp inp-sm flex-1" placeholder="Optional backup key for busy hours..." /><button id="btn-add-wk" type="button" class="btn btn-sm shrink-0">+ Add</button></div>',
+        (b.keys.pool || []).map((wk, idx) => '<div class="row-item"><span class="truncate" style="font-size:0.75rem;">Backup Key ' + (idx + 1) + ": " + esc(maskKey(wk)) + '</span><button type="button" class="btn btn-sm btn-danger" data-rm-wk="' + idx + '">Remove</button></div>').join(""),
+        '  <div class="flex gap-15"><input id="inp-new-wk" type="password" class="inp inp-sm flex-1" placeholder="Optional backup key (K1-K4)..." /><button id="btn-add-wk" type="button" class="btn btn-sm shrink-0">+ Add</button></div>',
         '  <button id="btn-det-free" type="button" class="btn btn-sm btn-soft w-full">Refresh Connection Automatically</button>',
         '</div>',
         '<div class="card stack">',
-        '  <button id="btn-adv-ai" type="button" class="flex justify-between items-center w-full"><span class="s-title">Advanced AI Settings</span><span class="text-acc" style="font-size:11.5px;">' + (st.showAdvAi ? "Hide" : "Show") + '</span></button>',
+        '  <button id="btn-adv-ai" type="button" class="flex justify-between items-center w-full" style="min-height:40px;"><span class="s-title">Advanced AI Settings</span><span class="text-acc" style="font-size:0.76rem;">' + (st.showAdvAi ? "Hide" : "Show") + '</span></button>',
         st.showAdvAi ? [
           '  <label class="stack" style="gap:3px;"><span class="sub-txt">Everyday Chat</span><select id="sel-chat-p" class="inp inp-sm">' + mkOpts(chatOpts, mod.chatPrimary, false) + '</select></label>',
           '  <label class="stack" style="gap:3px;"><span class="sub-txt">Backup Chat</span><select id="sel-chat-s" class="inp inp-sm">' + mkOpts(chatOpts, mod.chatSecondary, true) + '</select></label>',
@@ -569,40 +595,33 @@ flows.map((f) => '<div class="row-item"><div class="flex-1"><div style="font-siz
           (!isPwa ? '  <div class="grid-2"><input id="loc-url" class="inp inp-sm" value="' + esc(loc.baseUrl || "") + '" placeholder="http://127.0.0.1:8080/v1" /><input id="loc-mod" class="inp inp-sm" value="' + esc(loc.model || "") + '" placeholder="Local name" /></div>' : ''),
           (!isPwa ? '  <label class="flex items-center gap-15 sub-txt"><input id="loc-pref" type="checkbox" ' + (loc.preferOffline ? "checked" : "") + ' /><span>Use Offline Home AI first</span></label>' : ''),
           (!isPwa ? '  <div class="grid-2"><button id="btn-save-prov" type="button" class="btn btn-sm btn-primary">Save</button><button id="btn-test-loc" type="button" class="btn btn-sm">Test Offline AI</button></div>' : '  <button id="btn-save-prov" type="button" class="btn btn-sm btn-primary w-full">Save Backup Provider</button>')
-        ].join("") : '<p class="sub-txt">Tap Show to customize specific models, backup servers, or offline home AI.</p>',
+        ].join("") : '<p class="sub-txt">Tap Show to customize specific models or backup servers.</p>',
         '</div>'
+      ].join("");
+    } else if (st.setTab === "devices") {
+      const saved = b.workspace.lanDevices || [], live = st.lanDevices || [], merged = [...saved];
+      live.forEach((d) => { if (!merged.some((x) => x.ip === d.ip)) merged.push(d); });
+      const flows = b.workspace.flows || [], watchers = b.workspace.watchers || [];
+      const trigList = [{ value: "wifi_ssid", label: "I connect to a Wi-Fi network" }, { value: "battery_below", label: "My battery drops below %" }, { value: "geofence", label: "I arrive at my current place" }, { value: "nfc_tag", label: "I tap an NFC sticker" }, { value: "manual", label: "Only when I tap Run" }];
+      const actList = [{ value: "stealth_quiet", label: "Turn on Dim Night Mode" }, { value: "wake_lan", label: "Wake up my home computer" }, { value: "open_voice", label: "Start a Voice Chat" }, { value: "open_sight", label: "Open Camera Guide" }, { value: "media_play_pause", label: "Play or pause music" }, { value: "set_alarm", label: "Set a morning alarm" }];
+      body = [
+        '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Home Devices</div><div class="sub-txt">' + esc((st.lanWifi && st.lanWifi.ssid) ? ("Connected to " + st.lanWifi.ssid) : "Find computers &amp; smart devices on Wi-Fi") + '</div></div><button id="btn-lan-scan" type="button" class="btn btn-sm btn-primary">' + (st.lanScanning ? "Scanning..." : "Scan") + '</button></div>' + (merged.length ? merged.map((d) => '<button type="button" data-open-lan="' + esc(d.ip) + '" class="row-item w-full" style="text-align:left;"><div class="flex-1"><div style="font-size:0.82rem;font-weight:500;" class="truncate">' + esc(d.name || d.ip) + '</div><div class="sub-txt">' + esc(d.ip) + '</div></div><span class="btn btn-sm btn-soft">Control</span></button>').join("") : '<p class="sub-txt">Tap Scan to find computers, TVs, and smart lights on your Wi-Fi.</p>') + '</div>',
+        '<div class="card stack"><div><div class="s-title">Automatic Routines</div><div class="sub-txt">Run helpful actions automatically</div></div><div class="flex wrap gap-15"><button type="button" class="btn btn-sm btn-soft" data-rt-preset="bedtime">+ Bedtime</button><button type="button" class="btn btn-sm btn-soft" data-rt-preset="lowbatt">+ Low Battery</button><button type="button" class="btn btn-sm btn-soft" data-rt-preset="morning">+ Morning Voice</button></div><input id="fl-name" class="inp inp-sm" placeholder="Routine name (e.g. Bedtime)" /><button id="btn-pick-trig" type="button" class="select-btn"><span>' + esc((trigList.find((x) => x.value === st.rtTrig) || trigList[0]).label) + '</span><span>▾</span></button><input id="fl-tval" class="inp inp-sm" placeholder="Wi-Fi name or battery % (e.g. 20)" /><button id="btn-pick-act" type="button" class="select-btn"><span>' + esc((actList.find((x) => x.value === st.rtAct) || actList[0]).label) + '</span><span>▾</span></button><input id="fl-aval" class="inp inp-sm" placeholder="Optional detail (e.g. 07:00)" /><div class="grid-2"><button id="btn-fl-gps" type="button" class="btn btn-sm">Use Current Spot</button><button id="btn-fl-add" type="button" class="btn btn-sm btn-primary">Save Routine</button></div>' + flows.map((f) => '<div class="row-item"><div class="flex-1"><div style="font-size:0.8rem;font-weight:500;" class="truncate">' + esc(f.name) + '</div></div><div class="flex gap-1"><button type="button" data-fl-run="' + esc(f.id) + '" class="btn btn-sm btn-soft">Run</button><button type="button" data-fl-tog="' + esc(f.id) + '" class="btn btn-sm ' + (f.enabled ? "btn-primary" : "") + '">' + (f.enabled ? "On" : "Off") + '</button></div></div>').join("") + '</div>',
+        '<div class="card stack"><div class="flex justify-between items-center"><span class="s-title">Web Page Alerts</span><label class="flex items-center gap-1 sub-txt"><input id="wbg-en" type="checkbox" ' + (b.workspace.watcherBgEnabled ? "checked" : "") + ' /><span>Auto-Check</span></label></div><div class="flex gap-15"><input id="w-url" class="inp inp-sm flex-1" placeholder="https://example.com/page" /><button id="btn-w-add" type="button" class="btn btn-sm btn-primary shrink-0">+ Track</button></div>' + watchers.map((w) => '<div class="row-item"><div class="flex-1"><div style="font-size:0.8rem;font-weight:500;" class="truncate">' + esc(w.name) + '</div><div class="sub-txt truncate">' + esc(w.lastDiffSummary) + '</div></div><div class="flex gap-1"><button type="button" data-w-chk="' + esc(w.id) + '" class="btn btn-sm ' + (w.changed ? "btn-primary" : "") + '">Check</button><button type="button" data-w-del="' + esc(w.id) + '" class="btn btn-sm btn-danger">&times;</button></div></div>').join("") + '</div>',
+        '<div class="card stack"><div class="s-title">Contacts &amp; Quick Alarm</div><div class="flex gap-15"><input id="cnt-q" class="inp inp-sm flex-1" placeholder="Search phone contacts..." /><button id="btn-cnt-go" type="button" class="btn btn-sm btn-soft">Find</button><button id="btn-quick-alarm" type="button" class="btn btn-sm">7:00 AM</button></div>' + st.contacts.map((c) => '<div class="row-item"><div class="flex-1"><div style="font-size:0.8rem;font-weight:500;">' + esc(c.name) + '</div><div class="sub-txt">' + esc(c.phone) + '</div></div><div class="flex gap-1"><button type="button" class="btn btn-sm btn-soft" data-dial="' + esc(c.phone) + '">Call</button><button type="button" class="btn btn-sm" data-sms="' + esc(c.phone) + '">Text</button></div></div>').join("") + '</div>'
       ].join("");
     } else {
-      const p = b.profile.prefs || {}, shield = p.privacyShieldMode || "off";
       const iosCard = (isIos && !isPwa) ? [
-        '<div class="card stack">',
-        '  <div class="flex justify-between items-center"><div><div class="s-title">iPhone 7-Day Refresh</div><div class="sub-txt">Auto-reminds on Day 5 &amp; Day 6 • 1-tap Wi-Fi refresh</div></div><span class="pill pill-ok">' + (st.iosRefresh ? (st.iosRefresh.daysRemaining + "d left") : "Active") + '</span></div>',
-        '  <div class="grid-2"><button id="btn-ios-refresh" type="button" class="btn btn-sm btn-primary">Refresh via SideStore</button><button id="btn-ios-mark" type="button" class="btn btn-sm">Reset 7-Day Timer</button></div>',
-        '</div>'
+        '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">iPhone 7-Day Refresh</div><div class="sub-txt">Reminds on Day 5 &amp; 6 • 1-tap Wi-Fi refresh</div></div><span class="pill pill-ok">' + (st.iosRefresh ? (st.iosRefresh.daysRemaining + "d left") : "Active") + '</span></div><div class="grid-2"><button id="btn-ios-refresh" type="button" class="btn btn-sm btn-primary">Refresh via SideStore</button><button id="btn-ios-mark" type="button" class="btn btn-sm">Reset Timer</button></div></div>'
       ].join("") : "";
       body = [
-        '<div class="card stack">',
-        '  <div><div class="s-title">Appearance</div><div class="sub-txt">Pick any living style with any of the 15 color palettes</div></div>',
-        '  <div class="seg-bar grid-3">' + [["ferrofluid", "Ferrofluid"], ["chladni", "Sound Wave"], ["horizon", "Horizon"]].map(([k, lbl]) => '<button type="button" class="seg-btn ' + (st.visualStyle === k ? "active" : "") + '" data-vstyle="' + k + '">' + lbl + '</button>').join("") + '</div>',
-        '  <div class="flex gap-2 no-scroll" style="overflow-x:auto;padding:4px 2px;">' + PALETTES.map((pal) => '<button type="button" class="swatch-btn ' + (st.paletteId === pal.id ? "active" : "") + '" data-pal="' + pal.id + '" title="' + esc(pal.name) + '" style="background:' + pal.pri + ';"></button>').join("") + '</div>',
-        '  <div class="sub-txt">Active palette: <strong>' + esc(getPalette().name) + '</strong></div>',
-        '</div>',
-        '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Preferred Language</div><div class="sub-txt">Used across Voice, Chat, Camera &amp; Greetings</div></div></div><button id="btn-pick-lang" type="button" class="select-btn"><span>' + esc(b.profile.languagePref || "English") + '</span><span>▾</span></button></div>',
         iosCard,
-        '<div class="card stack">',
-        '  <div class="flex justify-between items-center"><div><div class="s-title">Private Backup</div><div class="sub-txt">Saved securely on your device</div></div><span class="pill pill-ok">Protected</span></div>',
-        '  <div class="grid-2"><label class="btn btn-primary" style="height:40px;">Restore Backup<input id="inp-v-import" type="file" accept=".json" class="hidden" /></label><button id="btn-v-export" type="button" class="btn" style="height:40px;">Save Backup</button></div>',
-        '  <div class="grid-2"><label class="btn btn-sm">Compare Backup<input id="inp-v-diff" type="file" accept=".json" class="hidden" /></label><button id="btn-v-rot" type="button" class="btn btn-sm">Change Passcode</button></div>',
-        '</div>',
-        '<div class="card stack">',
-        (!isPwa ? '  <div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '  <div class="sub-txt">Tip: Save your passcode in iPhone Passwords for 1-tap Face ID unlock.' + (!isStandalone && isIos ? " Tap Safari Share -> Add to Home Screen for full-screen app mode." : "") + '</div>'),
-        (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:11px;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : ""),
-        '  <div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div>',
-        '  <div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.0.5 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div>',
-        '</div>'
+        '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Private Backup</div><div class="sub-txt">Encrypted locally on your device</div></div><span class="pill pill-ok">Protected</span></div><div class="grid-2"><label class="btn btn-primary">Restore Backup<input id="inp-v-import" type="file" accept=".json" class="hidden" /></label><button id="btn-v-export" type="button" class="btn">Save Backup</button></div><div class="grid-2"><label class="btn btn-sm">Compare Backup<input id="inp-v-diff" type="file" accept=".json" class="hidden" /></label><button id="btn-v-rot" type="button" class="btn btn-sm">Change Passcode</button></div></div>',
+        '<div class="card stack">' + (!isPwa ? '<div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '<div class="sub-txt">Tip: Save your passcode in Passwords for 1-tap Face ID unlock.</div>') + (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:0.75rem;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : '') + '<div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div><div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.1.0 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div></div>'
       ].join("");
     }
-    return '<div class="page-pad"><div class="seg-bar grid-4"><button type="button" class="seg-btn ' + (st.setTab === "devices" ? "active" : "") + '" data-stab="devices">Devices</button><button type="button" class="seg-btn ' + (st.setTab === "routines" ? "active" : "") + '" data-stab="routines">Routines</button><button type="button" class="seg-btn ' + (st.setTab === "ai" ? "active" : "") + '" data-stab="ai">AI</button><button type="button" class="seg-btn ' + (st.setTab === "privacy" ? "active" : "") + '" data-stab="privacy">Privacy</button></div>' + body + '</div>';
+    const setTabs = isPwa ? [["look", "Look"], ["ai", "AI"], ["privacy", "Privacy"]] : [["look", "Look"], ["ai", "AI"], ["devices", "Devices"], ["privacy", "Privacy"]];
+    return '<div class="page-pad"><div class="seg-bar ' + (isPwa ? "grid-3" : "grid-4") + '">' + setTabs.map(([k, l]) => '<button type="button" class="seg-btn ' + (st.setTab === k ? "active" : "") + '" data-stab="' + k + '">' + l + '</button>').join("") + '</div>' + body + '</div>';
   }
 
   // =========================================================================
@@ -898,7 +917,7 @@ flows.map((f) => '<div class="row-item"><div class="flex-1"><div style="font-siz
     if ($("ws-add-form")) $("ws-add-form").addEventListener("submit", async (e) => { e.preventDefault(); const txt = ($("ws-add-inp").value || "").trim(); if (!txt) return; b.workspace.tasks.unshift({ id: "tsk_" + Date.now(), kind: st.homeTab === "notes" ? "note" : "reminder", text: txt, due_at: null, done: false, created_at: new Date().toISOString() }); await window.CaliVault.seal(); render(); });
     if ($("btn-clear-done")) $("btn-clear-done").addEventListener("click", async () => { b.workspace.tasks = b.workspace.tasks.filter((t) => !t.done || (st.homeTab === "notes" ? t.kind !== "note" : t.kind === "note")); await window.CaliVault.seal(); render(); });
     vp.querySelectorAll("[data-tog-t]").forEach((x) => x.addEventListener("click", async () => { const t = b.workspace.tasks.find((i) => i.id === x.getAttribute("data-tog-t")); if (t) { t.done = !t.done; await window.CaliVault.seal(); render(); } }));
-    vp.querySelectorAll("[data-del-t]").forEach((x) => x.addEventListener("click", async () => { b.workspace.tasks = b.workspace.tasks.filter((i) => i.id !== x.getAttribute("data-del-t")); await window.CaliVault.seal(); render(); }));
+    vp.querySelectorAll("[data-del-t]").forEach((x) => x.addEventListener("click", async () => { const id = x.getAttribute("data-del-t"); const idx = b.workspace.tasks.findIndex((i) => i.id === id); if (idx < 0) return; const removed = b.workspace.tasks.splice(idx, 1)[0]; await window.CaliVault.seal(); render(); toast("Item deleted", { onUndo: async () => { b.workspace.tasks.splice(idx, 0, removed); await window.CaliVault.seal(); render(); } }); }));
     if ($("btn-cal-sync")) $("btn-cal-sync").addEventListener("click", async () => { const r = await window.CaliBrain.getCalendarEvents(7, true); if (r && r.ok) { st.calEvents = r.events || []; toast("Synced " + st.calEvents.length + " events"); render(); } else toast("Allow Calendar access to sync"); });
     if ($("btn-cal-add")) $("btn-cal-add").addEventListener("click", () => window.CaliBrain.addCalendarEvent({ title: "Cali Event" }));
     if ($("jrn-add-form")) $("jrn-add-form").addEventListener("submit", async (e) => { e.preventDefault(); const txt = ($("jrn-add-inp").value || "").trim(); if (!txt) return; b.workspace.journal_entries.unshift({ id: "jrn_" + Date.now(), timestamp: new Date().toISOString(), title: txt.slice(0, 32), raw_text: txt, mood: "Private" }); await window.CaliVault.seal(); render(); toast("Reflection saved"); });
@@ -997,9 +1016,12 @@ flows.map((f) => '<div class="row-item"><div class="flex-1"><div style="font-siz
     if ($("btn-v-bio")) $("btn-v-bio").addEventListener("click", async () => { try { if (b.profile.prefs.biometricEnabled) { await window.CaliVault.disableBiometricUnlock(); toast("Turned off"); } else { await window.CaliVault.enableBiometricUnlock(); toast("Fingerprint / Face ID turned on"); } render(); } catch (e) { toast(e.message); } });
     vp.querySelectorAll("[data-sh]").forEach((x) => x.addEventListener("click", async () => { await window.CaliVault.setPrivacyShieldMode(x.getAttribute("data-sh")); toast("Updated"); render(); }));
     if ($("btn-pick-lang")) $("btn-pick-lang").addEventListener("click", () => openCodedPicker("Preferred Language", [{"value":"English","label":"English (Default)"},{"value":"Filipino","label":"Filipino"},{"value":"Taglish","label":"Taglish (English + Filipino)"}], b.profile.languagePref || "English", async (v) => { b.profile.languagePref = v; await window.CaliVault.seal(); toast("Language set to " + v); render(); }));
+    vp.querySelectorAll("[data-tscale]").forEach((x) => x.addEventListener("click", async () => { b.profile.prefs.textScale = x.getAttribute("data-tscale"); await window.CaliVault.seal({ skipDiskSync: true }); render(); }));
+    vp.querySelectorAll("[data-rmotion]").forEach((x) => x.addEventListener("click", async () => { b.profile.prefs.reducedMotion = x.getAttribute("data-rmotion"); await window.CaliVault.seal({ skipDiskSync: true }); render(); }));
+    if ($("btn-hc-tog")) $("btn-hc-tog").addEventListener("click", async () => { b.profile.prefs.highContrast = !b.profile.prefs.highContrast; await window.CaliVault.seal({ skipDiskSync: true }); render(); });
     if ($("btn-v-lock")) $("btn-v-lock").addEventListener("click", lockNow);
     if ($("btn-v-onboard")) $("btn-v-onboard").addEventListener("click", () => { st.authMode = "onboard"; resetInterview(); window.CaliVault.lock(); render(); });
-    if ($("btn-upd-chk")) $("btn-upd-chk").addEventListener("click", async () => { toast("Checking for updates..."); try { const u = await window.CaliBrain.checkGithubReleaseUpdate("1.0.0"); if (u.hasUpdate) { toast("v" + u.latestVersion + " available"); window.CaliBrain.openUrlNative(u.releaseUrl); } else toast("You are on Cali v1.0.5"); } catch (e) { toast(e.message); } });
+    if ($("btn-upd-chk")) $("btn-upd-chk").addEventListener("click", async () => { toast("Checking for updates..."); try { const u = await window.CaliBrain.checkGithubReleaseUpdate("1.0.0"); if (u.hasUpdate) { toast("v" + u.latestVersion + " available"); window.CaliBrain.openUrlNative(u.releaseUrl); } else toast("You are on Cali v1.1.0"); } catch (e) { toast(e.message); } });
   }
 
   async function loadGithubCatalog() {
@@ -1018,16 +1040,33 @@ flows.map((f) => '<div class="row-item"><div class="flex-1"><div style="font-siz
     const thread = window.CaliVault.getActiveChat(); if (!thread) return;
     $("chat-thread-title").textContent = thread.title || "Chat";
     const feed = $("chat-feed");
-    feed.innerHTML = thread.messages.length ? thread.messages.map((m) => {
+    const starters = ["Summarize my day", "Build a sleek timer app", "Check something with Camera"];
+    const msgsHtml = thread.messages.length ? thread.messages.map((m) => {
       const imgHtml = m.image ? '<div class="peek-thumb-bar" style="margin-bottom:6px;"><img src="' + esc(m.image) + '" alt="Photo" /><div class="sub-txt truncate">Attached photo</div></div>' : "";
       return '<div class="bubble ' + (m.role === "user" ? "bubble-user" : "bubble-cali") + '">' + imgHtml + esc(m.text) + (m.isError ? '<div style="margin-top:6px;"><button type="button" class="btn btn-sm btn-soft" data-retry-last="1">Try Again</button></div>' : "") + '</div>';
-    }).join("") : '<div class="card" style="margin:auto 0;text-align:center;"><div class="s-title">Start a Conversation</div><p class="sub-txt" style="margin-top:4px;">Your chats stay saved privately on your phone.</p></div>';
+    }).join("") : '<div class="card stack" style="margin:auto 0;text-align:center;"><div class="s-title">How can I help?</div><p class="sub-txt">Your chats stay encrypted on your device.</p><div class="flex wrap justify-center gap-15" style="padding-top:4px;">' + starters.map((s) => '<button type="button" class="btn btn-sm btn-soft" data-starter="' + esc(s) + '">' + esc(s) + '</button>').join("") + '</div></div>';
+    const thinkingHtml = st.chatLoading
+      ? '<div id="inline-thinking-bubble" class="thinking-bubble" role="status" aria-live="polite"><div class="thinking-bars" aria-hidden="true"><span></span><span></span><span></span></div><span id="inline-thinking-text" class="thinking-shimmer">' + esc(st.thinkingLabel || "Thinking...") + '</span></div>'
+      : "";
+    feed.innerHTML = msgsHtml + thinkingHtml;
     feed.querySelectorAll("[data-retry-last]").forEach((b) => b.addEventListener("click", () => { if (st.lastPrompt) sendChat(st.lastPrompt); }));
+    feed.querySelectorAll("[data-starter]").forEach((b) => b.addEventListener("click", () => sendChat(b.getAttribute("data-starter"))));
     feed.scrollTop = feed.scrollHeight;
+
+    // Morph Send button into Stop button while Cali is thinking
+    const sendBtn = $("btn-chat-send");
+    if (sendBtn) {
+      sendBtn.classList.toggle("btn-stop-mode", st.chatLoading);
+      sendBtn.setAttribute("aria-label", st.chatLoading ? "Stop generating" : "Send");
+      sendBtn.innerHTML = st.chatLoading
+        ? '<svg class="ic ic-sm" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></svg>'
+        : '<svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+    }
+
     $("chat-chips").innerHTML = st.chatChips.map((c) => '<button type="button" class="btn btn-sm btn-soft shrink-0" data-chip="' + esc(c) + '">' + esc(c) + '</button>').join("");
     $("chat-chips").querySelectorAll("[data-chip]").forEach((b) => b.addEventListener("click", () => sendChat(b.getAttribute("data-chip"))));
     const ab = $("chat-attach-bar");
-    if (st.attachImg) { ab.classList.remove("hidden"); ab.innerHTML = '<div class="peek-thumb-bar"><img src="' + esc(st.attachImg) + '" /><div class="flex-1 truncate" style="font-size:12px;">' + esc(st.attachName || "Photo") + '</div><button id="btn-rm-att" type="button" class="btn btn-sm btn-danger">Remove</button></div>'; $("btn-rm-att").addEventListener("click", () => { st.attachImg = null; st.attachName = ""; renderChatFeed(); }); }
+    if (st.attachImg) { ab.classList.remove("hidden"); ab.innerHTML = '<div class="peek-thumb-bar"><img src="' + esc(st.attachImg) + '" /><div class="flex-1 truncate" style="font-size:0.78rem;">' + esc(st.attachName || "Photo") + '</div><button id="btn-rm-att" type="button" class="btn btn-sm btn-danger">Remove</button></div>'; $("btn-rm-att").addEventListener("click", () => { st.attachImg = null; st.attachName = ""; renderChatFeed(); }); }
     else ab.classList.add("hidden");
   }
 
@@ -1036,7 +1075,7 @@ flows.map((f) => '<div class="row-item"><div class="flex-1"><div style="font-siz
     st.lastPrompt = msg || "Describe this photo"; st.chatLoading = true; st.chatChips = [];
     const img = st.attachImg; st.attachImg = null; st.attachName = "";
     await window.CaliVault.appendChatMessage({ role: "user", text: st.lastPrompt, image: img || undefined }, { skipDiskSync: true });
-    renderChatFeed(); $("chat-watchdog").classList.remove("hidden"); $("chat-wd-text").textContent = "Thinking...";
+    st.thinkingLabel = "Thinking..."; renderChatFeed();
     try {
       const out = await window.CaliBrain.runChatTurn(st.lastPrompt, { environment: st.privacy, imageDataUrl: img || undefined });
       await window.CaliVault.appendChatMessage({ role: "cali", text: (out.response && out.response.message) || "Done." });
@@ -1044,7 +1083,7 @@ flows.map((f) => '<div class="row-item"><div class="flex-1"><div style="font-siz
     } catch (err) {
       await window.CaliVault.appendChatMessage({ role: "cali", text: err.message || "Could not reach AI.", isError: true });
     } finally {
-      st.chatLoading = false; $("chat-watchdog").classList.add("hidden"); renderChatFeed();
+      st.chatLoading = false; st.thinkingLabel = "Thinking..."; renderChatFeed();
     }
   }
 
@@ -1056,7 +1095,7 @@ flows.map((f) => '<div class="row-item"><div class="flex-1"><div style="font-siz
     const isShare = capRes.sourcePackage === "share_sheet";
     const label = isShare ? (capRes.screenText ? ("Shared to Cali:\n" + String(capRes.screenText).slice(0, 260)) : "Shared photo") : "Screen Capture";
     await window.CaliVault.appendChatMessage({ role: "user", text: label, image: capRes.imageDataUrl || undefined }, { skipDiskSync: true });
-    renderChatFeed(); $("chat-watchdog").classList.remove("hidden"); $("chat-wd-text").textContent = "Looking at your screen...";
+    st.chatLoading = true; st.thinkingLabel = "Looking at your screen..."; renderChatFeed();
     try {
       const out = await window.CaliBrain.analyzeScreenPeek(capRes);
       await window.CaliVault.appendChatMessage({ role: "cali", text: out.message });
@@ -1064,7 +1103,7 @@ flows.map((f) => '<div class="row-item"><div class="flex-1"><div style="font-siz
     } catch (err) {
       await window.CaliVault.appendChatMessage({ role: "cali", text: err.message, isError: true });
     } finally {
-      $("chat-watchdog").classList.add("hidden"); renderChatFeed();
+      st.chatLoading = false; st.thinkingLabel = "Thinking..."; renderChatFeed();
     }
     return true;
   }
@@ -1421,20 +1460,20 @@ flows.map((f) => '<div class="row-item"><div class="flex-1"><div style="font-siz
   });
 
   let holdT = null, held = false;
-  $("btn-ask-cali").addEventListener("pointerdown", () => { held = false; holdT = setTimeout(() => { held = true; openVoiceHud(); }, 400); });
+  $("btn-ask-cali").addEventListener("pointerdown", () => { held = false; holdT = setTimeout(() => { held = true; window.CaliBrain.hapticTap("single"); openVoiceHud(); }, 400); });
   $("btn-ask-cali").addEventListener("pointerup", () => { clearTimeout(holdT); if (!held) openChat(); });
   $("btn-ask-cali").addEventListener("pointerleave", () => clearTimeout(holdT));
 
   $("btn-chat-back").addEventListener("click", closeChat);
   $("btn-chat-expand").addEventListener("click", async () => { await window.CaliVault.seal({ immediateDiskSync: true }); await window.CaliBrain.expandPopupToFullApp("chat"); });
-  $("btn-chat-new").addEventListener("click", async () => { await window.CaliVault.createChatThread("New Chat"); st.chatChips = []; renderChatFeed(); toast("New chat started"); });
+  if ($("btn-chat-new")) $("btn-chat-new").addEventListener("click", async () => { await window.CaliVault.createChatThread("New Chat"); st.chatChips = []; renderChatFeed(); toast("New chat started"); });
   $("btn-chat-history").addEventListener("click", () => { st.historyOpen = true; $("overlay-history").classList.remove("hidden"); renderHistory(); });
   $("btn-hist-back").addEventListener("click", () => { st.historyOpen = false; $("overlay-history").classList.add("hidden"); });
   $("btn-hist-new").addEventListener("click", async () => { await window.CaliVault.createChatThread("New Chat"); st.historyOpen = false; $("overlay-history").classList.add("hidden"); renderChatFeed(); });
   $("btn-chat-voice").addEventListener("click", openVoiceHud);
-  $("btn-chat-cancel").addEventListener("click", () => window.CaliBrain.cancelActiveTurn());
+  if ($("btn-chat-cancel")) $("btn-chat-cancel").addEventListener("click", () => window.CaliBrain.cancelActiveTurn());
   $("chat-img-input").addEventListener("change", (e) => { const f = e.target.files && e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = async () => { st.attachImg = await window.CaliBrain.compressImageDataUrl(r.result); st.attachName = f.name; renderChatFeed(); }; r.readAsDataURL(f); e.target.value = ""; });
-  $("chat-form").addEventListener("submit", (e) => { e.preventDefault(); const v = $("chat-input").value; $("chat-input").value = ""; sendChat(v); });
+  $("chat-form").addEventListener("submit", (e) => { e.preventDefault(); if (st.chatLoading) { window.CaliBrain.cancelActiveTurn(); return; } const v = $("chat-input").value; $("chat-input").value = ""; sendChat(v); });
 
   $("btn-voice-close").addEventListener("click", closeVoiceHud);
   $("btn-voice-mic").addEventListener("click", () => { st.voiceMicOn = !st.voiceMicOn; $("voice-status").textContent = st.voiceMicOn ? "Listening" : "Muted"; });
@@ -1457,9 +1496,9 @@ flows.map((f) => '<div class="row-item"><div class="flex-1"><div style="font-siz
   $("btn-cv-close").addEventListener("click", closeCanvas);
   document.querySelectorAll("[data-cv-mode]").forEach((x) => x.addEventListener("click", () => { st.cvMode = x.getAttribute("data-cv-mode"); renderCanvasStage(); }));
   $("btn-cv-save").addEventListener("click", async () => { const b = window.CaliVault.getBrain(), a = b && b.workspace.artifacts.find((x) => x.id === st.cvArtId); if (a && $("cv-ed")) { await window.CaliBrain.createOrUpdateArtifact(b, { id: a.id, title: a.title, format: a.format, content: $("cv-ed").value }); st.cvMode = "preview"; renderCanvasStage(); toast("Saved"); } });
-  $("btn-cv-copy").addEventListener("click", async () => { const b = window.CaliVault.getBrain(), a = b && b.workspace.artifacts.find((x) => x.id === st.cvArtId); if (a) { await window.CaliBrain.copyToClipboardNative(a.content || ""); toast("Copied"); } });
-  $("btn-cv-stenn").addEventListener("click", async () => { const b = window.CaliVault.getBrain(), a = b && b.workspace.artifacts.find((x) => x.id === st.cvArtId); if (a) { await window.CaliBrain.copyToClipboardNative(window.CaliBrain.formatStennSnippet(a)); toast("Copied for Stenn"); } });
-  $("btn-cv-export").addEventListener("click", async () => { const b = window.CaliVault.getBrain(), a = b && b.workspace.artifacts.find((x) => x.id === st.cvArtId); if (a) { await window.CaliBrain.exportArtifactToDevice(a); toast("Saved"); } });
+  if ($("btn-cv-copy")) $("btn-cv-copy").addEventListener("click", async () => { const b = window.CaliVault.getBrain(), a = b && b.workspace.artifacts.find((x) => x.id === st.cvArtId); if (a) { await window.CaliBrain.copyToClipboardNative(a.content || ""); toast("Copied"); } });
+  if ($("btn-cv-stenn")) $("btn-cv-stenn").addEventListener("click", async () => { const b = window.CaliVault.getBrain(), a = b && b.workspace.artifacts.find((x) => x.id === st.cvArtId); if (a) { await window.CaliBrain.copyToClipboardNative(window.CaliBrain.formatStennSnippet(a)); toast("Copied for Stenn"); } });
+  if ($("btn-cv-export")) $("btn-cv-export").addEventListener("click", async () => { const b = window.CaliVault.getBrain(), a = b && b.workspace.artifacts.find((x) => x.id === st.cvArtId); if (a) { await window.CaliBrain.exportArtifactToDevice(a); toast("Saved"); } });
   $("cv-copilot-form").addEventListener("submit", async (e) => {
     e.preventDefault(); const q = ($("cv-copilot-input").value || "").trim(); if (!q || !st.cvArtId) return;
     $("cv-copilot-input").value = ""; $("btn-cv-send").textContent = "..."; toast("Updating...");
@@ -1467,7 +1506,7 @@ flows.map((f) => '<div class="row-item"><div class="flex-1"><div style="font-siz
   });
   $("btn-detail-back").addEventListener("click", closeDetail);
 
-  window.CaliBrain.setThinkingListener((msg) => { if (msg && $("chat-wd-text")) { $("chat-wd-text").textContent = msg; $("chat-watchdog").classList.remove("hidden"); } });
+  window.CaliBrain.setThinkingListener((msg) => { if (!st.chatLoading) return; st.thinkingLabel = msg || "Thinking..."; const el = $("inline-thinking-text"); if (el) el.textContent = st.thinkingLabel; });
   window.CaliBrain.setResearchListener(() => render());
   window.__caliOpenCanvasDirect = (id) => { closeVoiceHud(); openCanvas(id); };
   window.__caliOpenSightDirect = (mode) => { closeVoiceHud(); openSight(mode); };
@@ -1509,6 +1548,116 @@ flows.map((f) => '<div class="row-item"><div class="flex-1"><div style="font-siz
       else { st.pendingAction = action; st.pendingPopup = Boolean(popup); }
     });
   }
+
+  
+  /* CALI_V110_UI_ENHANCEMENTS */
+  // 1. Header Quick Tools Sheet (Camera, Screen Peek, Floating Bubble, Stay Awake)
+  if ($("btn-quick-tools")) {
+    $("btn-quick-tools").addEventListener("click", async () => {
+      st.ov = await window.CaliBrain.getOverlayStatus().catch(() => st.ov);
+      const opts = [
+        { value: "camera", label: "Open Camera Guide" },
+        ...(!isIos && !isPwa ? [
+          { value: "screen", label: "Inspect Current Screen" },
+          { value: "bubble", label: st.ov && st.ov.orbRunning ? "Turn Off Floating Bubble" : "Turn On Floating Bubble" }
+        ] : []),
+        ...(navigator.wakeLock ? [{ value: "hud", label: st.hudWakeLock ? "Allow Screen to Sleep" : "Keep Screen Awake" }] : [])
+      ];
+      openCodedPicker("Quick Tools", opts, "", async (val) => {
+        if (val === "camera") openSight("guide");
+        else if (val === "screen") window.CaliBrain.triggerScreenPeekNative();
+        else if (val === "bubble") {
+          if (!st.ov.overlayGranted) { toast("Allow Display Over Other Apps first"); await window.CaliBrain.requestOverlayPermission(); return; }
+          const next = !st.ov.orbRunning; await window.CaliBrain.setFloatingOrbRunning(next); st.ov = await window.CaliBrain.getOverlayStatus();
+          toast(next ? "Floating Bubble Active" : "Floating Bubble Off");
+        } else if (val === "hud") {
+          if (st.hudWakeLock) { try { await st.hudWakeLock.release(); } catch {} st.hudWakeLock = null; toast("Screen Stay-On Off"); }
+          else { try { st.hudWakeLock = await navigator.wakeLock.request("screen"); toast("Screen will stay awake"); } catch { toast("Unavailable"); } }
+        }
+      });
+    });
+  }
+
+  // 2. Chat Bottom '+' Action Sheet (Photo, Camera, Screen, New Chat)
+  if ($("btn-chat-more")) {
+    $("btn-chat-more").addEventListener("click", () => {
+      const opts = [
+        { value: "photo", label: "Attach Photo from Library" },
+        { value: "camera", label: "Open Camera Guide" },
+        ...(!isIos && !isPwa ? [{ value: "screen", label: "Inspect Screen" }] : []),
+        { value: "new", label: "Start New Chat Thread" }
+      ];
+      openCodedPicker("Chat Actions", opts, "", async (val) => {
+        if (val === "photo" && $("chat-img-input")) $("chat-img-input").click();
+        else if (val === "camera") openSight("guide");
+        else if (val === "screen") window.CaliBrain.triggerScreenPeekNative();
+        else if (val === "new") { await window.CaliVault.createChatThread("New Chat"); st.chatChips = []; renderChatFeed(); toast("New chat started"); }
+      });
+    });
+  }
+
+  // 3. Canvas Export Bottom Sheet (Copy, Stenn, Share)
+  if ($("btn-cv-actions")) {
+    $("btn-cv-actions").addEventListener("click", () => {
+      openCodedPicker("Export Project", [
+        { value: "copy", label: "Copy Full Code / Text" },
+        { value: "stenn", label: "Copy for Stenn.app" },
+        { value: "share", label: "Save or Share File" }
+      ], "", async (val) => {
+        const b = window.CaliVault.getBrain(), a = b && b.workspace.artifacts.find((x) => x.id === st.cvArtId);
+        if (!a) return;
+        if (val === "copy") { await window.CaliBrain.copyToClipboardNative(a.content || ""); toast("Copied"); }
+        else if (val === "stenn") { await window.CaliBrain.copyToClipboardNative(window.CaliBrain.formatStennSnippet(a)); toast("Copied for Stenn"); }
+        else if (val === "share") { await window.CaliBrain.exportArtifactToDevice(a); toast("Saved"); }
+      });
+    });
+  }
+
+  // 4. Swipe-Down-to-Dismiss on Overlay Headers (Thumb-Friendly Back Gesture)
+  ["overlay-chat", "overlay-history", "overlay-canvas", "overlay-detail", "overlay-voice"].forEach((ovId) => {
+    const el = $(ovId);
+    if (!el) return;
+    let startY = null;
+    el.addEventListener("touchstart", (e) => {
+      const head = e.target.closest(".overlay-head, .grab-handle, #voice-morph-wrap");
+      if (head && e.touches.length === 1) startY = e.touches[0].clientY;
+      else startY = null;
+    }, { passive: true });
+    el.addEventListener("touchend", (e) => {
+      if (startY === null || !e.changedTouches.length) return;
+      const dy = e.changedTouches[0].clientY - startY;
+      startY = null;
+      if (dy > 85) {
+        if (ovId === "overlay-chat") closeChat();
+        else if (ovId === "overlay-history") { st.historyOpen = false; $("overlay-history").classList.add("hidden"); }
+        else if (ovId === "overlay-canvas") closeCanvas();
+        else if (ovId === "overlay-detail") closeDetail();
+        else if (ovId === "overlay-voice") closeVoiceHud();
+      }
+    }, { passive: true });
+  });
+
+  // 5. Haptic Tick on Ask Cali 400ms Hold-for-Voice
+  $("btn-ask-cali").setAttribute("aria-label", "Tap to Chat, Hold for Live Voice");
+
+  // 6. Conditional Music Status Check & Idle K1-K4 Worker Dream Sync on Unlock
+  async function runV110IdleChecks() {
+    const b = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    if (!b) return;
+    if (!isIos && !isPwa && window.CaliBrain.getMediaStatusNative) {
+      const ms = await window.CaliBrain.getMediaStatusNative().catch(() => null);
+      const active = Boolean(ms && ms.musicActive);
+      if (active !== st.musicPlaying) { st.musicPlaying = active; if (st.pillar === "home") render(); }
+    }
+    try {
+      const tel = st.telemetry || await window.CaliBrain.getNativeTelemetry().catch(() => null);
+      const lastD = b.self_model && b.self_model.last_dream_at ? new Date(b.self_model.last_dream_at).getTime() : 0;
+      if (tel && tel.isCharging && (Date.now() - lastD > 24 * 3600 * 1000)) {
+        window.CaliBrain.runDreamConsolidation({ workerOnly: true }).catch(() => {});
+      }
+    } catch {}
+  }
+  setTimeout(runV110IdleChecks, 3500);
 
   // Boot
   (async () => {

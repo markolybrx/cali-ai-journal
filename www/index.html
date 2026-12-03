@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https: wss: http://127.0.0.1:* http://localhost:* http://192.168.*:* http://10.*:* http://*.local:*; frame-src 'self' data: blob:; media-src 'self' blob:;" />
   <meta name="theme-color" content="#5B46C6" />
   <title>Cali — Personal Assistant</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2215%22%20fill%3D%22%235B46C6%22%2F%3E%3Crect%20x%3D%2217%22%20y%3D%2225%22%20width%3D%227%22%20height%3D%2214%22%20rx%3D%223.5%22%20fill%3D%22%23FFFFFF%22%20opacity%3D%220.72%22%2F%3E%3Crect%20x%3D%2228.5%22%20y%3D%2215.5%22%20width%3D%227%22%20height%3D%2233%22%20rx%3D%223.5%22%20fill%3D%22%23FFFFFF%22%2F%3E%3Crect%20x%3D%2240%22%20y%3D%2221%22%20width%3D%227%22%20height%3D%2222%22%20rx%3D%223.5%22%20fill%3D%22%23FFFFFF%22%20opacity%3D%220.9%22%2F%3E%3C%2Fsvg%3E" />
@@ -17,7 +18,7 @@
   <link rel="stylesheet" href="./cali.css" />
 </head>
 <body>
-  <div id="toast-root"></div>
+  <div id="toast-root" role="status" aria-live="polite" aria-atomic="false"></div>
   <div id="app-shell">
     <!-- CLEAN TOP HEADER -->
     <header id="app-header">
@@ -36,6 +37,7 @@
           <svg class="ic ic-xs" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
           <span id="lbl-privacy">Private</span>
         </button>
+        <button id="btn-quick-tools" type="button" class="btn btn-icon" aria-label="Quick Tools" title="Quick Tools (Camera, Screen, Bubble)"><svg class="ic ic-sm" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></button>
         <button id="btn-stealth" type="button" class="btn btn-icon" aria-label="Dim Night Mode" title="Dim Night Mode">
           <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a6.7 6.7 0 0 0 10.7 10.7z"/></svg>
         </button>
@@ -68,7 +70,7 @@
     </nav>
 
     <!-- OVERLAY 1: CHAT & FLOATING POP-UP -->
-    <div id="overlay-chat" class="overlay hidden">
+    <div id="overlay-chat" class="overlay hidden" role="dialog" aria-modal="true">
       <div id="popup-grab" class="grab-handle hidden"></div>
       <div class="overlay-head">
         <div class="flex items-center gap-2" style="min-width:0;">
@@ -81,26 +83,21 @@
         <div class="flex items-center gap-1 shrink-0">
           <button id="btn-chat-expand" type="button" class="btn btn-sm btn-soft hidden">Full App</button>
           <button id="btn-chat-history" type="button" class="btn btn-sm">History</button>
-          <button id="btn-chat-new" type="button" class="btn btn-sm btn-primary">+ New</button>
           <button id="btn-chat-voice" type="button" class="btn btn-icon" aria-label="Speak"><svg class="ic ic-xs" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
         </div>
       </div>
-      <div id="chat-feed" class="overlay-body no-scroll"></div>
-      <div id="chat-watchdog" class="watchdog-bar hidden">
-        <span id="chat-wd-text" class="truncate">Thinking...</span>
-        <button id="btn-chat-cancel" type="button" class="btn btn-sm btn-danger" style="height:26px;">Stop</button>
-      </div>
+      <div id="chat-feed" class="overlay-body no-scroll" role="log" aria-live="polite" aria-relevant="additions"></div>
       <div id="chat-attach-bar" class="hidden" style="padding:0 12px 6px;"></div>
       <div id="chat-chips" class="flex gap-15 no-scroll" style="padding:0 12px 6px;overflow-x:auto;"></div>
       <form id="chat-form" class="composer">
-        <label class="btn btn-icon shrink-0" title="Add Photo"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><input id="chat-img-input" type="file" accept="image/*" class="hidden" /></label>
+        <button id="btn-chat-more" type="button" class="btn btn-icon shrink-0" aria-label="More Chat Actions" title="Photo, Camera, Screen, New Chat"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><input id="chat-img-input" type="file" accept="image/*" class="hidden" />
         <input id="chat-input" type="text" class="inp" style="border-radius:999px;" placeholder="Ask Cali anything..." autocomplete="off" />
-        <button type="submit" class="btn btn-icon btn-primary shrink-0" aria-label="Send"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <button id="btn-chat-send" type="submit" class="btn btn-icon btn-primary shrink-0" aria-label="Send"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
       </form>
     </div>
 
     <!-- OVERLAY 2: PAST CONVERSATIONS -->
-    <div id="overlay-history" class="overlay hidden" style="z-index:55;">
+    <div id="overlay-history" data-swipe-close="history" class="overlay hidden" role="dialog" aria-modal="true" style="z-index:55;">
       <div class="overlay-head">
         <div class="flex items-center gap-2"><button id="btn-hist-back" type="button" class="btn btn-icon"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><span class="s-title">Past Conversations</span></div>
         <button id="btn-hist-new" type="button" class="btn btn-sm btn-primary">+ New Chat</button>
@@ -109,7 +106,7 @@
     </div>
 
     <!-- OVERLAY 3: LIVE VOICE (MORPHED LIVING APPEARANCE) -->
-    <div id="overlay-voice" class="overlay hidden" style="z-index:56;justify-content:space-between;padding:max(14px,env(safe-area-inset-top)) 20px max(22px,env(safe-area-inset-bottom));">
+    <div id="overlay-voice" data-swipe-handle="voice" data-swipe-close="voice" class="overlay hidden" role="dialog" aria-modal="true" style="z-index:56;justify-content:space-between;padding:max(14px,env(safe-area-inset-top)) 20px max(22px,env(safe-area-inset-bottom));">
       <div class="flex items-center justify-between">
         <span id="voice-pill" class="pill">Live Voice</span>
         <button id="btn-voice-close" type="button" class="btn btn-icon"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
@@ -123,7 +120,7 @@
     </div>
 
     <!-- OVERLAY 4: CAMERA GUIDE -->
-    <div id="overlay-sight" class="overlay hidden" style="z-index:58;">
+    <div id="overlay-sight" class="overlay hidden" role="dialog" aria-modal="true" style="z-index:58;">
       <div style="position:relative;flex:1;min-height:0;overflow:hidden;">
         <video id="sight-video" autoplay playsinline muted disablePictureInPicture poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></video>
         <canvas id="sight-canvas" class="hidden"></canvas>
@@ -138,7 +135,7 @@
         </div>
         <div style="position:absolute;inset:auto 14px 12px 14px;padding:12px 14px;border-radius:18px;background:rgba(0,0,0,0.78);border:1px solid rgba(255,255,255,0.16);">
           <div id="sight-fps" style="font-size:10.5px;color:#C4B5FD;margin-bottom:4px;">Camera Ready</div>
-          <div id="sight-out" style="font-size:13px;line-height:1.45;">Point at any label, object, or room. Tap Check Photo or start Live Guide.</div>
+          <div id="sight-out" role="status" aria-live="assertive" style="font-size:13px;line-height:1.45;">Point at any label, object, or room. Tap Check Photo or start Live Guide.</div>
         </div>
       </div>
       <div style="flex-shrink:0;background:#0A0A0F;border-top:1px solid rgba(255,255,255,0.12);padding:12px 14px max(12px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;">
@@ -154,17 +151,13 @@
     </div>
 
     <!-- OVERLAY 5: LIVE PROJECT PREVIEW CANVAS -->
-    <div id="overlay-canvas" class="overlay hidden" style="z-index:54;">
+    <div id="overlay-canvas" data-swipe-close="canvas" class="overlay hidden" role="dialog" aria-modal="true" style="z-index:54;">
       <div class="overlay-head">
         <div class="flex items-center gap-2" style="min-width:0;">
           <button id="btn-cv-close" type="button" class="btn btn-icon"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
           <div style="min-width:0;"><div id="cv-title" class="s-title truncate">Project</div><div id="cv-meta" class="text-sec" style="font-size:10.5px;">Live Preview</div></div>
         </div>
-        <div class="flex gap-1 shrink-0">
-          <button id="btn-cv-copy" type="button" class="btn btn-sm">Copy</button>
-          <button id="btn-cv-stenn" type="button" class="btn btn-sm">Stenn</button>
-          <button id="btn-cv-export" type="button" class="btn btn-sm">Share</button>
-        </div>
+        <button id="btn-cv-actions" type="button" class="btn btn-sm btn-soft shrink-0" aria-label="Export or Share">Export ▾</button>
       </div>
       <div class="flex items-center gap-15" style="padding:8px 14px;border-bottom:1px solid var(--border-sub);flex-shrink:0;">
         <div class="seg-bar grid-3 flex-1">
@@ -183,7 +176,7 @@
     </div>
 
     <!-- OVERLAY 6: DETAIL SHEET (DEVICE / MEMORY / BACKUP DIFF / PASSCODE) -->
-    <div id="overlay-detail" class="overlay hidden" style="z-index:57;">
+    <div id="overlay-detail" data-swipe-close="detail" class="overlay hidden" role="dialog" aria-modal="true" style="z-index:57;">
       <div class="overlay-head">
         <div class="flex items-center gap-2" style="min-width:0;">
           <button id="btn-detail-back" type="button" class="btn btn-icon"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>

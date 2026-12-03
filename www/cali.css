@@ -532,3 +532,169 @@ svg.ic-xs { width: 13px; height: 13px; }
   text-align: left;
 }
 
+/* === Cali v1.1.0 UX, Accessibility & Inline Thinking === */
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./fonts/poppins-400.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('./fonts/poppins-500.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./fonts/poppins-600.woff2') format('woff2');
+}
+
+/* Scalable Root Font Size (Accessibility Text Scaling) */
+html { font-size: 16px; }
+html[data-text-scale="large"] { font-size: 18px; }
+html[data-text-scale="xl"] { font-size: 20px; }
+
+/* WCAG AA+ Contrast & High Contrast Mode */
+:root { --text-mut: #8E8CA3; }
+html[data-high-contrast="true"] {
+  --border-sub: rgba(255, 255, 255, 0.28) !important;
+  --border-strong: rgba(255, 255, 255, 0.52) !important;
+  --text-sec: #E2E1EC !important;
+  --text-mut: #C4C2D4 !important;
+}
+html[data-high-contrast="true"] body[data-light-theme="true"] {
+  --border-sub: rgba(20, 18, 30, 0.34) !important;
+  --border-strong: rgba(20, 18, 30, 0.62) !important;
+  --text-sec: #2B2838 !important;
+  --text-mut: #423E54 !important;
+}
+
+/* Global Keyboard & Switch Access Focus Ring */
+:focus-visible {
+  outline: 2px solid var(--hi) !important;
+  outline-offset: 2px !important;
+}
+
+/* Allow selecting/copying readable content naturally */
+.bubble, .md-view, .sub-txt, .home-voice-text { user-select: text; }
+
+/* >= 44px Accessible Touch Targets (Apple HIG & Material 3) */
+.btn { min-height: 44px; padding: 0 15px; font-size: 0.8rem; }
+.btn-sm { min-height: 38px; padding: 0 12px; font-size: 0.74rem; }
+.btn-icon { min-width: 44px; min-height: 44px; width: 44px; height: 44px; }
+.seg-btn { min-height: 40px; font-size: 0.75rem; }
+.swatch-btn { width: 36px; height: 36px; border-color: var(--border-strong); }
+.swatch-btn.active { border-color: var(--text-main); box-shadow: 0 0 0 2px var(--hi); }
+.task-check-btn { min-width: 40px; min-height: 40px; width: 40px; height: 40px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; background: var(--bg-surface); border: 1px solid var(--border-strong); flex-shrink: 0; }
+.task-check-btn.done { background: var(--pri); color: var(--ink); border-color: transparent; }
+.task-del-btn { min-width: 40px; min-height: 40px; width: 40px; height: 40px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; color: var(--text-mut); font-size: 1.15rem; flex-shrink: 0; }
+.select-btn { min-height: 44px; font-size: 0.8rem; }
+.inp { min-height: 44px; font-size: 0.82rem; }
+.inp-sm { min-height: 40px; font-size: 0.78rem; }
+.sub-txt { font-size: 0.76rem; }
+.s-title { font-size: 0.88rem; }
+.bubble { font-size: 0.84rem; }
+
+/* Light-Theme Surface Fixes (Eliminates Hardcoded Dark Slabs) */
+body[data-light-theme="true"] .whisper-core-box { background: #EBE8F4; border-color: var(--border-strong); }
+body[data-light-theme="true"] .cv-code,
+body[data-light-theme="true"] .diff-pre { background: #F1EFF7; color: #191822; }
+body[data-light-theme="true"] .diff-add { background: rgba(16, 185, 129, 0.16); color: #065F46; }
+body[data-light-theme="true"] .diff-del { background: rgba(244, 63, 94, 0.14); color: #9F1239; }
+body[data-light-theme="true"] .diff-same { color: #525066; }
+
+/* Bottom-Left Whisper Core Reset (Thumb Zone) */
+.core-reset-btn { top: auto !important; right: auto !important; left: 10px; bottom: 10px; min-height: 36px; padding: 0 14px; font-size: 0.72rem; }
+.core-ctrl-btn { width: 40px; height: 40px; }
+
+/* Reclaimed Bottom Chrome: Clean 5-Slot Nav Without Permanent Quick Rail */
+#quick-rail { display: none !important; }
+#bottom-nav { padding: 8px 8px max(12px, env(safe-area-inset-bottom)); }
+.ask-wrap { margin-top: -12px; }
+.stage-box { height: 270px; }
+
+/* Claude / Gemini-Style Inline Thinking Animation Inside Chat Feed */
+@keyframes caliThinkPulse {
+  0%, 100% { transform: scaleY(0.5); opacity: 0.55; }
+  50% { transform: scaleY(1.08); opacity: 1; }
+}
+@keyframes caliShimmer {
+  0% { background-position: -160% 0; }
+  100% { background-position: 160% 0; }
+}
+.thinking-bubble {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 18px;
+  border-bottom-left-radius: 6px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-sub);
+  margin-right: auto;
+  max-width: 82%;
+}
+.thinking-bars {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.thinking-bars span {
+  width: 3.5px;
+  border-radius: 999px;
+  background: var(--hi);
+  display: block;
+  transform-origin: center;
+  animation: caliThinkPulse 1.15s ease-in-out infinite;
+}
+.thinking-bars span:nth-child(1) { height: 10px; animation-delay: 0s; }
+.thinking-bars span:nth-child(2) { height: 18px; animation-delay: 0.16s; }
+.thinking-bars span:nth-child(3) { height: 13px; animation-delay: 0.32s; }
+.thinking-shimmer {
+  font-size: 0.8rem;
+  font-weight: 500;
+  background: linear-gradient(90deg, var(--text-sec) 0%, var(--text-main) 50%, var(--text-sec) 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: caliShimmer 1.8s linear infinite;
+}
+
+/* Composer Stop State */
+.btn-stop-mode {
+  background: rgba(251, 113, 133, 0.2) !important;
+  color: var(--danger) !important;
+  border: 1px solid rgba(251, 113, 133, 0.45) !important;
+}
+
+/* Undo Toast Layout */
+.toast { justify-content: space-between; }
+.toast-undo-btn {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--pri-soft);
+  color: var(--hi);
+  font-weight: 600;
+  font-size: 0.74rem;
+  flex-shrink: 0;
+}
+
+/* Reduced Motion Respect (WCAG 2.3.3) */
+@media (prefers-reduced-motion: reduce) {
+  .thinking-bars span, .thinking-shimmer, .v-bar { animation: none !important; }
+  .thinking-shimmer { color: var(--text-sec); background: none; }
+}
+html[data-reduced-motion="on"] .thinking-bars span,
+html[data-reduced-motion="on"] .thinking-shimmer,
+html[data-reduced-motion="on"] .v-bar { animation: none !important; }
+html[data-reduced-motion="on"] .thinking-shimmer { color: var(--text-sec); background: none; }
+

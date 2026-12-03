@@ -217,7 +217,7 @@
   }
 
   async function callGeminiWithFailover(brain, sysPrompt, payloadObj, imgDataUrl, opts) {
-    const o = opts || {}, keys = getAllKeys(brain, Boolean(o.preferWorker));
+    const o = opts || {}; let keys = getAllKeys(brain, Boolean(o.preferWorker)); if (o.workerOnly) { const k0Val = (brain && brain.keys && brain.keys.K0 ? brain.keys.K0 : "").trim(); keys = keys.filter((k) => k !== k0Val); if (!keys.length) throw new Error("No K1-K4 worker keys available (K0 protected)."); }
     if (!keys.length) throw new Error("Add your API key (K0) in System -> Brain first.");
     const models = Array.isArray(o.modelsOverride) && o.modelsOverride.length ? o.modelsOverride : await getChatModelCandidates(brain);
     const parts = [{ text: typeof payloadObj === "string" ? payloadObj : JSON.stringify(payloadObj) }];
@@ -332,11 +332,11 @@
     return s;
   }
 
-  function resolveActiveSkill(brain, slugOrPrompt) {
+  function resolveActiveSkill(brain, slugOrPrompt, autoPickFrontend) {
     const skills = (brain && brain.workspace && Array.isArray(brain.workspace.skills)) ? brain.workspace.skills : [];
     if (!skills.length) return null;
     const raw = String(slugOrPrompt || "").trim();
-    if (!raw) return null;
+    if (!raw) { return autoPickFrontend ? (skills.find((s) => /frontend|ui-designer|ux-architect|web/i.test((s.slug || "") + " " + (s.name || ""))) || null) : null; }
     const direct = skills.find((s) => s.slug === raw || s.id === raw || s.name.toLowerCase() === raw.toLowerCase());
     if (direct) return direct;
     const m = raw.match(/@([a-z0-9_-]+)/i);
@@ -354,7 +354,7 @@
     if (!spec) throw new Error("Describe what you want Cali to build.");
     const format = String(o.format || "html").toLowerCase();
     const title = String(o.title || spec.slice(0, 44)).trim();
-    const skill = resolveActiveSkill(brain, o.skillSlug || spec);
+    const skill = resolveActiveSkill(brain, o.skillSlug || spec, format === "html" || format === "svg");
     const skillCtx = skill ? ("\n\nACTIVE SPECIALIST SKILL (" + skill.name + "):\n" + String(skill.content || "").slice(0, 3200)) : "";
     const sysPrompt = ANTI_SLOP_RULES + skillCtx;
     const buildPrompt = [
@@ -539,11 +539,31 @@
     const edges = (brain && brain.memory_core && brain.memory_core.edges) || [];
     const lim = limit || 6;
     if (nodes.length <= lim) return nodes;
+    const nowMs = Date.now();
     const selected = new Map();
     nodes.filter((n) => n.key === "user.preferred_name" || n.type === "standing_rule").slice(0, 3).forEach((n) => selected.set(n.id, n));
     const qMap = buildNgramMap(query);
-    const ranked = nodes.map((n) => ({ n, s: sparseCosine(qMap, buildNgramMap((n.key || "") + " " + (n.category || "") + " " + (n.value || "") + " " + (n.details || "") + " " + (n.triggers || []).join(" "))) })).sort((a, b) => b.s - a.s);
-    const seeds = ranked.slice(0, 3); seeds.forEach((x) => selected.set(x.n.id, x.n));
+    const ranked = nodes.map((n) => {
+      const hay = (n.key || "") + " " + (n.category || "") + " " + (n.value || "") + " " + (n.details || "") + " " + (n.triggers || []).join(" ");
+      const lex = sparseCosine(qMap, buildNgramMap(hay));
+      const ts = new Date(n.last_accessed_at || n.updated_at || n.created_at || 0).getTime() || 0;
+      const ageDays = Math.max(0, (nowMs - ts) / 86400000);
+      const recencyBoost = 0.14 * Math.exp(-ageDays / 30);
+      return { n, s: lex + recencyBoost };
+    }).sort((a, b) => b.s - a.s);
+    const seeds = ranked.slice(0, 3);
+    // Blend n.vec dense vector similarity from top seed to pull semantically close nodes
+    const seedVecNode = seeds.find((x) => Array.isArray(x.n.vec) && x.n.vec.length === 64);
+    if (seedVecNode) {
+      const vecNeighbors = nodes
+        .filter((n) => n.id !== seedVecNode.n.id && Array.isArray(n.vec) && n.vec.length === 64)
+        .map((n) => ({ n, v: denseCosine(seedVecNode.n.vec, n.vec) }))
+        .filter((x) => x.v >= 0.65)
+        .sort((a, b) => b.v - a.v)
+        .slice(0, 2);
+      vecNeighbors.forEach((x) => selected.set(x.n.id, x.n));
+    }
+    seeds.forEach((x) => { x.n.last_accessed_at = new Date(nowMs).toISOString(); selected.set(x.n.id, x.n); });
     const byId = new Map(nodes.map((n) => [n.id, n]));
     for (const x of seeds) for (const e of edges) {
       if (selected.size >= lim) break;
@@ -727,7 +747,7 @@
       return { artifact: r.artifact, reply: "Updated via Studio Coder (" + r.model + (r.skillName ? " • @" + r.skillName : "") + ").", updated: true, model: r.model };
     }
     const sysPrompt = "You are Cali acting as a live co-editor inside Artifacts Studio. Return ONLY valid JSON: {\"reply\":\"short explanation\",\"updated\":true,\"title\":\"...\",\"content\":\"FULL complete updated content\"}.";
-    const out = await callGeminiWithFailover(brain, sysPrompt, { artifact: { title: art.title, format: art.format, content: art.is_image ? "[Image]" : art.content }, instruction: cleanInst }, art.is_image ? art.content : null, { maxTokens: 4096, timeoutMs: 28000 });
+    const docSkill = resolveActiveSkill(brain, (extraOpts && extraOpts.skillSlug) || cleanInst, false); const out = await callGeminiWithFailover(brain, sysPrompt, { artifact: { title: art.title, format: art.format, content: art.is_image ? "[Image]" : art.content }, active_helper_skill: docSkill ? { name: docSkill.name, guidelines: String(docSkill.content || "").slice(0, 2600) } : null, instruction: cleanInst }, art.is_image ? art.content : null, { maxTokens: 4096, timeoutMs: 28000 });
     const res = out.data || {};
     if (res.updated && !art.is_image && typeof res.content === "string" && res.content.trim()) {
       await createOrUpdateArtifact(brain, { id: art.id, title: res.title || art.title, format: art.format, content: res.content });
@@ -1059,6 +1079,7 @@
       device_telemetry: telemetry,
       local_clock: getLocalTimeContext(),
       environment: o.environment || "private",
+      active_skill_instructions: (() => { const m = clean.match(/@([a-z0-9_-]+)/i); if (!m) return null; const sk = resolveActiveSkill(brain, "@" + m[1], false); return sk ? { name: sk.name, guidelines: String(sk.content || "").slice(0, 2800) } : null; })(),
       user_message: clean
     }, extra || {});
 
@@ -1800,6 +1821,78 @@
     if (name === "tidy_memory") return { result: await B.runDreamConsolidation(), mutated: true, label: "Memory tidied" };
     if (name === "read_clipboard") return { result: { ok: true, text: await B.readClipboardNative() }, mutated: false };
     return await prevExec(name, a);
+  };
+})();
+
+/* CALI_V110_WORKER_DREAM */
+(function () {
+  "use strict";
+  const B = window.CaliBrain;
+  if (!B || typeof B.runDreamConsolidation !== "function") return;
+  const origDream = B.runDreamConsolidation.bind(B);
+
+  B.runDreamConsolidation = async function (opts) {
+    const o = opts || {};
+    const baseRes = await origDream(o);
+    const brain = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    if (!brain || navigator.onLine === false || o.offlineOnly) return baseRes;
+
+    // Strictly use K1-K4 worker keys ONLY (never touch K0 for background self-learning!)
+    const workerKeys = (brain.keys && Array.isArray(brain.keys.pool))
+      ? brain.keys.pool.map((k) => String(k || "").trim()).filter(Boolean)
+      : [];
+    if (!workerKeys.length) {
+      return Object.assign({}, baseRes, { distilled: 0, note: "Local hygiene complete (add K1-K4 for background distillation)." });
+    }
+
+    // Gather recent user chat turns & journal snippets for quiet distillation
+    const recentMsgs = [];
+    for (const ch of (brain.workspace.chats || []).slice(0, 3)) {
+      for (const m of (ch.messages || []).slice(-10)) {
+        if (m && m.role === "user" && m.text) recentMsgs.push(String(m.text).slice(0, 260));
+      }
+    }
+    if (recentMsgs.length < 2) return Object.assign({}, baseRes, { distilled: 0 });
+
+    try {
+      const workerKey = workerKeys[0];
+      const model = (brain.profile && brain.profile.models && (brain.profile.models.chatSecondary || brain.profile.models.chatPrimary)) || "gemini-2.5-flash-lite";
+      const existingSummary = (brain.memory_core.nodes || []).slice(0, 20).map((n) => n.key + ": " + n.value).join("\n");
+      const sys = "You are Cali's quiet background memory curator. Extract ONLY durable new user facts, preferences, or goals from recent messages that are NOT already in existing_memories. Ignore trivia. Return ONLY valid JSON: {\"new_memories\":[{\"key\":\"...\",\"value\":\"...\",\"category\":\"preferences|goals|routines|people|rules\"}],\"lesson\":\"optional 1-sentence style insight\"}.";
+      const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": workerKey },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: sys }] },
+          contents: [{ role: "user", parts: [{ text: JSON.stringify({ existing_memories: existingSummary, recent_user_messages: recentMsgs.slice(-12) }) }] }],
+          generationConfig: { temperature: 0.25, maxOutputTokens: 600, responseMimeType: "application/json" }
+        })
+      });
+      if (!res.ok) return Object.assign({}, baseRes, { distilled: 0 });
+      const data = await res.json();
+      const raw = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+      const parsed = raw ? JSON.parse(raw.replace(/^\`\`\`json\s*/i, "").replace(/\`\`\`\s*$/i, "").trim()) : {};
+      let distilled = 0;
+      for (const nm of (Array.isArray(parsed.new_memories) ? parsed.new_memories.slice(0, 4) : [])) {
+        if (nm && nm.value && !brain.memory_core.nodes.some((x) => x.key === nm.key || String(x.value).toLowerCase() === String(nm.value).toLowerCase())) {
+          B.upsertMemoryInBrain(brain, nm);
+          distilled++;
+        }
+      }
+      if (typeof parsed.lesson === "string" && parsed.lesson.trim()) {
+        brain.self_model = brain.self_model || {};
+        brain.self_model.lessons_learned = Array.isArray(brain.self_model.lessons_learned) ? brain.self_model.lessons_learned : [];
+        const txt = parsed.lesson.trim();
+        if (!brain.self_model.lessons_learned.some((x) => (typeof x === "string" ? x : x.text) === txt)) {
+          brain.self_model.lessons_learned.unshift({ text: txt, at: new Date().toISOString() });
+          brain.self_model.lessons_learned = brain.self_model.lessons_learned.slice(0, 24);
+        }
+      }
+      if (distilled > 0) await window.CaliVault.seal();
+      return Object.assign({}, baseRes, { distilled, workerUsed: true });
+    } catch {
+      return Object.assign({}, baseRes, { distilled: 0 });
+    }
   };
 })();
 

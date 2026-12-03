@@ -215,7 +215,10 @@
           floatingOrbEnabled: false,
           cinemaStealthAuto: true,
           keepBridgeWhileLocked: false,
-          sightDefaultMode: "guide"
+          sightDefaultMode: "guide",
+          reducedMotion: "auto",
+          textScale: "normal",
+          highContrast: false
         }
       },
       self_model: {
@@ -338,7 +341,10 @@
           floatingOrbEnabled: Boolean(pref.floatingOrbEnabled),
           cinemaStealthAuto: pref.cinemaStealthAuto !== false,
           keepBridgeWhileLocked: Boolean(pref.keepBridgeWhileLocked),
-          sightDefaultMode: pref.sightDefaultMode === "confirm" ? "confirm" : "guide"
+          sightDefaultMode: pref.sightDefaultMode === "confirm" ? "confirm" : "guide",
+          reducedMotion: ["auto", "on", "off"].includes(pref.reducedMotion) ? pref.reducedMotion : "auto",
+          textScale: ["normal", "large", "xl"].includes(pref.textScale) ? pref.textScale : "normal",
+          highContrast: Boolean(pref.highContrast)
         }
       },
       self_model: {
