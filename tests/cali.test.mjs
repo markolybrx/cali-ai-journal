@@ -215,3 +215,20 @@ test('v1.6.1 Guardrails: iOS plugins registered, Cali Link vault persistence, No
   assert.equal(app.includes('• v1.5.0'), false, 'Lock Screen must never show stale v1.5.0');
   assert.equal(app.includes('⚡'), false, 'Cali Link must use SVG icons, zero lightning emojis');
 });
+
+test('v1.6.2 Guardrails: Hybrid In-App Web OTA (SHA-256), Authenticated Native APK/IPA Downloader & IPA Release Upload', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'www', 'ota-manifest.json'), 'utf8'));
+  const patchAndroid = fs.readFileSync(path.join(root, 'scripts', 'patch-android.mjs'), 'utf8');
+  const patchIos = fs.readFileSync(path.join(root, 'scripts', 'patch-ios.mjs'), 'utf8');
+  const ipaWf = fs.readFileSync(path.join(root, '.github', 'workflows', 'build-ipa.yml'), 'utf8');
+  const brain = fs.readFileSync(path.join(root, 'www', 'brain.js'), 'utf8');
+  assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
+  assert.ok(Array.isArray(manifest.files) && manifest.files.length >= 6, 'ota-manifest.json must list hashed web files');
+  assert.equal(manifest.files.every((f) => /^[0-9a-f]{64}$/.test(f.sha256)), true, 'Every OTA file must have a valid SHA-256 hash');
+  assert.equal(patchAndroid.includes('applyWebOtaBundle'), true, 'Android Web OTA plugin must be present');
+  assert.equal(patchAndroid.includes('downloadReleaseAsset'), true, 'Android Play-Protect-safe downloader must be present');
+  assert.equal(patchIos.includes('applyWebOtaBundle'), true, 'iOS CryptoKit Web OTA plugin must be present');
+  assert.equal(patchIos.includes('downloadReleaseAsset'), true, 'iOS IPA downloader + Share-to-ESign must be present');
+  assert.equal(ipaWf.includes('softprops/action-gh-release'), true, 'build-ipa.yml must attach .ipa to GitHub Releases');
+  assert.equal(brain.includes('checkHybridUpdate'), true, 'Hybrid updater must be wired in brain.js');
+});

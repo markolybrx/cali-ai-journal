@@ -350,7 +350,8 @@
           showContextPill: pref.showContextPill !== false,
           heartbeatEnabled: pref.heartbeatEnabled !== false,
           heartbeatStartHr: Number.isFinite(Number(pref.heartbeatStartHr)) ? Number(pref.heartbeatStartHr) : 7,
-          heartbeatEndHr: Number.isFinite(Number(pref.heartbeatEndHr)) ? Number(pref.heartbeatEndHr) : 22
+          heartbeatEndHr: Number.isFinite(Number(pref.heartbeatEndHr)) ? Number(pref.heartbeatEndHr) : 22,
+          otaBaseUrl: typeof pref.otaBaseUrl === "string" && pref.otaBaseUrl.trim() ? pref.otaBaseUrl.trim() : "https://cali-ai-journal.vercel.app"
         }
       },
       self_model: {

@@ -1,0 +1,67 @@
+{
+  "version": "1.6.2",
+  "nativeVersion": "1.6.2",
+  "updatedAt": "2026-12-05T19:49:37.311Z",
+  "files": [
+    {
+      "path": "index.html",
+      "sha256": "f872f520a0ab1b9f0dc7e8c3bfcd9ee5b8a15f0ef60ac452afff78b4fa5c28d2",
+      "size": 18096
+    },
+    {
+      "path": "cali.css",
+      "sha256": "624536ad8ce4e6034e3e2aeac5e7bd3b17b839d6db63a91cd52c961edc2df735",
+      "size": 37442
+    },
+    {
+      "path": "vault.js",
+      "sha256": "634fc5a157dfc8757abe604a34fba7eeacb67d00cc64664ca67c6aa7095f922a",
+      "size": 49577
+    },
+    {
+      "path": "link.js",
+      "sha256": "ef32f593e8591bff8bd3be7b2738e9c9d08fd12cef88064837ef91b5d02cb01a",
+      "size": 23609
+    },
+    {
+      "path": "brain.js",
+      "sha256": "3c3f50d35e2deb4ea9772e964fef3a3686e9c10d9fca09184c6f39e8ffeea672",
+      "size": 284038
+    },
+    {
+      "path": "app.js",
+      "sha256": "5f89ba364a1f5332793c0db89f3d65550b9ab62a24088cf370004c0ab5c118d0",
+      "size": 222575
+    },
+    {
+      "path": "pcm-worklet.js",
+      "sha256": "592d9c9f253071f160f5a23ca5105a36a93b983221efaaad8b2294d3c4ed3779",
+      "size": 1091
+    },
+    {
+      "path": "manifest.webmanifest",
+      "sha256": "06d13ffe46f4f8cc5a8102f04620c3952608261a1645fc3a1f9efb9e51ba40d3",
+      "size": 587
+    },
+    {
+      "path": "version.json",
+      "sha256": "423d43dff0e42d157698a8203a191ad2374fa712d032a3f1ce4b66ac591397a9",
+      "size": 167
+    },
+    {
+      "path": "fonts/poppins-400.woff2",
+      "sha256": "7d93459d86585bfcdbb7e0376056226adb25821ee54b96236fe2123e9560929f",
+      "size": 7884
+    },
+    {
+      "path": "fonts/poppins-500.woff2",
+      "sha256": "cd36de204aca2d5fa263a731f7c20009b5e3d754ba1f1e03c33e93a48f3e7446",
+      "size": 7748
+    },
+    {
+      "path": "fonts/poppins-600.woff2",
+      "sha256": "f4e80d9dfd374d02989b87a27b5ed4cb78fbb177c27f1478e9a8b0afb7513149",
+      "size": 8000
+    }
+  ]
+}

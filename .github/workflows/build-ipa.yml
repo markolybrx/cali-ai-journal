@@ -13,6 +13,9 @@ on:
       - '.github/workflows/build-ipa.yml'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-ios:
     runs-on: macos-latest
@@ -84,3 +87,12 @@ jobs:
           name: cali-ios-v${{ steps.ver.outputs.ios_version }}
           path: cali-v${{ steps.ver.outputs.ios_version }}.ipa
           if-no-files-found: error
+
+      - name: Attach iOS IPA to GitHub Release (Enables In-App IPA Downloader)
+        uses: softprops/action-gh-release@v2
+        continue-on-error: true
+        with:
+          tag_name: v${{ steps.ver.outputs.ios_version }}
+          name: Cali v${{ steps.ver.outputs.ios_version }}
+          files: cali-v${{ steps.ver.outputs.ios_version }}.ipa
+          make_latest: true

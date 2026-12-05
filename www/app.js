@@ -1,10 +1,10 @@
 /**
- * Cali v1.6.1 — Cross-Platform Consumer App Controller (www/app.js)
+ * Cali v1.6.2 — Cross-Platform Consumer App Controller (www/app.js)
  * Works identically on Android (.apk) and iOS (.ipa).
  */
 (function () {
   "use strict";
-  const APP_VERSION = "1.6.1";
+  const APP_VERSION = "1.6.2";
   const $ = (id) => document.getElementById(id);
   const cap = window.Capacitor || {};
   const capPlugins = cap.Plugins || {};
@@ -851,7 +851,7 @@
         '<div class="card stack"><div class="flex justify-between items-center gap-2"><div><div class="s-title">Cali Link (Paired Partner)</div><div class="sub-txt">' + (window.CaliLink && window.CaliLink.isPaired() ? ("Connected with " + esc((b.workspace.cali_link && b.workspace.cali_link.partnerName) || "Partner") + " • E2EE") : "Encrypted Cali-to-Cali messaging, live presence &amp; shared list") + '</div></div><button id="btn-open-cali-link" type="button" class="btn btn-sm btn-primary shrink-0">' + (window.CaliLink && window.CaliLink.isPaired() ? "Open" : "Set Up") + '</button></div></div>',
         '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Cloud Sync (Android &harr; iPhone)</div><div class="sub-txt">Syncs your encrypted backup via a private GitHub Gist</div></div></div><input id="gs-tok" type="text" autocomplete="off" data-1p-ignore="true" class="inp inp-sm secret-masked" value="' + esc((b.keys.gistSync && b.keys.gistSync.token) || "") + '" placeholder="GitHub Token (gist scope)" /><input id="gs-id" class="inp inp-sm" value="' + esc((b.keys.gistSync && b.keys.gistSync.gistId) || "") + '" placeholder="Gist ID (auto-filled after first upload)" /><div class="grid-2"><button id="btn-gist-push" type="button" class="btn btn-sm btn-primary">Upload Sync</button><button id="btn-gist-pull" type="button" class="btn btn-sm btn-soft">Pull Sync</button></div></div>',
         '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Private Backup</div><div class="sub-txt">Encrypted locally on your device</div></div><span class="pill pill-ok">Protected</span></div><div class="grid-2"><label class="btn btn-primary">Restore Backup<input id="inp-v-import" type="file" accept=".json" class="hidden" /></label><button id="btn-v-export" type="button" class="btn">Save Backup</button></div><div class="grid-2"><label class="btn btn-sm">Compare Backup<input id="inp-v-diff" type="file" accept=".json" class="hidden" /></label><button id="btn-v-rot" type="button" class="btn btn-sm">Change Passcode</button></div></div>',
-        '<div class="card stack">' + (!isPwa ? '<div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '<div class="sub-txt">Tip: Save your passcode in Passwords for 1-tap Face ID unlock.</div>') + (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:0.75rem;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : '') + '<div class="grid-2" style="padding-top:6px;"><button id="btn-hb-now" type="button" class="btn btn-sm btn-soft">Run Heartbeat Check</button><button id="btn-diag-copy" type="button" class="btn btn-sm">Copy Diagnostics</button></div><div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div><div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.6.1 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div></div>'
+        '<div class="card stack">' + (!isPwa ? '<div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '<div class="sub-txt">Tip: Save your passcode in Passwords for 1-tap Face ID unlock.</div>') + (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:0.75rem;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : '') + '<div class="grid-2" style="padding-top:6px;"><button id="btn-hb-now" type="button" class="btn btn-sm btn-soft">Run Heartbeat Check</button><button id="btn-diag-copy" type="button" class="btn btn-sm">Copy Diagnostics</button></div><div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div>' + (!isPwa ? '<div class="stack" style="gap:4px;padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">In-App Update URL (Vercel)</span><div class="flex gap-15"><input id="inp-ota-url" class="inp inp-sm flex-1" value="' + esc((p.otaBaseUrl) || "https://cali-ai-journal.vercel.app") + '" placeholder="https://your-cali.vercel.app" /><button id="btn-save-ota-url" type="button" class="btn btn-sm shrink-0">Save</button></div></div>' : '') + '<div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.6.2 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div></div>'
       ].join("");
     }
     const setTabs = isPwa ? [["look", "Look"], ["ai", "AI"], ["privacy", "Privacy"]] : [["look", "Look"], ["ai", "AI"], ["devices", "Devices"], ["privacy", "Privacy"]];
@@ -1337,20 +1337,39 @@
     if ($("btn-hb-now")) $("btn-hb-now").addEventListener("click", async () => { toast("Checking proactive heartbeat on K1-K4..."); const r = await window.CaliBrain.runProactiveHeartbeat({ force: true }); toast(r.status === "nudge" ? ("New note on Home: " + r.card.title) : ("All quiet (" + (r.reason || "nothing urgent") + ")")); render(); });
     if ($("btn-v-lock")) $("btn-v-lock").addEventListener("click", () => openConfirmSheet("Lock Cali now?", "You will need Fingerprint, Face ID, or your passcode to unlock.", "Lock Cali", async () => { lockNow(); }));
     if ($("btn-v-onboard")) $("btn-v-onboard").addEventListener("click", () => openConfirmSheet("Replay onboarding?", "This will lock your current session and start the welcome interview.", "Replay Intro", async () => { st.authMode = "onboard"; resetInterview(); window.CaliVault.lock(); render(); }));
+    if ($("btn-save-ota-url")) $("btn-save-ota-url").addEventListener("click", async () => { b.profile.prefs.otaBaseUrl = ($("inp-ota-url").value || "").trim() || "https://cali-ai-journal.vercel.app"; await window.CaliVault.seal({ skipDiskSync: true }); toast("Update URL saved"); });
     if ($("btn-upd-chk")) $("btn-upd-chk").addEventListener("click", async () => {
-      toast("Checking for updates...");
+      toast("Checking for in-app updates...");
       try {
-        const u = await window.CaliBrain.checkGithubReleaseUpdate(APP_VERSION);
-        if (u && u.hasUpdate) {
-          openConfirmSheet(
-            "Update Available (v" + u.latestVersion + ")",
-            "A newer Cali build (v" + u.latestVersion + ") is ready. Download the APK now to update in place?",
-            "Download APK",
-            async () => { await window.CaliBrain.openUrlNative(u.releaseUrl); }
-          );
-        } else {
+        const u = await window.CaliBrain.checkHybridUpdate(APP_VERSION);
+        if (!u || !u.hasUpdate) {
           toast((u && u.note) || ('You are on Cali v' + APP_VERSION));
+          return;
         }
+        const opts = [];
+        if (u.hasWebOta) opts.push({ value: "web_ota", label: "Install In-App Now (v" + u.latestVersion + " • ~3s)" });
+        if (u.hasNativeUpdate && u.nativeAssetUrl) {
+          opts.push({ value: "native_dl", label: isIos ? ("Download IPA v" + u.latestNativeVersion + " & Share to ESign") : ("Download APK v" + u.latestNativeVersion + " to Downloads") });
+        } else if (u.hasNativeUpdate) {
+          opts.push({ value: "need_token", label: "Native v" + u.latestNativeVersion + " (Save GitHub Token in Cloud Sync to download)" });
+        }
+        openCodedPicker("Update Available (v" + u.latestVersion + ")", opts, "", async (choice) => {
+          if (choice === "web_ota") {
+            toast("Downloading & verifying SHA-256 update...");
+            try {
+              await window.CaliBrain.installWebOtaNow(u);
+              toast("Updated to v" + u.latestVersion + "! Reloading...");
+            } catch (err) { toast(err.message); }
+          } else if (choice === "native_dl") {
+            toast(isIos ? "Downloading IPA..." : "Downloading APK to Downloads...");
+            try {
+              const r = await window.CaliBrain.downloadNativeUpdateInApp(u);
+              toast(isIos ? "IPA ready — choose ESign in Share Sheet" : ("Saved to " + r.path + " — tap in Files to install"));
+            } catch (err) { toast(err.message); }
+          } else if (choice === "need_token") {
+            toast("Add your GitHub token under Settings -> Privacy -> Cloud Sync");
+          }
+        });
       } catch (e) { toast(e.message); }
     });
   }

@@ -4366,3 +4366,147 @@
   };
 })();
 
+/* CALI_V162_HYBRID_INAPP_UPDATER */
+(function () {
+  "use strict";
+  const B = window.CaliBrain;
+  if (!B) return;
+
+  function getPlugins() {
+    return (window.Capacitor && window.Capacitor.Plugins) ? window.Capacitor.Plugins : {};
+  }
+
+  function isNewerSemver(cur, latest) {
+    const a = String(cur || "0.0.0").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+    const b = String(latest || "0.0.0").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+    for (let i = 0; i < 3; i++) {
+      if ((b[i] || 0) > (a[i] || 0)) return true;
+      if ((b[i] || 0) < (a[i] || 0)) return false;
+    }
+    return false;
+  }
+
+  B.checkHybridUpdate = async function (curVer) {
+    const cur = String(curVer || "1.6.2").replace(/^v/i, "");
+    const brain = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    const cap = window.Capacitor || {};
+    const isIosPlat = (typeof cap.getPlatform === "function" && cap.getPlatform() === "ios") || /iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const { CaliNative } = getPlugins();
+
+    let activeWebVer = cur;
+    if (CaliNative && CaliNative.getActiveWebOta) {
+      try {
+        const otaSt = await CaliNative.getActiveWebOta();
+        if (otaSt && otaSt.active && otaSt.version) activeWebVer = otaSt.version;
+      } catch {}
+    }
+
+    const rawBase = (brain && brain.profile && brain.profile.prefs && brain.profile.prefs.otaBaseUrl) || "https://cali-ai-journal.vercel.app";
+    const otaBaseUrl = String(rawBase).trim().replace(/\/+$/, "");
+    const ghToken = (brain && brain.keys && ((brain.keys.gistSync && brain.keys.gistSync.token) || brain.keys.github_pat)) || "";
+
+    const out = {
+      ok: true,
+      currentVersion: cur,
+      activeWebVersion: activeWebVer,
+      latestVersion: activeWebVer,
+      hasUpdate: false,
+      hasWebOta: false,
+      otaManifest: null,
+      otaBaseUrl,
+      hasNativeUpdate: false,
+      latestNativeVersion: cur,
+      nativeAssetUrl: "",
+      nativeFilename: "",
+      releaseUrl: "https://github.com/markolybrx/cali-ai-journal/releases/latest",
+      hasGhToken: Boolean(ghToken && String(ghToken).trim()),
+      note: "You are on the latest version (v" + activeWebVer + ")."
+    };
+
+    // 1. Check Public Vercel Web OTA Manifest (fast, never 404s on private repo!)
+    try {
+      const mRes = await fetch(otaBaseUrl + "/ota-manifest.json?t=" + Date.now(), { cache: "no-store" });
+      if (mRes.ok) {
+        const manifest = await mRes.json();
+        const webVer = String(manifest.version || cur).replace(/^v/i, "");
+        if (isNewerSemver(activeWebVer, webVer) && Array.isArray(manifest.files) && manifest.files.length) {
+          out.hasWebOta = true;
+          out.hasUpdate = true;
+          out.latestVersion = webVer;
+          out.otaManifest = manifest;
+          out.note = "In-app update v" + webVer + " is ready to install right now.";
+        }
+        const natVer = String(manifest.nativeVersion || webVer).replace(/^v/i, "");
+        if (isNewerSemver(cur, natVer)) {
+          out.latestNativeVersion = natVer;
+          out.hasNativeUpdate = true;
+        }
+      }
+    } catch {}
+
+    // 2. Check GitHub Releases API (with token if saved -> finds exact .apk or .ipa asset!)
+    try {
+      const headers = { Accept: "application/vnd.github+json" };
+      if (ghToken && String(ghToken).trim()) headers["Authorization"] = "Bearer " + String(ghToken).trim();
+      const gRes = await fetch("https://api.github.com/repos/markolybrx/cali-ai-journal/releases/latest", { headers });
+      if (gRes.ok) {
+        const rel = await gRes.json();
+        const relVer = String(rel.tag_name || rel.name || cur).replace(/^v/i, "");
+        const extRx = isIosPlat ? /\.ipa$/i : /\.apk$/i;
+        const asset = Array.isArray(rel.assets) ? rel.assets.find((a) => extRx.test(a.name || "")) : null;
+        if (isNewerSemver(cur, relVer)) {
+          out.hasNativeUpdate = true;
+          out.hasUpdate = true;
+          out.latestNativeVersion = relVer;
+          if (isNewerSemver(out.latestVersion, relVer)) out.latestVersion = relVer;
+          if (asset) {
+            out.nativeAssetUrl = (ghToken && String(ghToken).trim()) ? asset.url : asset.browser_download_url;
+            out.nativeFilename = asset.name;
+          }
+          out.releaseUrl = (asset && asset.browser_download_url) || rel.html_url || out.releaseUrl;
+          if (!out.hasWebOta) out.note = "Native app update v" + relVer + " is available.";
+        }
+      }
+    } catch {}
+
+    return out;
+  };
+
+  // Alias legacy method so any caller gets the upgraded hybrid check
+  B.checkGithubReleaseUpdate = B.checkHybridUpdate;
+
+  B.installWebOtaNow = async function (updateInfo) {
+    const { CaliNative } = getPlugins();
+    if (!CaliNative || !CaliNative.applyWebOtaBundle) {
+      throw new Error("In-app Web OTA requires the installed Android or iPhone app.");
+    }
+    if (!updateInfo || !updateInfo.otaManifest) throw new Error("No Web OTA manifest loaded.");
+    const res = await CaliNative.applyWebOtaBundle({
+      version: updateInfo.otaManifest.version,
+      baseUrl: updateInfo.otaBaseUrl,
+      filesJson: JSON.stringify(updateInfo.otaManifest.files)
+    });
+    if (!res || !res.ok) throw new Error((res && res.error) || "Web OTA install failed.");
+    return res;
+  };
+
+  B.downloadNativeUpdateInApp = async function (updateInfo) {
+    const { CaliNative } = getPlugins();
+    const brain = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    const ghToken = (brain && brain.keys && ((brain.keys.gistSync && brain.keys.gistSync.token) || brain.keys.github_pat)) || "";
+    if (!updateInfo || !updateInfo.nativeAssetUrl) {
+      throw new Error("Save your GitHub token in Settings -> Privacy -> Cloud Sync so Cali can download from your private release.");
+    }
+    if (!CaliNative || !CaliNative.downloadReleaseAsset) {
+      throw new Error("Native binary downloader requires the installed Android or iPhone app.");
+    }
+    const res = await CaliNative.downloadReleaseAsset({
+      url: updateInfo.nativeAssetUrl,
+      filename: updateInfo.nativeFilename || ("cali-v" + updateInfo.latestNativeVersion + ".bin"),
+      token: String(ghToken || "").trim()
+    });
+    if (!res || !res.ok) throw new Error((res && res.error) || "Download failed.");
+    return res;
+  };
+})();
+
