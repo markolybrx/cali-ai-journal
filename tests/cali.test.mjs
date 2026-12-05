@@ -249,3 +249,14 @@ test('v1.6.3 Guardrails: Logo 06 notification icon, Verbatim Emoji-Free Cali Lin
   assert.equal(app.includes('drawVoiceOverlayCustom'), true, 'Voice Overlay must support Floating Bars & Edge Halo');
   assert.equal(app.includes('btn-pick-wstyle'), true, 'All 11 theme-adaptive Home Widget styles must be selectable');
 });
+
+test('v1.6.4 Guardrails: Android cali_widget_btn.xml present, iOS WidgetKit Extension wired & in-app widget picker hidden on iPhone', () => {
+  const patchAndroid = fs.readFileSync(path.join(root, 'scripts', 'patch-android.mjs'), 'utf8');
+  const patchIos = fs.readFileSync(path.join(root, 'scripts', 'patch-ios.mjs'), 'utf8');
+  const ipaWf = fs.readFileSync(path.join(root, '.github', 'workflows', 'build-ipa.yml'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'www', 'app.js'), 'utf8');
+  assert.equal(patchAndroid.includes('cali_widget_btn.xml'), true, 'Android cali_widget_btn.xml drawable must be generated');
+  assert.equal(patchIos.includes('CaliWidgetBundle'), true, 'iOS WidgetKit bundle must be generated');
+  assert.equal(ipaWf.includes('CaliWidgetExtension'), true, 'build-ipa.yml must embed CaliWidgetExtension.appex');
+  assert.equal(app.includes('!isPwa && !isIos'), true, 'In-app widget picker must be hidden on iPhone');
+});
