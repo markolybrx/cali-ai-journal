@@ -121,3 +121,14 @@ test('v1.4.3 Guardrails: Routines Edit/Delete, No duplicate Look swatches, Fast 
   assert.equal(brain.includes('motion_state'), true, 'Motion state (driving/walking/stationary) must be tracked');
   assert.equal(patchAndroid.includes('com.spotify.music.metadatachanged'), true, 'Play-Protect-safe Spotify metadata broadcast receiver must be present');
 });
+
+test('v1.5.0 Guardrails: Lock Screen version not literal, Cali Core animation, Live AI Onboarding & Proactive Heartbeat', () => {
+  const app = fs.readFileSync(path.join(root, 'www', 'app.js'), 'utf8');
+  const brain = fs.readFileSync(path.join(root, 'www', 'brain.js'), 'utf8');
+  assert.equal(app.includes('v" + APP_VERSION'), false, 'Lock screen must NOT print literal APP_VERSION string');
+  assert.equal(app.includes('st.visualStyle === "calicore"'), true, 'Cali Core 4th living animation must be present');
+  assert.equal(app.includes('runLiveOnboardingTurn'), true, 'Live AI Interview Onboarding must be wired');
+  assert.equal(brain.includes('runProactiveHeartbeat'), true, 'Silent-by-default [quiet] Heartbeat must be present');
+  assert.equal(brain.includes('recordDeclinedSuggestion'), true, 'Decline learning must be present');
+  assert.equal(brain.includes('generateSanitizedDiagnostics'), true, 'Sanitized diagnostics export must be present');
+});

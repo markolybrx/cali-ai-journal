@@ -328,7 +328,7 @@
         prefs: {
           theme: typeof pref.theme === "string" ? pref.theme : "stenn",
           accent: typeof pref.accent === "string" ? pref.accent : "violet",
-          visualStyle: ["ferrofluid", "chladni", "horizon"].includes(pref.visualStyle) ? pref.visualStyle : "ferrofluid",
+          visualStyle: ["ferrofluid", "chladni", "horizon", "calicore"].includes(pref.visualStyle) ? pref.visualStyle : "ferrofluid",
           paletteId: typeof pref.paletteId === "string" && pref.paletteId.trim() ? pref.paletteId.trim() : "stenn",
           quietHours: Boolean(pref.quietHours),
           autoLockSec: Number.isFinite(Number(pref.autoLockSec)) ? Number(pref.autoLockSec) : 0,
@@ -923,6 +923,56 @@
     const env = JSON.parse(fileObj.content);
     await V.unlock(passphrase, env);
     return { ok: true, updatedAt: env.updated_at || "" };
+  };
+})();
+
+/* CALI_V150_VAULT */
+(function () {
+  "use strict";
+  const V = window.CaliVault;
+  if (!V) return;
+
+  function ensureV150Schema(brain) {
+    if (!brain || typeof brain !== "object") return brain;
+    brain.profile = brain.profile || {};
+    brain.profile.prefs = brain.profile.prefs || {};
+    const pr = brain.profile.prefs;
+    if (typeof pr.heartbeatEnabled !== "boolean") pr.heartbeatEnabled = true;
+    if (typeof pr.heartbeatStartHr !== "number") pr.heartbeatStartHr = 7;
+    if (typeof pr.heartbeatEndHr !== "number") pr.heartbeatEndHr = 22;
+    if (!["ferrofluid", "chladni", "horizon", "calicore"].includes(pr.visualStyle)) pr.visualStyle = "ferrofluid";
+
+    brain.self_model = brain.self_model || {};
+    if (!Array.isArray(brain.self_model.declined_patterns)) brain.self_model.declined_patterns = [];
+    if (typeof brain.self_model.owner_summary !== "string") brain.self_model.owner_summary = "";
+    if (!brain.self_model.last_heartbeat_at) brain.self_model.last_heartbeat_at = null;
+
+    brain.memory_core = brain.memory_core || { nodes: [], edges: [], standing_rules: [] };
+    if (!Array.isArray(brain.memory_core.experiences)) brain.memory_core.experiences = [];
+    if (!Array.isArray(brain.memory_core.archived_nodes)) brain.memory_core.archived_nodes = [];
+    for (const n of (brain.memory_core.nodes || [])) {
+      if (n && !n.valid_from) n.valid_from = n.created_at || n.updated_at || new Date().toISOString();
+    }
+
+    brain.workspace = brain.workspace || {};
+    if (!Array.isArray(brain.workspace.scheduled_tasks)) brain.workspace.scheduled_tasks = [];
+    if (typeof brain.workspace.proactive_card === "undefined") brain.workspace.proactive_card = null;
+    for (const c of (brain.workspace.chats || [])) {
+      if (c && typeof c.compressed_summary !== "string") c.compressed_summary = "";
+    }
+    return brain;
+  }
+
+  const prevInit = V.initialize.bind(V);
+  const prevUnlock = V.unlock.bind(V);
+  const prevSeal = V.seal.bind(V);
+
+  V.initialize = async function (pass, seed) { return ensureV150Schema(await prevInit(pass, seed)); };
+  V.unlock = async function (pass, env) { return ensureV150Schema(await prevUnlock(pass, env)); };
+  V.seal = async function (opts) {
+    const b = V.getBrain();
+    if (b) ensureV150Schema(b);
+    return await prevSeal(opts);
   };
 })();
 

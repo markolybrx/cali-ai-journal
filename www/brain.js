@@ -2199,6 +2199,8 @@
       const contextHeader = JSON.stringify({
         user_name: brain.profile.userName || null,
         style_notes: (brain.self_model && brain.self_model.style_notes) || "Warm & concise",
+        owner_summary: (brain.self_model && brain.self_model.owner_summary) || "",
+        thread_summary: (window.CaliVault.getActiveChat && window.CaliVault.getActiveChat() && window.CaliVault.getActiveChat().compressed_summary) || "",
         language_guidance: B.getLanguageGuidance ? B.getLanguageGuidance(brain) : "Respond in English.",
         platform,
         environment: o.environment || "private",
@@ -2251,14 +2253,20 @@
           if (textParts.length) finalMessage = textParts.join("\n\n");
           if (!fnCalls.length) break;
 
-          const fnResponses = [];
           let builtProjectTitle = "";
-          for (const fcPart of fnCalls) {
+          const settled = await Promise.allSettled(fnCalls.map(async (fcPart) => {
             const fc = fcPart.functionCall;
             const res = await executeNativeChatTool(fc.name, fc.args || {}, brain);
-            if (res && res.label) executed.push(res.label);
-            if (fc.name === "build_project_or_game" && res && res.result && res.result.ok) { builtProjectTitle = res.result.title || "your project"; }
-            fnResponses.push({ functionResponse: { name: fc.name, response: (res && res.result) || { ok: true } } });
+            return { fc, res };
+          }));
+          const fnResponses = [];
+          for (const item of settled) {
+            if (item.status === "fulfilled") {
+              const { fc, res } = item.value;
+              if (res && res.label) executed.push(res.label);
+              if (fc.name === "build_project_or_game" && res && res.result && res.result.ok) { builtProjectTitle = res.result.title || "your project"; }
+              fnResponses.push({ functionResponse: { name: fc.name, response: (res && res.result) || { ok: true } } });
+            }
           }
           /* CALI_V143_FAST_BUILD_EXIT */ if (builtProjectTitle) { finalMessage = "Built **" + builtProjectTitle + "** and opened it in Live Preview."; break; }
           contents.push({ role: "user", parts: fnResponses });
@@ -2724,6 +2732,403 @@
       await window.CaliVault.seal({ skipDiskSync: true });
     }
     return { ok: true, location: loc };
+  };
+})();
+
+/* CALI_V150_PROACTIVE_AUTONOMY */
+(function () {
+  "use strict";
+  const B = window.CaliBrain;
+  if (!B) return;
+
+  function uid(prefix) { return prefix + "_" + Math.random().toString(36).slice(2, 10); }
+
+  function getWorkerKey(brain) {
+    if (!brain || !brain.keys || !Array.isArray(brain.keys.pool)) return "";
+    const k0 = String(brain.keys.K0 || "").trim();
+    return brain.keys.pool.map((k) => String(k || "").trim()).find((k) => k && k !== k0) || "";
+  }
+
+  async function callWorkerGemini(brain, sysPrompt, userText, opts) {
+    const o = opts || {};
+    const key = o.allowPrimaryFallback
+      ? (getWorkerKey(brain) || String((brain && brain.keys && brain.keys.K0) || "").trim())
+      : getWorkerKey(brain);
+    if (!key) throw new Error("No worker key available (K0 protected).");
+    const mod = (brain && brain.profile && brain.profile.models) || {};
+    const model = o.model || mod.chatSecondary || mod.chatPrimary || "gemini-2.5-flash-lite";
+    const ctrl = new AbortController();
+    const tm = setTimeout(() => ctrl.abort(), o.timeoutMs || 18000);
+    try {
+      const body = {
+        contents: [{ role: "user", parts: [{ text: String(userText || "") }] }],
+        generationConfig: {
+          temperature: o.temperature ?? 0.35,
+          maxOutputTokens: o.maxTokens || 800
+        }
+      };
+      if (sysPrompt) body.systemInstruction = { parts: [{ text: sysPrompt }] };
+      if (o.json) body.generationConfig.responseMimeType = "application/json";
+      const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify(body),
+        signal: ctrl.signal
+      });
+      clearTimeout(tm);
+      if (!res.ok) throw new Error("Worker HTTP " + res.status);
+      const data = await res.json();
+      const raw = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+      if (!raw) throw new Error("Empty worker response");
+      return o.json ? JSON.parse(raw.replace(/^\`\`\`json\s*/i, "").replace(/\`\`\`\s*$/i, "").trim()) : raw;
+    } finally {
+      clearTimeout(tm);
+    }
+  }
+
+  // --- 1. TEMPORAL MEMORY ARCHIVING (valid_from / valid_until) ---
+  const origUpsertMem = B.upsertMemoryInBrain;
+  if (typeof origUpsertMem === "function") {
+    B.upsertMemoryInBrain = function (brain, op) {
+      if (brain && brain.memory_core && op && op.key) {
+        const existing = (brain.memory_core.nodes || []).find((n) => n && n.key === op.key);
+        if (existing && String(existing.value || "").trim() !== String(op.value || "").trim()) {
+          brain.memory_core.archived_nodes = Array.isArray(brain.memory_core.archived_nodes) ? brain.memory_core.archived_nodes : [];
+          brain.memory_core.archived_nodes.unshift({
+            key: existing.key,
+            category: existing.category,
+            value: existing.value,
+            valid_from: existing.valid_from || existing.created_at || new Date().toISOString(),
+            valid_until: new Date().toISOString()
+          });
+          brain.memory_core.archived_nodes = brain.memory_core.archived_nodes.slice(0, 60);
+        }
+      }
+      const node = origUpsertMem(brain, op);
+      if (node && !node.valid_from) node.valid_from = new Date().toISOString();
+      return node;
+    };
+  }
+
+  // --- 2. SILENT-BY-DEFAULT [quiet] PROACTIVE HEARTBEAT (K1-K4 ONLY) ---
+  B.runProactiveHeartbeat = async function (opts) {
+    const o = opts || {};
+    const brain = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    if (!brain || navigator.onLine === false) return { status: "quiet", reason: "offline" };
+    const pr = (brain.profile && brain.profile.prefs) || {};
+    if (!o.force && (pr.heartbeatEnabled === false || pr.quietHours)) return { status: "quiet", reason: "quiet_hours" };
+
+    const hr = new Date().getHours();
+    const startHr = Number.isFinite(pr.heartbeatStartHr) ? pr.heartbeatStartHr : 7;
+    const endHr = Number.isFinite(pr.heartbeatEndHr) ? pr.heartbeatEndHr : 22;
+    if (!o.force && (hr < startHr || hr >= endHr)) return { status: "quiet", reason: "outside_active_hours" };
+
+    const lastAt = brain.self_model && brain.self_model.last_heartbeat_at ? new Date(brain.self_model.last_heartbeat_at).getTime() : 0;
+    if (!o.force && lastAt && (Date.now() - lastAt) < 90 * 60 * 1000) return { status: "quiet", reason: "cooldown" };
+
+    // Strictly K1-K4 only — never touch K0!
+    if (!getWorkerKey(brain)) return { status: "quiet", reason: "no_worker_key" };
+
+    try {
+      const wx = await B.fetchWeatherAndCalamity(brain.profile.location || {}).catch(() => ({ weather: null, calamity: { active: false } }));
+      const openTasks = (brain.workspace.tasks || []).filter((t) => !t.done && t.kind !== "note").slice(0, 6).map((t) => ({ text: t.text, due: t.due_at }));
+      const declined = (brain.self_model.declined_patterns || []).slice(0, 12);
+      const langRule = B.getLanguageGuidance ? B.getLanguageGuidance(brain) : "Respond in English.";
+      const sys = [
+        "You are Cali's Silent-by-Default Proactive Heartbeat.",
+        "90% of the time you should stay SILENT by returning {\"status\":\"quiet\"}.",
+        "ONLY return {\"status\":\"nudge\",\"category\":\"weather|task|goal|wellbeing\",\"title\":\"short headline\",\"body\":\"1 crisp sentence\",\"action_label\":\"optional 2-word button\",\"action_prompt\":\"optional chat prompt\"} if there is a genuinely useful, timely reason (e.g., rain/storm shift, urgent open task, or clear focus check-in).",
+        "NEVER suggest anything matching declined_patterns. " + langRule
+      ].join(" ");
+
+      const out = await callWorkerGemini(brain, sys, JSON.stringify({
+        user_name: brain.profile.userName || "",
+        clock: B.getLocalTimeContext ? B.getLocalTimeContext() : {},
+        weather: wx.weather,
+        calamity: wx.calamity && wx.calamity.active ? wx.calamity.headline : null,
+        open_tasks: openTasks,
+        active_focus: (brain.self_model && brain.self_model.active_focus) || [],
+        declined_patterns: declined
+      }), { json: true, maxTokens: 320, timeoutMs: 14000 });
+
+      brain.self_model.last_heartbeat_at = new Date().toISOString();
+      if (out && out.status === "nudge" && out.title) {
+        brain.workspace.proactive_card = {
+          id: uid("hb"),
+          category: String(out.category || "general"),
+          title: String(out.title).slice(0, 80),
+          body: String(out.body || "").slice(0, 180),
+          action_label: String(out.action_label || "").slice(0, 28),
+          action_prompt: String(out.action_prompt || "").slice(0, 160),
+          created_at: new Date().toISOString()
+        };
+        await window.CaliVault.seal({ skipDiskSync: true });
+        return { status: "nudge", card: brain.workspace.proactive_card };
+      }
+      await window.CaliVault.seal({ skipDiskSync: true });
+      return { status: "quiet" };
+    } catch {
+      return { status: "quiet", reason: "error" };
+    }
+  };
+
+  // --- 3. DECLINE LEARNING (ZERO-NAGGING PROACTIVITY) ---
+  B.recordDeclinedSuggestion = async function (card, reason) {
+    const brain = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    if (!brain) return;
+    brain.self_model.declined_patterns = Array.isArray(brain.self_model.declined_patterns) ? brain.self_model.declined_patterns : [];
+    if (card && card.title) {
+      brain.self_model.declined_patterns.unshift({
+        category: card.category || "general",
+        title: String(card.title).slice(0, 60),
+        reason: String(reason || "dismissed"),
+        at: new Date().toISOString()
+      });
+      brain.self_model.declined_patterns = brain.self_model.declined_patterns.slice(0, 25);
+    }
+    brain.workspace.proactive_card = null;
+    await window.CaliVault.seal();
+  };
+
+  // --- 4. PLAIN-LANGUAGE SCHEDULED TASKS (NATURAL-LANGUAGE CRON) ---
+  B.addScheduledTask = async function (input) {
+    const brain = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    if (!brain) throw new Error("Unlock Cali first.");
+    const a = input || {};
+    const task = {
+      id: uid("sch"),
+      label: String(a.label || a.prompt || "Scheduled Check").trim().slice(0, 60),
+      time_hhmm: /^\d{1,2}:\d{2}$/.test(String(a.time_hhmm || "")) ? String(a.time_hhmm).padStart(5, "0") : "08:00",
+      days: String(a.days || "daily").toLowerCase(), // daily | weekdays | weekends | mon,wed,fri
+      prompt: String(a.prompt || a.label || "Check my weather and open tasks").trim(),
+      enabled: true,
+      last_run_date: "",
+      created_at: new Date().toISOString()
+    };
+    brain.workspace.scheduled_tasks = Array.isArray(brain.workspace.scheduled_tasks) ? brain.workspace.scheduled_tasks : [];
+    brain.workspace.scheduled_tasks.unshift(task);
+    await window.CaliVault.seal();
+    return task;
+  };
+
+  B.evaluateScheduledTasks = async function () {
+    const brain = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    if (!brain || navigator.onLine === false || !getWorkerKey(brain)) return [];
+    const list = Array.isArray(brain.workspace.scheduled_tasks) ? brain.workspace.scheduled_tasks : [];
+    if (!list.length) return [];
+    const now = new Date();
+    const todayStr = now.toISOString().slice(0, 10);
+    const dow = now.getDay(); // 0=Sun..6=Sat
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    const ran = [];
+
+    for (const s of list) {
+      if (!s || !s.enabled || s.last_run_date === todayStr) continue;
+      if (s.days === "weekdays" && (dow === 0 || dow === 6)) continue;
+      if (s.days === "weekends" && dow >= 1 && dow <= 5) continue;
+      const parts = String(s.time_hhmm || "08:00").split(":");
+      const targetMin = (parseInt(parts[0], 10) || 8) * 60 + (parseInt(parts[1], 10) || 0);
+      if (nowMin < targetMin || nowMin > targetMin + 180) continue;
+
+      s.last_run_date = todayStr;
+      try {
+        const langRule = B.getLanguageGuidance ? B.getLanguageGuidance(brain) : "Respond in English.";
+        const reply = await callWorkerGemini(
+          brain,
+          "You are Cali executing a user's scheduled briefing. Be concise (2-4 crisp lines). " + langRule,
+          "Scheduled Task: " + s.prompt + "\nContext: " + JSON.stringify({ clock: B.getLocalTimeContext ? B.getLocalTimeContext() : {}, location: brain.profile.location && brain.profile.location.label, open_tasks: (brain.workspace.tasks || []).filter((t) => !t.done && t.kind !== "note").slice(0, 6).map((t) => t.text) }),
+          { maxTokens: 350, timeoutMs: 16000 }
+        );
+        brain.workspace.proactive_card = {
+          id: uid("schrun"),
+          category: "schedule",
+          title: s.label,
+          body: String(reply).slice(0, 220),
+          action_label: "Open Chat",
+          action_prompt: s.prompt,
+          created_at: new Date().toISOString()
+        };
+        ran.push({ id: s.id, label: s.label, reply });
+      } catch {}
+    }
+    if (ran.length) await window.CaliVault.seal();
+    return ran;
+  };
+
+  // --- 5. ADAPTIVE THREAD COMPRESSION + CURATED OWNER PROFILE (K1-K4 ONLY) ---
+  B.compressLongThread = async function (threadId) {
+    const brain = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    if (!brain || navigator.onLine === false || !getWorkerKey(brain)) return false;
+    const th = (brain.workspace.chats || []).find((c) => c.id === threadId) || (window.CaliVault.getActiveChat && window.CaliVault.getActiveChat());
+    if (!th || !Array.isArray(th.messages) || th.messages.length < 16) return false;
+    const older = th.messages.slice(0, -8).map((m) => (m.role === "user" ? "User: " : "Cali: ") + String(m.text || "").slice(0, 220)).join("\n");
+    try {
+      const summary = await callWorkerGemini(
+        brain,
+        "Compress this older conversation history into 4-5 concise bullet points preserving key facts, decisions, and open items. Plain text only.",
+        (th.compressed_summary ? ("Prior summary:\n" + th.compressed_summary + "\n\nNewer turns:\n") : "") + older,
+        { maxTokens: 280, timeoutMs: 14000 }
+      );
+      th.compressed_summary = String(summary).trim().slice(0, 900);
+      await window.CaliVault.seal({ skipDiskSync: true });
+      return true;
+    } catch { return false; }
+  };
+
+  B.refreshOwnerProfileSummary = async function () {
+    const brain = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    if (!brain || navigator.onLine === false || !getWorkerKey(brain)) return "";
+    const nodes = (brain.memory_core && brain.memory_core.nodes) || [];
+    if (nodes.length < 3) return "";
+    try {
+      const out = await callWorkerGemini(
+        brain,
+        "Distill these personal memory nodes into a tight 6-line Owner Profile summary for Cali (name, city, key goals, preferences, style). Plain text only.",
+        nodes.slice(0, 30).map((n) => "[" + n.category + "] " + n.value).join("\n"),
+        { maxTokens: 260, timeoutMs: 14000 }
+      );
+      brain.self_model.owner_summary = String(out).trim().slice(0, 750);
+      await window.CaliVault.seal({ skipDiskSync: true });
+      return brain.self_model.owner_summary;
+    } catch { return ""; }
+  };
+
+  // --- 6. ASYNC bg: BACKGROUND DISPATCH (NON-BLOCKING ON K1-K4) ---
+  B.dispatchBackgroundTask = function (taskPrompt, onDone) {
+    const brain = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    if (!brain) return { ok: false, error: "Vault locked" };
+    const clean = String(taskPrompt || "").trim();
+    if (!clean) return { ok: false, error: "Empty task" };
+    setTimeout(async () => {
+      try {
+        const langRule = B.getLanguageGuidance ? B.getLanguageGuidance(brain) : "Respond in English.";
+        const reply = await callWorkerGemini(
+          brain,
+          "You are Cali completing an async background task for " + (brain.profile.userName || "the user") + ". Be thorough, clear, and well-structured. " + langRule,
+          clean,
+          { allowPrimaryFallback: true, maxTokens: 1600, timeoutMs: 30000 }
+        );
+        await window.CaliVault.appendChatMessage({ role: "cali", text: "Background task finished (" + clean.slice(0, 40) + "):\n\n" + reply, ctxNote: "Async bg:" });
+        if (typeof onDone === "function") onDone(reply);
+      } catch (e) {
+        await window.CaliVault.appendChatMessage({ role: "cali", text: "Background task paused: " + e.message, isError: true });
+      }
+    }, 120);
+    return { ok: true, queued: true };
+  };
+
+  // --- 7. TRUE LIVE AI INTERVIEW ONBOARDING TURN (REAL GEMINI CONVERSATION) ---
+  B.runLiveOnboardingTurn = async function (apiKey, history, userReply) {
+    const key = String(apiKey || "").trim();
+    if (!key) throw new Error("No API key provided");
+    const sys = [
+      "You are Cali meeting your new owner for the very first time in a warm, natural onboarding conversation.",
+      "Goal: Naturally learn 4 things across 3-4 short conversational turns: (1) their name, (2) their city, (3) preferred language (English, Filipino, or Taglish), and (4) how they want you to talk to them.",
+      "Keep each reply warm, human, and concise (1-2 short sentences). Ask ONLY ONE natural question per turn.",
+      "Return ONLY valid JSON: {\"reply\":\"...\",\"chips\":[\"short quick reply 1\",\"short quick reply 2\"],\"extracted\":{\"name\":\"\",\"city\":\"\",\"language\":\"\",\"tone\":\"\"},\"done\":false}.",
+      "Set done: true once you have at least their name and language/tone preference (or after 4 user turns)."
+    ].join(" ");
+    const models = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
+    let lastErr = "Could not connect to Gemini.";
+    for (const model of models) {
+      const ctrl = new AbortController();
+      const tm = setTimeout(() => ctrl.abort(), 16000);
+      try {
+        const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: sys }] },
+            contents: [{ role: "user", parts: [{ text: JSON.stringify({ conversation_so_far: (history || []).slice(-8), latest_user_message: String(userReply || "") }) }] }],
+            generationConfig: { temperature: 0.5, maxOutputTokens: 360, responseMimeType: "application/json" }
+          }),
+          signal: ctrl.signal
+        });
+        clearTimeout(tm);
+        if (!res.ok) { lastErr = "HTTP " + res.status; continue; }
+        const data = await res.json();
+        const raw = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+        if (!raw) continue;
+        return JSON.parse(raw.replace(/^\`\`\`json\s*/i, "").replace(/\`\`\`\s*$/i, "").trim());
+      } catch (e) {
+        clearTimeout(tm);
+        lastErr = e.message || "timeout";
+      }
+    }
+    throw new Error(lastErr);
+  };
+
+  // --- 8. 1-TAP SANITIZED DIAGNOSTICS SNAPSHOT (ZERO KEYS / ZERO MEMORIES / ZERO PASSWORDS) ---
+  B.generateSanitizedDiagnostics = function () {
+    const brain = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    const cap = window.Capacitor || {};
+    const platform = (typeof cap.isNativePlatform === "function" && cap.isNativePlatform())
+      ? (cap.getPlatform ? cap.getPlatform() : "android") : "pwa";
+    const loc = brain && brain.profile && brain.profile.location;
+    return JSON.stringify({
+      app: "Cali",
+      version: "1.5.0",
+      platform,
+      online: navigator.onLine !== false,
+      unlocked: Boolean(brain),
+      keys_configured: brain && brain.keys ? { has_k0: Boolean(brain.keys.K0), worker_count: (brain.keys.pool || []).filter(Boolean).length, emergency_on: Boolean(brain.keys.emergencyProvider && brain.keys.emergencyProvider.enabled) } : null,
+      key_health: brain && B.getKeyHealthSnapshot ? B.getKeyHealthSnapshot(brain) : [],
+      models: brain && brain.profile ? { chatPrimary: brain.profile.models.chatPrimary, coderPrimary: brain.profile.models.coderPrimary, voicePrimary: brain.profile.models.voicePrimary } : null,
+      counts: brain ? { memories: (brain.memory_core.nodes || []).length, rules: (B.getAllUserRules ? B.getAllUserRules(brain).length : 0), skills: (brain.workspace.skills || []).length, chats: (brain.workspace.chats || []).length, routines: (brain.workspace.flows || []).length, schedules: (brain.workspace.scheduled_tasks || []).length } : null,
+      location_status: loc ? { source: loc.source, motion_state: loc.motion_state || "unknown", landmarks_cached: (loc.closest_landmarks || []).length, updated_at: loc.updated_at } : null,
+      generated_at: new Date().toISOString()
+    }, null, 2);
+  };
+
+  // --- 9. REGISTER NEW v1.5.0 TOOLS (schedule_task + dispatch_background_task) & bg: PREFIX ---
+  if (Array.isArray(B.LIVE_VOICE_TOOLS) && B.LIVE_VOICE_TOOLS[0] && Array.isArray(B.LIVE_VOICE_TOOLS[0].functionDeclarations)) {
+    const decls = B.LIVE_VOICE_TOOLS[0].functionDeclarations;
+    const v15Tools = [
+      { name: "schedule_task", description: "Create a recurring plain-language scheduled task or briefing (e.g., 'Every weekday at 7:30 AM check rain & calendar').", parameters: { type: "OBJECT", properties: { label: { type: "STRING" }, time_hhmm: { type: "STRING" }, days: { type: "STRING" }, prompt: { type: "STRING" } }, required: ["label", "time_hhmm", "prompt"] } },
+      { name: "dispatch_background_task", description: "Run a heavy or long task asynchronously in the background on worker keys so the user can keep chatting immediately.", parameters: { type: "OBJECT", properties: { prompt: { type: "STRING" } }, required: ["prompt"] } }
+    ];
+    for (const t of v15Tools) {
+      if (!decls.some((d) => d.name === t.name)) decls.push(t);
+    }
+  }
+
+  const prevExecTool = B.executeVoiceTool.bind(B);
+  B.executeVoiceTool = async function (name, args) {
+    const a = args || {};
+    if (name === "schedule_task") {
+      const t = await B.addScheduledTask(a);
+      return { result: { ok: true, scheduled: t }, mutated: true, label: "Scheduled: " + t.label };
+    }
+    if (name === "dispatch_background_task" && a.prompt) {
+      B.dispatchBackgroundTask(a.prompt);
+      return { result: { ok: true, running_in_background: true }, mutated: false, label: "Running in background" };
+    }
+    return await prevExecTool(name, a);
+  };
+
+  // Intercept explicit "bg:" prefix in Chat for instant non-blocking background dispatch
+  const prevChat = B.runChatTurn.bind(B);
+  B.runChatTurn = async function (userMessage, opts) {
+    const raw = String(userMessage || "").trim();
+    if (/^bg:s*/i.test(raw)) {
+      const task = raw.replace(/^bg:s*/i, "").trim();
+      B.dispatchBackgroundTask(task);
+      return {
+        response: { status: "ok", message: "On it — running that in the background on my worker keys so we can keep chatting. I'll drop the result right here when it finishes.", suggested_replies: [] },
+        model: "Async Background (K1-K4)",
+        usedFailover: false,
+        keySlot: "WORKER",
+        executed: ["Async bg: dispatched"],
+        stagedCount: 0
+      };
+    }
+    const out = await prevChat(userMessage, opts);
+    // Quietly compress very long threads on K1-K4 in the background
+    const activeTh = window.CaliVault && window.CaliVault.getActiveChat ? window.CaliVault.getActiveChat() : null;
+    if (activeTh && activeTh.messages && activeTh.messages.length >= 16 && activeTh.messages.length % 6 === 0) {
+      B.compressLongThread(activeTh.id).catch(() => {});
+    }
+    return out;
   };
 })();
 
