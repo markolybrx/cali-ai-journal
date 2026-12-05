@@ -18,7 +18,8 @@
   function stripEmojis(str) {
     return String(str || "").replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, "").replace(/\s{2,}/g, " ").trim();
   }
-  let notifiedPacketIds = new Set();
+  let notifiedPacketIds = (() => { try { return new Set(JSON.parse(localStorage.getItem("cali_link_notified_ids") || "[]")); } catch { return new Set(); } })();
+  function rememberNotifiedId(id) { notifiedPacketIds.add(id); if (notifiedPacketIds.size > 120) { const arr = Array.from(notifiedPacketIds).slice(-80); notifiedPacketIds = new Set(arr); } try { localStorage.setItem("cali_link_notified_ids", JSON.stringify(Array.from(notifiedPacketIds))); } catch {} }
   let lastSeenCreatedAt = "";
 
   function getPlugins() {
@@ -158,6 +159,17 @@
         if (data.from && !cfg.partnerName) cfg.partnerName = String(data.from);
         changed = true;
       }
+    } else if (row.kind === "sos_clear") {
+      if (cfg.partnerPresence && cfg.partnerPresence.state === "sos") {
+        cfg.partnerPresence.state = "away";
+        cfg.partnerPresence.place = "SOS Canceled — Safe";
+        cfg.partnerPresence.ts = data.ts || Date.now();
+        changed = true;
+      }
+      if (row.sender_id !== cfg.myId && !notifiedPacketIds.has(pktId)) {
+        rememberNotifiedId(pktId);
+        emitLinkChange({ type: "incoming_alert", kind: "sos_clear", from: String(data.from || cfg.partnerName || "Partner"), text: "Canceled Emergency SOS — marked safe." });
+      }
     } else if (row.kind === "message" || row.kind === "sos") {
       cfg.messages = Array.isArray(cfg.messages) ? cfg.messages : [];
       const pktId = row.id || data.id || uid("lmsg");
@@ -179,7 +191,7 @@
           at: row.created_at || new Date(data.ts || Date.now()).toISOString()
         });
         cfg.messages = cfg.messages.slice(0, 50);
-        if (row.sender_id !== cfg.myId && !notifiedPacketIds.has(pktId)) { notifiedPacketIds.add(pktId); emitLinkChange({ type: "incoming_alert", kind: row.kind, from: String(data.from || cfg.partnerName || "Partner"), text: stripEmojis(data.text || "") }); }
+        if (row.sender_id !== cfg.myId && !notifiedPacketIds.has(pktId)) { rememberNotifiedId(pktId); emitLinkChange({ type: "incoming_alert", kind: row.kind, from: String(data.from || cfg.partnerName || "Partner"), text: stripEmojis(data.text || "") }); }
         if (row.kind === "sos" && data.exact_address) {
           cfg.partnerPresence = Object.assign({}, cfg.partnerPresence || {}, {
             from: data.from || cfg.partnerName || "Partner",
@@ -411,8 +423,28 @@
         motion: loc.motion_state || "unknown",
         ts: Date.now()
       });
+      cfg.sosActive = true;
+      await window.CaliVault.seal({ skipDiskSync: true });
       emitLinkChange({ type: "sos_sent" });
       return { ok: true, summary };
+    },
+
+    async stopEmergencySos() {
+      const b = window.CaliVault.getBrain(), cfg = getCfg();
+      if (!cfg) return { ok: false };
+      cfg.sosActive = false;
+      await window.CaliVault.seal({ skipDiskSync: true });
+      if (isReady(cfg)) {
+        await postPacket("sos_clear", {
+          id: uid("sosc"),
+          from: cfg.myName || (b && b.profile && b.profile.userName) || "Partner",
+          text: "Emergency SOS stopped — I am safe.",
+          ts: Date.now()
+        }).catch(() => {});
+        await this.publishPresence().catch(() => {});
+      }
+      emitLinkChange({ type: "sos_stopped" });
+      return { ok: true };
     },
 
     async updateSharedItem(action, itemOrId) {

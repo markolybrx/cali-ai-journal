@@ -1084,17 +1084,17 @@ body.ios-compact:not(.ios-pwa) .inp-sm {
 }
 
 /* === Cali v1.6.3 Transparent Voice Overlay Host === */
-body.voice-overlay-host,
-body.voice-overlay-host html,
-body.voice-overlay-host #app-shell {
+html.voice-overlay-host,
+html.voice-overlay-host body,
+html.voice-overlay-host #app-shell {
   background: transparent !important;
 }
-body.voice-overlay-host #app-header,
-body.voice-overlay-host #main-viewport,
-body.voice-overlay-host #bottom-nav {
+html.voice-overlay-host #app-header,
+html.voice-overlay-host #main-viewport,
+html.voice-overlay-host #bottom-nav {
   display: none !important;
 }
-body.voice-overlay-host #overlay-voice {
-  background: rgba(4, 4, 8, 0.28) !important;
+html.voice-overlay-host #overlay-voice {
+  background: rgba(4, 4, 8, 0.16) !important;
 }
 

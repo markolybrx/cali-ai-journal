@@ -388,7 +388,7 @@
         skills,
         chats,
         activeChatId,
-        cali_link: (ws.cali_link && typeof ws.cali_link === "object") ? ws.cali_link : undefined,
+        /* CALI_V166_LINK_PERSIST */ cali_link: (ws.cali_link && typeof ws.cali_link === "object") ? Object.assign({}, ws.cali_link) : undefined,
         scheduled_tasks: Array.isArray(ws.scheduled_tasks) ? ws.scheduled_tasks : [],
         proactive_card: ws.proactive_card || null
       },

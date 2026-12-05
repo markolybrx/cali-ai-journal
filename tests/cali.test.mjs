@@ -274,3 +274,16 @@ test('v1.6.5 Guardrails: iOS WidgetKit PRODUCT_NAME fix, iOS OTA cold-start rest
   assert.equal(patchAndroid.includes('android:previewLayout'), true, 'Android widgets must declare previewLayout for OS Widget Selector');
   assert.equal(brain.includes('window.CALI_APP_VERSION'), true, 'Diagnostics version must be dynamic, not hardcoded 1.5.0');
 });
+
+test('v1.6.6 Guardrails: iOS Color.clear fix, All 11 Android widgets, Stop SOS, Cali Link settings persistence & Transparent Voice Overlay', () => {
+  const patchIos = fs.readFileSync(path.join(root, 'scripts', 'patch-ios.mjs'), 'utf8');
+  const patchAndroid = fs.readFileSync(path.join(root, 'scripts', 'patch-android.mjs'), 'utf8');
+  const linkJs = fs.readFileSync(path.join(root, 'www', 'link.js'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'www', 'cali.css'), 'utf8');
+  assert.equal(patchIos.includes('.containerBackground(.clear, for: .widget)'), false, 'iOS WidgetKit must use Color.clear, not .clear');
+  assert.equal(patchIos.includes('.containerBackground(Color.clear, for: .widget)'), true, 'iOS WidgetKit must use Color.clear');
+  assert.equal(patchAndroid.includes('CaliWidget10Provider'), true, 'All 11 Android widgets must be registered');
+  assert.equal(patchAndroid.includes('launchVoiceOverlay'), true, 'Native launchVoiceOverlay method must be present');
+  assert.equal(linkJs.includes('stopEmergencySos'), true, 'Sender Stop Emergency SOS must be present');
+  assert.equal(css.includes('html.voice-overlay-host'), true, 'Transparent Voice Overlay selector must target html.voice-overlay-host');
+});
