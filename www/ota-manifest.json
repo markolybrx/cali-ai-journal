@@ -1,7 +1,7 @@
 {
-  "version": "1.6.6",
-  "nativeVersion": "1.6.6",
-  "updatedAt": "2026-12-05T23:33:28.189Z",
+  "version": "1.6.7",
+  "nativeVersion": "1.6.7",
+  "updatedAt": "2026-12-05T23:38:58.166Z",
   "files": [
     {
       "path": "index.html",
@@ -30,7 +30,7 @@
     },
     {
       "path": "app.js",
-      "sha256": "739247427c553076e4c2bfc359f8742825c7c16c16d6c7bbe29c56e355efc845",
+      "sha256": "4fb28712e3a19d8c8e113c8e2e66c7c246e82cb0037c54b52b9fc7c19ded72e9",
       "size": 232812
     },
     {
@@ -45,7 +45,7 @@
     },
     {
       "path": "version.json",
-      "sha256": "6992535dffc4d5b45d3c1a430e35793d5ee4cc6d46e24cc5e93ba699f7feb48b",
+      "sha256": "bb9073f1b9ba217b0fafc102561f9c3b1df5fd2aaa60ff192e60a7d04c58ab48",
       "size": 167
     },
     {

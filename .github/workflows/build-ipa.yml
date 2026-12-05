@@ -88,7 +88,7 @@ jobs:
       - name: Build Unsigned iOS App & Package .ipa (SideStore / AltStore Ready)
         run: |
           cd ios/App
-          xcodebuild -workspace App.xcworkspace             -scheme App             -configuration Release             -sdk iphoneos             -derivedDataPath build             CODE_SIGNING_ALLOWED=NO             CODE_SIGNING_REQUIRED=NO             CODE_SIGN_IDENTITY=""             build
+          xcodebuild -workspace App.xcworkspace             -scheme App             -configuration Release             -sdk iphoneos             -derivedDataPath build             CODE_SIGNING_ALLOWED=NO             CODE_SIGNING_REQUIRED=NO             CODE_SIGN_IDENTITY="" > /tmp/xcodebuild.log 2>&1 || { echo "=== XCODE BUILD ERRORS ==="; grep -E "error:|fatal error:" /tmp/xcodebuild.log | head -n 45; tail -n 60 /tmp/xcodebuild.log; exit 1; }             build
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/App.app Payload/App.app
           zip -qry "../../cali-v${{ steps.ver.outputs.ios_version }}.ipa" Payload

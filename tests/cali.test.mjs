@@ -287,3 +287,11 @@ test('v1.6.6 Guardrails: iOS Color.clear fix, All 11 Android widgets, Stop SOS, 
   assert.equal(linkJs.includes('stopEmergencySos'), true, 'Sender Stop Emergency SOS must be present');
   assert.equal(css.includes('html.voice-overlay-host'), true, 'Transparent Voice Overlay selector must target html.voice-overlay-host');
 });
+
+test('v1.6.7 Guardrails: Valid XML widget labels (no raw &) & valid Capacitor 6 iOS bridge calls', () => {
+  const patchAndroid = fs.readFileSync(path.join(root, 'scripts', 'patch-android.mjs'), 'utf8');
+  const patchIos = fs.readFileSync(path.join(root, 'scripts', 'patch-ios.mjs'), 'utf8');
+  assert.equal(patchAndroid.includes('Split Core & Actions'), false, 'AndroidManifest widget label must escape & as &amp;');
+  assert.equal(patchIos.includes('getServerBasePath()'), false, 'CAPBridgeProtocol does not expose getServerBasePath()');
+  assert.equal(patchIos.includes('didRestoreOta'), true, 'iOS Web OTA cold-start restore must use didRestoreOta guard');
+});
