@@ -132,3 +132,15 @@ test('v1.5.0 Guardrails: Lock Screen version not literal, Cali Core animation, L
   assert.equal(brain.includes('recordDeclinedSuggestion'), true, 'Decline learning must be present');
   assert.equal(brain.includes('generateSanitizedDiagnostics'), true, 'Sanitized diagnostics export must be present');
 });
+
+test('v1.5.1 Guardrails: K0 Orchestrator/Auditor, iOS PWA solid status bar & bottom gap fix, Chat Markdown & version.json', () => {
+  const brain = fs.readFileSync(path.join(root, 'www', 'brain.js'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'www', 'app.js'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'www', 'index.html'), 'utf8');
+  const verJson = JSON.parse(fs.readFileSync(path.join(root, 'www', 'version.json'), 'utf8'));
+  assert.equal(brain.includes('orchestrateProjectBuild'), true, 'K0 Orchestrator/Auditor must be present');
+  assert.equal(app.includes('function formatChatMarkdown'), true, 'XSS-safe Chat Markdown formatter must be present');
+  assert.equal(app.includes('--vvh-kb'), true, 'iOS keyboard-only viewport height fix must be present');
+  assert.equal(html.includes('content="black-translucent"'), false, 'iOS status bar must be solid black, not black-translucent');
+  assert.match(verJson.android, /^\d+\.\d+\.\d+$/);
+});

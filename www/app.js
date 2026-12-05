@@ -1,10 +1,10 @@
 /**
- * Cali v1.5.0 — Cross-Platform Consumer App Controller (www/app.js)
+ * Cali v1.5.1 — Cross-Platform Consumer App Controller (www/app.js)
  * Works identically on Android (.apk) and iOS (.ipa).
  */
 (function () {
   "use strict";
-  const APP_VERSION = "1.5.0";
+  const APP_VERSION = "1.5.1";
   const $ = (id) => document.getElementById(id);
   const cap = window.Capacitor || {};
   const capPlugins = cap.Plugins || {};
@@ -56,6 +56,28 @@
   let liveWs = null, micCtx = null, playCtx = null, micStream = null, micProc = null, micSink = null, nextPlay = 0, voiceReady = false, resumeHandle = "";
   let sightStream = null, sightTrack = null, sightTimer = null, sightPrevGray = null;
   let animT = 0, caliSpeakQueue = [];
+
+  
+  function formatChatMarkdown(raw) {
+    let s = esc(raw || "");
+    const blocks = [];
+    s = s.replace(/\`\`\`[a-zA-Z0-9_-]*\n?([\s\S]*?)\`\`\`/g, (_, code) => {
+      const idx = blocks.length;
+      blocks.push('<pre class="md-code-block">' + code.trim() + '</pre>');
+      return "@@CBLK" + idx + "@@";
+    });
+    s = s.replace(/\`([^\`\n]+)\`/g, '<code class="md-inline-code">$1</code>');
+    s = s.replace(/\*\*([^\*\n]+)\*\*/g, "<strong>$1</strong>");
+    s = s.replace(/(^|[^\*])\*([^\*\n]+)\*/g, "$1<em>$2</em>");
+    const lines = s.split("\n").map((ln) => {
+      const m = ln.match(/^\s*[\*\-]\s+(.+)$/);
+      if (m) return '<div class="md-bullet"><span class="md-bullet-dot">&bull;</span><span>' + m[1] + '</span></div>';
+      return ln;
+    });
+    let out = lines.join("<br/>");
+    blocks.forEach((b, i) => { out = out.replace("@@CBLK" + i + "@@", b); });
+    return out;
+  }
 
   function esc(s) { return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
   function toast(msg, opts) {
@@ -364,7 +386,7 @@
     const unlocked = window.CaliVault.isUnlocked();
     const root = $("overlay-auth");
     root.classList.toggle("hidden", unlocked);
-    if (unlocked) return;
+    if (unlocked) { root.innerHTML = ""; return; }
 
     const logoBox = '<div style="width:54px;height:54px;margin:0 auto;border-radius:16px;background:var(--pri);color:var(--ink);display:flex;align-items:center;justify-content:center;box-shadow:0 12px 32px rgba(91,70,198,0.45);"><svg width="30" height="30" viewBox="0 0 64 64" fill="none"><rect x="17" y="25" width="7" height="14" rx="3.5" fill="currentColor" opacity="0.72"/><rect x="28.5" y="15.5" width="7" height="33" rx="3.5" fill="currentColor"/><rect x="40" y="21" width="7" height="22" rx="3.5" fill="currentColor" opacity="0.9"/></svg></div>';
 
@@ -722,9 +744,9 @@
         '</div>',
         '<div class="card stack">',
         '  <div class="flex justify-between items-center"><div><div class="s-title">AI Connection</div><div class="sub-txt">K0 serves you; K1-K4 handle background work</div></div><button id="btn-key-vis" type="button" class="btn btn-sm">' + (st.showKeys ? "Hide" : "Show") + '</button></div>',
-        '  <div class="flex gap-15"><input id="inp-k0" type="' + (st.showKeys ? "text" : "password") + '" class="inp inp-sm flex-1" value="' + esc(b.keys.K0 || "") + '" placeholder="Paste your primary AI key..." /><button id="btn-save-k0" type="button" class="btn btn-sm btn-primary shrink-0">Save</button></div>',
+        '  <div class="flex gap-15"><input id="inp-k0" type="text" autocomplete="off" data-1p-ignore="true" class="inp inp-sm flex-1 ' + (st.showKeys ? "" : "secret-masked") + '" value="' + esc(b.keys.K0 || "") + '" placeholder="Paste your primary AI key..." /><button id="btn-save-k0" type="button" class="btn btn-sm btn-primary shrink-0">Save</button></div>',
         (b.keys.pool || []).map((wk, idx) => '<div class="row-item"><span class="truncate" style="font-size:0.75rem;">Backup Key ' + (idx + 1) + ": " + esc(maskKey(wk)) + '</span><button type="button" class="btn btn-sm btn-danger" data-rm-wk="' + idx + '">Remove</button></div>').join(""),
-        '  <div class="flex gap-15"><input id="inp-new-wk" type="password" class="inp inp-sm flex-1" placeholder="Optional backup key (K1-K4)..." /><button id="btn-add-wk" type="button" class="btn btn-sm shrink-0">+ Add</button></div>',
+        '  <div class="flex gap-15"><input id="inp-new-wk" type="text" autocomplete="off" data-1p-ignore="true" class="inp inp-sm flex-1 secret-masked" placeholder="Optional backup key (K1-K4)..." /><button id="btn-add-wk" type="button" class="btn btn-sm shrink-0">+ Add</button></div>',
         '  <button id="btn-det-free" type="button" class="btn btn-sm btn-soft w-full">Refresh Connection Automatically</button>',
         '</div>',
         '<div class="card stack">',
@@ -763,9 +785,9 @@
       ].join("") : "";
       body = [
         iosCard,
-        '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Cloud Sync (Android &harr; iPhone)</div><div class="sub-txt">Syncs your encrypted backup via a private GitHub Gist</div></div></div><input id="gs-tok" type="password" class="inp inp-sm" value="' + esc((b.keys.gistSync && b.keys.gistSync.token) || "") + '" placeholder="GitHub Token (gist scope)" /><input id="gs-id" class="inp inp-sm" value="' + esc((b.keys.gistSync && b.keys.gistSync.gistId) || "") + '" placeholder="Gist ID (auto-filled after first upload)" /><div class="grid-2"><button id="btn-gist-push" type="button" class="btn btn-sm btn-primary">Upload Sync</button><button id="btn-gist-pull" type="button" class="btn btn-sm btn-soft">Pull Sync</button></div></div>',
+        '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Cloud Sync (Android &harr; iPhone)</div><div class="sub-txt">Syncs your encrypted backup via a private GitHub Gist</div></div></div><input id="gs-tok" type="text" autocomplete="off" data-1p-ignore="true" class="inp inp-sm secret-masked" value="' + esc((b.keys.gistSync && b.keys.gistSync.token) || "") + '" placeholder="GitHub Token (gist scope)" /><input id="gs-id" class="inp inp-sm" value="' + esc((b.keys.gistSync && b.keys.gistSync.gistId) || "") + '" placeholder="Gist ID (auto-filled after first upload)" /><div class="grid-2"><button id="btn-gist-push" type="button" class="btn btn-sm btn-primary">Upload Sync</button><button id="btn-gist-pull" type="button" class="btn btn-sm btn-soft">Pull Sync</button></div></div>',
         '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Private Backup</div><div class="sub-txt">Encrypted locally on your device</div></div><span class="pill pill-ok">Protected</span></div><div class="grid-2"><label class="btn btn-primary">Restore Backup<input id="inp-v-import" type="file" accept=".json" class="hidden" /></label><button id="btn-v-export" type="button" class="btn">Save Backup</button></div><div class="grid-2"><label class="btn btn-sm">Compare Backup<input id="inp-v-diff" type="file" accept=".json" class="hidden" /></label><button id="btn-v-rot" type="button" class="btn btn-sm">Change Passcode</button></div></div>',
-        '<div class="card stack">' + (!isPwa ? '<div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '<div class="sub-txt">Tip: Save your passcode in Passwords for 1-tap Face ID unlock.</div>') + (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:0.75rem;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : '') + '<div class="grid-2" style="padding-top:6px;"><button id="btn-hb-now" type="button" class="btn btn-sm btn-soft">Run Heartbeat Check</button><button id="btn-diag-copy" type="button" class="btn btn-sm">Copy Diagnostics</button></div><div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div><div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.5.0 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div></div>'
+        '<div class="card stack">' + (!isPwa ? '<div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '<div class="sub-txt">Tip: Save your passcode in Passwords for 1-tap Face ID unlock.</div>') + (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:0.75rem;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : '') + '<div class="grid-2" style="padding-top:6px;"><button id="btn-hb-now" type="button" class="btn btn-sm btn-soft">Run Heartbeat Check</button><button id="btn-diag-copy" type="button" class="btn btn-sm">Copy Diagnostics</button></div><div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div><div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.5.1 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div></div>'
       ].join("");
     }
     const setTabs = isPwa ? [["look", "Look"], ["ai", "AI"], ["privacy", "Privacy"]] : [["look", "Look"], ["ai", "AI"], ["devices", "Devices"], ["privacy", "Privacy"]];
@@ -1223,7 +1245,7 @@
     if ($("btn-hb-now")) $("btn-hb-now").addEventListener("click", async () => { toast("Checking proactive heartbeat on K1-K4..."); const r = await window.CaliBrain.runProactiveHeartbeat({ force: true }); toast(r.status === "nudge" ? ("New note on Home: " + r.card.title) : ("All quiet (" + (r.reason || "nothing urgent") + ")")); render(); });
     if ($("btn-v-lock")) $("btn-v-lock").addEventListener("click", () => openConfirmSheet("Lock Cali now?", "You will need Fingerprint, Face ID, or your passcode to unlock.", "Lock Cali", async () => { lockNow(); }));
     if ($("btn-v-onboard")) $("btn-v-onboard").addEventListener("click", () => openConfirmSheet("Replay onboarding?", "This will lock your current session and start the welcome interview.", "Replay Intro", async () => { st.authMode = "onboard"; resetInterview(); window.CaliVault.lock(); render(); }));
-    if ($("btn-upd-chk")) $("btn-upd-chk").addEventListener("click", async () => { toast("Checking for updates..."); try { const u = await window.CaliBrain.checkGithubReleaseUpdate("1.0.0"); if (u.hasUpdate) { toast("v" + u.latestVersion + " available"); window.CaliBrain.openUrlNative(u.releaseUrl); } else toast("You are on Cali v1.5.0"); } catch (e) { toast(e.message); } });
+    if ($("btn-upd-chk")) $("btn-upd-chk").addEventListener("click", async () => { toast("Checking for updates..."); try { const u = await window.CaliBrain.checkGithubReleaseUpdate(APP_VERSION); if (u.hasUpdate) { toast("v" + u.latestVersion + " available"); window.CaliBrain.openUrlNative(u.releaseUrl); } else toast("You are on Cali v1.5.1"); } catch (e) { toast(e.message); } });
   }
 
   async function loadGithubCatalog() {
@@ -1245,13 +1267,14 @@
     const starters = ["Summarize my day", "Build a sleek timer app", "Check something with Camera"];
     const msgsHtml = thread.messages.length ? thread.messages.map((m) => {
       const imgHtml = m.image ? '<div class="peek-thumb-bar" style="margin-bottom:6px;"><img src="' + esc(m.image) + '" alt="Photo" /><div class="sub-txt truncate">Attached photo</div></div>' : "";
-      return '<div class="bubble ' + (m.role === "user" ? "bubble-user" : "bubble-cali") + '">' + imgHtml + esc(m.text) + (m.ctxNote ? '<div class="ctx-pill">Applied: ' + esc(m.ctxNote) + '</div>' : "") + (m.isError ? '<div style="margin-top:6px;"><button type="button" class="btn btn-sm btn-soft" data-retry-last="1">Try Again</button></div>' : "") + '</div>';
+      const bodyHtml = m.role === "user" ? esc(m.text) : formatChatMarkdown(m.text); const artBtn = m.artifactId ? '<div style="margin-top:8px;"><button type="button" class="btn btn-sm btn-primary" data-open-chat-art="' + esc(m.artifactId) + '">Open in Live Preview</button></div>' : ""; return '<div class="bubble ' + (m.role === "user" ? "bubble-user" : "bubble-cali") + '">' + imgHtml + bodyHtml + artBtn + (m.ctxNote ? '<div class="ctx-pill">Applied: ' + esc(m.ctxNote) + '</div>' : "") + (m.isError ? '<div style="margin-top:6px;"><button type="button" class="btn btn-sm btn-soft" data-retry-last="1">Try Again</button></div>' : "") + '</div>';
     }).join("") : '<div class="card stack" style="margin:auto 0;text-align:center;"><div class="s-title">How can I help?</div><p class="sub-txt">Your chats stay encrypted on your device.</p><div class="flex wrap justify-center gap-15" style="padding-top:4px;">' + starters.map((s) => '<button type="button" class="btn btn-sm btn-soft" data-starter="' + esc(s) + '">' + esc(s) + '</button>').join("") + '</div></div>';
     const thinkingHtml = st.chatLoading
       ? '<div id="inline-thinking-bubble" class="thinking-bubble" role="status" aria-live="polite"><div class="thinking-bars" aria-hidden="true"><span></span><span></span><span></span></div><span id="inline-thinking-text" class="thinking-shimmer">' + esc(st.thinkingLabel || "Thinking...") + '</span></div>'
       : "";
     feed.innerHTML = msgsHtml + thinkingHtml;
     feed.querySelectorAll("[data-retry-last]").forEach((b) => b.addEventListener("click", () => { if (st.lastPrompt) sendChat(st.lastPrompt); }));
+    feed.querySelectorAll("[data-open-chat-art]").forEach((b) => b.addEventListener("click", () => openCanvas(b.getAttribute("data-open-chat-art"))));
     feed.querySelectorAll("[data-starter]").forEach((b) => b.addEventListener("click", () => sendChat(b.getAttribute("data-starter"))));
     feed.scrollTop = feed.scrollHeight;
 
@@ -1824,6 +1847,7 @@
 
   window.CaliBrain.setThinkingListener((msg) => { if (!st.chatLoading) return; st.thinkingLabel = msg || "Thinking..."; const el = $("inline-thinking-text"); if (el) el.textContent = st.thinkingLabel; });
   window.CaliBrain.setResearchListener(() => render());
+  window.__caliRefreshChat = () => { if (st.chatOpen) renderChatFeed(); render(); };
   window.__caliOpenCanvasDirect = (id) => { closeVoiceHud(); openCanvas(id); };
   window.__caliOpenSightDirect = (mode) => { closeVoiceHud(); openSight(mode); };
   window.__caliSetNightModeDirect = (en) => setGlobalStealth(Boolean(en));
@@ -1991,15 +2015,21 @@
   if (window.visualViewport) {
     const syncVv = () => {
       const vv = window.visualViewport;
-      document.documentElement.style.setProperty("--vvh", Math.round(vv.height) + "px");
-      document.documentElement.style.setProperty("--vv-top", Math.max(0, Math.round(vv.offsetTop)) + "px");
+      const kbOpen = (window.innerHeight - vv.height) > 110;
+      if (kbOpen) {
+        document.documentElement.style.setProperty("--vvh-kb", Math.round(vv.height) + "px");
+        document.documentElement.style.setProperty("--vv-top", Math.max(0, Math.round(vv.offsetTop)) + "px");
+      } else {
+        document.documentElement.style.removeProperty("--vvh-kb");
+        document.documentElement.style.setProperty("--vv-top", "0px");
+      }
       if (window.scrollY !== 0) window.scrollTo(0, 0);
       const feed = $("chat-feed");
       if (feed && st.chatOpen) feed.scrollTop = feed.scrollHeight;
     };
     window.visualViewport.addEventListener("resize", syncVv);
     window.visualViewport.addEventListener("scroll", syncVv);
-    window.addEventListener("orientationchange", () => setTimeout(syncVv, 200));
+    window.addEventListener("orientationchange", () => setTimeout(syncVv, 220));
     syncVv();
   }
 

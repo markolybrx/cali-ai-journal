@@ -13,6 +13,9 @@ on:
       - '.github/workflows/build-apk.yml'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-android:
     runs-on: ubuntu-latest
@@ -71,3 +74,13 @@ jobs:
           name: cali-android-v${{ steps.ver.outputs.android_version }}
           path: cali-v${{ steps.ver.outputs.android_version }}.apk
           if-no-files-found: error
+
+      - name: Publish GitHub Release (Enables In-App Check Updates)
+        uses: softprops/action-gh-release@v2
+        continue-on-error: true
+        with:
+          tag_name: v${{ steps.ver.outputs.android_version }}
+          name: Cali v${{ steps.ver.outputs.android_version }}
+          body: Automated Android APK release for Cali v${{ steps.ver.outputs.android_version }}.
+          files: cali-v${{ steps.ver.outputs.android_version }}.apk
+          make_latest: true

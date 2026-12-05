@@ -13,7 +13,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-180.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="apple-mobile-web-app-title" content="Cali" />
   <link rel="stylesheet" href="./cali.css" />
 </head>
@@ -91,7 +91,7 @@
       <div id="chat-chips" class="flex gap-15 no-scroll" style="padding:0 12px 6px;overflow-x:auto;"></div>
       <form id="chat-form" class="composer">
         <button id="btn-chat-more" type="button" class="btn btn-icon shrink-0" aria-label="More Chat Actions" title="Photo, Camera, Screen, New Chat"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><input id="chat-img-input" type="file" accept="image/*" class="hidden" />
-        <input id="chat-input" type="text" class="inp" style="border-radius:999px;" placeholder="Ask Cali anything..." autocomplete="off" />
+        <input id="chat-input" name="cali_chat_message" type="search" inputmode="text" enterkeyhint="send" class="inp" style="border-radius:999px;" placeholder="Ask Cali anything..." autocomplete="off" data-1p-ignore="true" data-lpignore="true" />
         <button id="btn-chat-send" type="submit" class="btn btn-icon btn-primary shrink-0" aria-label="Send"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
       </form>
     </div>

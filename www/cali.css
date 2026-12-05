@@ -867,3 +867,100 @@ input, textarea, select, .inp, .inp-sm {
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
 }
 
+/* === Cali v1.5.1 iOS PWA Layout, Scale, Anti-Password & Chat Markdown === */
+/* 1. Kill bottom black gap on iOS standalone PWA: only constrain height when keyboard is actually open */
+html, body {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  min-height: -webkit-fill-available;
+  overflow: hidden;
+  background: var(--bg-shell);
+}
+#app-shell {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: var(--vvh-kb, 100%);
+  transform: translateY(var(--vv-top, 0px));
+}
+
+/* 2. Solid opaque headers — eliminates the glassy translucent bar obscuring the top header on iOS */
+#app-header,
+.overlay-head {
+  background: var(--bg-shell) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 10px);
+}
+#bottom-nav {
+  background: var(--bg-shell) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+}
+
+/* 3. Calibrated mobile scale so iPhone 15 PWA never feels overly zoomed in */
+@media (max-width: 430px) {
+  html:not([data-text-scale="large"]):not([data-text-scale="xl"]) {
+    font-size: 14.5px;
+  }
+  .page-pad { padding: 11px 13px 18px; gap: 10px; }
+  .card { padding: 12px; border-radius: 18px; }
+  .btn { min-height: 40px; }
+  .btn-sm { min-height: 36px; }
+  .seg-btn { min-height: 36px; }
+  .stage-box { height: 220px; }
+  .home-wrap.horizon-mode .horizon-canvas-layer { height: 420px; }
+  .home-wrap.horizon-mode .horizon-fade-overlay { height: 425px; }
+  .home-wrap.horizon-mode .horizon-spacer { height: 185px; }
+}
+
+/* 4. Mask API keys visually without type="password" (prevents iOS "Password Detected" keyboard bar) */
+.secret-masked {
+  -webkit-text-security: disc;
+  text-security: disc;
+}
+/* Remove Safari search cancel icon inside #chat-input */
+#chat-input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+
+/* 5. Clean XSS-safe Chat Markdown formatting */
+.bubble-cali strong { font-weight: 600; color: var(--text-main); }
+.bubble-cali em { font-style: italic; opacity: 0.92; }
+.md-inline-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78em;
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-sub);
+}
+.md-code-block {
+  margin: 6px 0;
+  padding: 9px 11px;
+  border-radius: 11px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-sub);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.74rem;
+  overflow-x: auto;
+  white-space: pre;
+}
+.md-bullet {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 2px 0;
+}
+.md-bullet-dot {
+  color: var(--hi);
+  font-weight: 700;
+  line-height: 1.45;
+  flex-shrink: 0;
+}
+

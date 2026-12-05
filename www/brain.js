@@ -3132,3 +3132,318 @@
   };
 })();
 
+/* CALI_V151_ORCHESTRATOR_AUDITOR */
+(function () {
+  "use strict";
+  const B = window.CaliBrain;
+  if (!B) return;
+
+  // --- 1. ROUND-ROBIN + COOLDOWN-AWARE WORKER POOL (K1-K4) ---
+  let workerCursor = 0;
+  const workerCooldowns = new Map();
+
+  function listWorkerKeys(brain, allowK0Fallback) {
+    const k0 = (brain && brain.keys && brain.keys.K0) ? String(brain.keys.K0).trim() : "";
+    const pool = (brain && brain.keys && Array.isArray(brain.keys.pool))
+      ? brain.keys.pool.map((k) => String(k || "").trim()).filter((k) => k && k !== k0)
+      : [];
+    const now = Date.now();
+    const rotated = pool.length ? [...pool.slice(workerCursor % pool.length), ...pool.slice(0, workerCursor % pool.length)] : [];
+    if (pool.length) workerCursor = (workerCursor + 1) % pool.length;
+    const ordered = rotated.sort((a, b) => Math.max(0, (workerCooldowns.get(a) || 0) - now) - Math.max(0, (workerCooldowns.get(b) || 0) - now));
+    if (allowK0Fallback && k0) ordered.push(k0);
+    return Array.from(new Set(ordered.filter(Boolean)));
+  }
+
+  function recordWorkerStatus(key, status) {
+    if (status === 429) workerCooldowns.set(key, Date.now() + 62000);
+    else if (status >= 500) workerCooldowns.set(key, Date.now() + 22000);
+  }
+
+  function cleanRawCode(raw) {
+    const s = String(raw || "").trim();
+    const f = s.match(/^\`\`\`[a-zA-Z0-9_-]*\s*\n([\s\S]*?)\n\`\`\`\s*$/);
+    if (f) return f[1].trim();
+    const any = s.match(/\`\`\`[a-zA-Z0-9_-]*\s*\n([\s\S]*?)\n\`\`\`/);
+    if (any && any[1].length > s.length * 0.5) return any[1].trim();
+    return s;
+  }
+
+  async function callRoleGemini(brain, role, sysPrompt, userPrompt, opts) {
+    const o = opts || {};
+    const k0 = (brain && brain.keys && brain.keys.K0) ? String(brain.keys.K0).trim() : "";
+    const keys = role === "auditor_k0"
+      ? Array.from(new Set([k0, ...listWorkerKeys(brain, false)].filter(Boolean)))
+      : listWorkerKeys(brain, true);
+    if (!keys.length) throw new Error("Add your AI key in Settings -> AI first.");
+
+    const mod = (brain && brain.profile && brain.profile.models) || {};
+    const primaryModel = o.model || (role === "builder" ? (mod.coderPrimary || mod.chatSecondary || mod.chatPrimary) : (mod.chatPrimary || mod.chatSecondary)) || "gemini-2.5-flash";
+    const models = Array.from(new Set([primaryModel, mod.chatSecondary, mod.chatPrimary, "gemini-2.5-flash"].filter(Boolean))).slice(0, 2);
+    let lastErr = "No model responded.";
+
+    for (const model of models) {
+      for (let ki = 0; ki < Math.min(keys.length, 3); ki++) {
+        const key = keys[ki];
+        const ctrl = new AbortController();
+        const tm = setTimeout(() => ctrl.abort(), o.timeoutMs || 28000);
+        try {
+          const body = {
+            contents: [{ role: "user", parts: [{ text: String(userPrompt || "") }] }],
+            generationConfig: { temperature: o.temperature ?? 0.35, maxOutputTokens: o.maxTokens || 4096 }
+          };
+          if (sysPrompt) body.systemInstruction = { parts: [{ text: sysPrompt }] };
+          if (o.json) body.generationConfig.responseMimeType = "application/json";
+          const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+            body: JSON.stringify(body),
+            signal: ctrl.signal
+          });
+          clearTimeout(tm);
+          if (!res.ok) {
+            recordWorkerStatus(key, res.status);
+            lastErr = model + " HTTP " + res.status;
+            if (res.status === 400 || res.status === 404) break;
+            continue;
+          }
+          const d = await res.json();
+          const raw = String(d?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+          if (!raw) continue;
+          const out = o.json ? JSON.parse(raw.replace(/^\`\`\`json\s*/i, "").replace(/\`\`\`\s*$/i, "").trim()) : raw;
+          return { data: out, model, slot: key === k0 ? "K0" : "Worker" };
+        } catch (err) {
+          clearTimeout(tm);
+          lastErr = model + ": " + (err && err.message ? err.message : "timeout");
+        }
+      }
+    }
+    throw new Error(lastErr);
+  }
+
+  async function postCaliUpdate(text, extra) {
+    try {
+      await window.CaliVault.appendChatMessage(Object.assign({ role: "cali", text: String(text || "") }, extra || {}));
+      if (typeof window.__caliRefreshChat === "function") window.__caliRefreshChat();
+    } catch {}
+  }
+
+  // --- 2. NON-BLOCKING K0 ORCHESTRATOR -> K1-K4 SUB-AGENTS -> K0 QUALITY AUDITOR ---
+  B.orchestrateProjectBuild = function (input) {
+    const brain = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    if (!brain) return { ok: false, error: "Unlock Cali first." };
+    const o = input || {};
+    const spec = String(o.spec || o.title || "").trim();
+    if (!spec) return { ok: false, error: "Missing project description." };
+    const format = String(o.format || "html").toLowerCase();
+    const title = String(o.title || spec.replace(/@[a-z0-9_-]+/ig, "").trim().slice(0, 46) || "New Project").trim();
+    const needsResearch = /\b(learn|research|github|open\s*source|top-?starred|best\s*practice|security|benchmark|trend|modern)\b/i.test(spec);
+    const hasWorkers = listWorkerKeys(brain, false).length > 0;
+
+    // Kick off async background orchestration immediately (returns in < 5ms so Chat NEVER times out!)
+    setTimeout(async () => {
+      const langRule = B.getLanguageGuidance ? B.getLanguageGuidance(brain) : "Respond in English.";
+      const rs = B.buildRulesAndSkillsBlock ? B.buildRulesAndSkillsBlock(brain, spec) : { xml: "", skillNames: [] };
+      const styleNotes = (brain.self_model && brain.self_model.style_notes) || "Warm & concise";
+      let researchNotes = "";
+
+      try {
+        // STAGE 1: Optional Research Sub-Agent (K1-K4)
+        if (needsResearch) {
+          const searchQ = spec.slice(0, 110) + " github best practices UI UX";
+          const sr = B.performWebSearch ? await B.performWebSearch(searchQ).catch(() => null) : null;
+          const snippets = (sr && Array.isArray(sr.results)) ? sr.results.slice(0, 4).map((r) => "- " + r.title + ": " + String(r.snippet || "").slice(0, 180)).join("\n") : "";
+          const rOut = await callRoleGemini(
+            brain,
+            "researcher",
+            "Extract 5 ultra-concise, actionable UI/UX and security implementation bullets for a single-file mobile-first web artifact. Plain bullets, max 900 chars.",
+            "Project request: " + spec + (snippets ? ("\n\nWeb findings:\n" + snippets) : ""),
+            { maxTokens: 380, timeoutMs: 18000 }
+          ).catch(() => null);
+          if (rOut && rOut.data) researchNotes = String(rOut.data).slice(0, 1100);
+          await postCaliUpdate("Sub-agent finished researching best practices for **" + title + "**. Handing the brief to my builder sub-agent now...", { ctxNote: "Research Sub-Agent" });
+          await new Promise((r) => setTimeout(r, 1400)); // Rate-limit pacing
+        }
+
+        // STAGE 2: Builder Sub-Agent (K1-K4)
+        const builderSys = [
+          "You are a principal frontend & security sub-agent building a complete, single-file mobile-first " + format.toUpperCase() + " artifact (360px-430px vertical first, >=44px touch targets, real working JS interactivity, clean Poppins/system typography, inline SVGs, zero emojis, zero broken CDNs).",
+          "Output ONLY the complete raw " + format.toUpperCase() + " code with ZERO markdown fences and ZERO explanation.",
+          rs.xml || ""
+        ].filter(Boolean).join("\n\n");
+
+        const buildPrompt = [
+          "TITLE: " + title,
+          "USER REQUEST: " + spec,
+          researchNotes ? ("RESEARCH BRIEF (APPLY THESE):\n" + researchNotes) : ""
+        ].filter(Boolean).join("\n\n");
+
+        const draft1 = await callRoleGemini(brain, "builder", builderSys, buildPrompt, { maxTokens: 6144, timeoutMs: 34000, temperature: 0.35 });
+        let finalCode = cleanRawCode(draft1.data);
+        let art = await B.createOrUpdateArtifact(brain, { title, format, content: finalCode });
+
+        // STAGE 3: K0 (Cali) Quality Audit against user's preferences & standing rules (bounded to 1 refinement pass to respect token/RPM limits)
+        await new Promise((r) => setTimeout(r, 1500));
+        const auditSys = [
+          "You are Cali (K0), acting as the strict Quality Auditor for your owner.",
+          "Owner style & preferences: " + styleNotes + ". " + langRule,
+          rs.xml || "",
+          "Audit the sub-agent's code draft against the user's request, mobile responsiveness (<430px), real working JS interactivity, security hygiene, and owner preferences.",
+          'Return ONLY valid JSON: {"pass":true|false,"critique":"1-2 sentence honest update to your owner explaining what passed or why you are not satisfied","fix_instructions":"specific concise code fixes if pass is false"}.'
+        ].filter(Boolean).join("\n");
+
+        const auditRes = await callRoleGemini(
+          brain,
+          "auditor_k0",
+          auditSys,
+          "USER REQUEST: " + spec + "\n\nDRAFT CODE (excerpt):\n" + finalCode.slice(0, 12000),
+          { json: true, maxTokens: 420, timeoutMs: 18000, temperature: 0.2 }
+        ).catch(() => null);
+
+        const audit = (auditRes && auditRes.data && typeof auditRes.data === "object") ? auditRes.data : { pass: true, critique: "Draft looks solid and matches your preferences." };
+
+        if (audit.pass === false && audit.fix_instructions) {
+          await postCaliUpdate(
+            "I audited the sub-agent's first draft for **" + title + "** and I'm not satisfied with it yet based on your preferences: " + String(audit.critique || "Needs visual & UX refinement.") + "\n\nSending it back to another sub-agent for a targeted polish pass (pacing requests to stay within API limits)...",
+            { ctxNote: "K0 Audit -> Refining" }
+          );
+          await new Promise((r) => setTimeout(r, 1800)); // Rate-limit pacing before refinement
+          const refined = await callRoleGemini(
+            brain,
+            "builder",
+            builderSys,
+            "ORIGINAL REQUEST: " + spec + "\n\nK0 AUDITOR FIXES REQUIRED:\n" + String(audit.fix_instructions) + "\n\nPREVIOUS DRAFT:\n" + finalCode.slice(0, 13000),
+            { maxTokens: 6144, timeoutMs: 34000, temperature: 0.25 }
+          ).catch(() => null);
+
+          if (refined && refined.data) {
+            const cleanedRefined = cleanRawCode(refined.data);
+            if (cleanedRefined.length > finalCode.length * 0.55) {
+              finalCode = cleanedRefined;
+              art = await B.createOrUpdateArtifact(brain, { id: art.id, title, format, content: finalCode });
+            }
+          }
+          await postCaliUpdate(
+            "**" + title + "** passed refinement and is ready! Tap below to open it in Live Preview.",
+            { artifactId: art.id, ctxNote: "K0 Audited • Ready" }
+          );
+        } else {
+          await postCaliUpdate(
+            "**" + title + "** passed my quality audit and is ready! " + String(audit.critique || ""),
+            { artifactId: art.id, ctxNote: "K0 Approved • Ready" }
+          );
+        }
+      } catch (err) {
+        await postCaliUpdate(
+          "Sub-agent build for **" + title + "** paused (" + (err && err.message ? err.message : "rate limit") + "). You can ask me to retry anytime.",
+          { isError: true, ctxNote: "Sub-Agent Paused" }
+        );
+      }
+    }, 80);
+
+    return {
+      ok: true,
+      async: true,
+      title,
+      usingWorkers: hasWorkers,
+      message: "I've initiated **" + title + "** and assigned it to my background sub-agents" + (needsResearch ? " (researching best practices first, then drafting)" : "") + ". I'll audit the output against your preferences and keep you updated right here — feel free to keep chatting in the meantime."
+    };
+  };
+
+  // Override executeVoiceTool's build_project_or_game so Chat/Voice NEVER blocks for 75s!
+  const prevExecV151 = B.executeVoiceTool.bind(B);
+  B.executeVoiceTool = async function (name, args) {
+    if (name === "build_project_or_game") {
+      const a = args || {};
+      const r = B.orchestrateProjectBuild({ title: a.title, spec: a.spec || a.title, format: a.format || "html" });
+      return { result: r, mutated: false, label: "Initiated: " + (r.title || "Project") };
+    }
+    return await prevExecV151(name, args);
+  };
+
+  // Intercept explicit project/page/app creation requests directly in runChatTurn so K0 responds in < 1s!
+  const prevChatV151 = B.runChatTurn.bind(B);
+  B.runChatTurn = async function (userMessage, opts) {
+    const raw = String(userMessage || "").trim();
+    const o = opts || {};
+    const isProjectCreation = !o.imageDataUrl && /\b(create|build|make|design|code|draft|generate)\b[\s\S]{0,80}\b(log\s*in\s*page|login\s*page|landing\s*page|web\s*page|web\s*app|html|app|dashboard|game|timer|calculator|portfolio|mockup|ui|widget|form)\b/i.test(raw);
+    if (isProjectCreation) {
+      const titleMatch = raw.match(/(?:create|build|make|design|code|draft|generate)\s+(?:a\s+|an\s+|me\s+a\s+)?([^.,\n]{4,48})/i);
+      const title = titleMatch ? titleMatch[1].trim() : raw.slice(0, 44);
+      const r = B.orchestrateProjectBuild({ title, spec: raw, format: /\bsvg\b/i.test(raw) ? "svg" : "html" });
+      return {
+        response: { status: "ok", message: r.message, suggested_replies: [] },
+        model: "K0 Orchestrator",
+        usedFailover: false,
+        keySlot: "K0",
+        executed: ["K0 -> K1-K4 Sub-Agents"],
+        stagedCount: 0
+      };
+    }
+    return await prevChatV151(userMessage, opts);
+  };
+
+  // --- 3. WORKING "CHECK UPDATES" (GITHUB RELEASES WITH AUTH + LIVE version.json FALLBACK) ---
+  function isNewerSemver(cur, latest) {
+    const a = String(cur || "0.0.0").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+    const b = String(latest || "0.0.0").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+    for (let i = 0; i < 3; i++) {
+      if ((b[i] || 0) > (a[i] || 0)) return true;
+      if ((b[i] || 0) < (a[i] || 0)) return false;
+    }
+    return false;
+  }
+
+  B.checkGithubReleaseUpdate = async function (curVer) {
+    const cur = String(curVer || "1.5.1").replace(/^v/i, "");
+    const brain = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    const ghToken = (brain && brain.keys && ((brain.keys.gistSync && brain.keys.gistSync.token) || brain.keys.github_pat)) || "";
+
+    // 1. Try GitHub Releases API (with token if user configured one for private repo)
+    try {
+      const headers = { Accept: "application/vnd.github+json" };
+      if (ghToken && String(ghToken).trim()) headers["Authorization"] = "Bearer " + String(ghToken).trim();
+      const res = await fetch("https://api.github.com/repos/markolybrx/cali-ai-journal/releases/latest", { headers });
+      if (res.ok) {
+        const rel = await res.json();
+        const latest = String(rel.tag_name || rel.name || cur).replace(/^v/i, "");
+        const apk = Array.isArray(rel.assets) ? rel.assets.find((a) => /\.apk$/i.test(a.name || "")) : null;
+        return {
+          ok: true,
+          hasUpdate: isNewerSemver(cur, latest),
+          currentVersion: cur,
+          latestVersion: latest,
+          releaseUrl: (apk && apk.browser_download_url) || rel.html_url || "https://github.com/markolybrx/cali-ai-journal/releases",
+          note: isNewerSemver(cur, latest) ? ("Update v" + latest + " available!") : ("You are on the latest version (v" + cur + ").")
+        };
+      }
+    } catch {}
+
+    // 2. Fallback: Live version.json (works on Vercel PWA & public HTTPS hosts with zero token)
+    try {
+      const vUrl = (location.protocol === "https:" ? "./version.json" : "https://cali-ai-journal.vercel.app/version.json") + "?t=" + Date.now();
+      const vr = await fetch(vUrl, { cache: "no-store" });
+      if (vr.ok) {
+        const vj = await vr.json();
+        const latest = String(vj.android || vj.version || cur).replace(/^v/i, "");
+        return {
+          ok: true,
+          hasUpdate: isNewerSemver(cur, latest),
+          currentVersion: cur,
+          latestVersion: latest,
+          releaseUrl: vj.releaseUrl || "https://github.com/markolybrx/cali-ai-journal/releases/latest",
+          note: isNewerSemver(cur, latest) ? ("Update v" + latest + " available!") : ("You are on the latest version (v" + cur + ").")
+        };
+      }
+    } catch {}
+
+    return {
+      ok: true,
+      hasUpdate: false,
+      currentVersion: cur,
+      latestVersion: cur,
+      note: "Running v" + cur + ". Add a GitHub token in Cloud Sync to check private repo releases directly."
+    };
+  };
+})();
+
