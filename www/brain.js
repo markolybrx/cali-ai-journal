@@ -1076,6 +1076,7 @@
       },
       recent_turns: recentTurns,
       weather: wxBundle.weather,
+        location_telemetry: brain.profile && brain.profile.location ? { label: brain.profile.location.label, exact_address: brain.profile.location.exact_address || "", lat: brain.profile.location.lat, lon: brain.profile.location.lon, accuracy_m: brain.profile.location.accuracy_m, motion_state: brain.profile.location.motion_state || "unknown", speed_kmh: brain.profile.location.speed_kmh ?? null, heading: brain.profile.location.heading_cardinal || "", closest_landmarks: brain.profile.location.closest_landmarks || [] } : null,
       device_telemetry: telemetry,
       local_clock: getLocalTimeContext(),
       environment: o.environment || "private",
@@ -2251,12 +2252,15 @@
           if (!fnCalls.length) break;
 
           const fnResponses = [];
+          let builtProjectTitle = "";
           for (const fcPart of fnCalls) {
             const fc = fcPart.functionCall;
             const res = await executeNativeChatTool(fc.name, fc.args || {}, brain);
             if (res && res.label) executed.push(res.label);
+            if (fc.name === "build_project_or_game" && res && res.result && res.result.ok) { builtProjectTitle = res.result.title || "your project"; }
             fnResponses.push({ functionResponse: { name: fc.name, response: (res && res.result) || { ok: true } } });
           }
+          /* CALI_V143_FAST_BUILD_EXIT */ if (builtProjectTitle) { finalMessage = "Built **" + builtProjectTitle + "** and opened it in Live Preview."; break; }
           contents.push({ role: "user", parts: fnResponses });
         }
       };
@@ -2418,6 +2422,308 @@
       ? ("You are Cali having a natural, friendly live camera conversation with " + name + " (Style: " + style + "). Look closely at what they show you, answer their questions conversationally, read labels/dates/text accurately when asked, and ask brief follow-up questions if helpful.")
       : ("You are Cali having a natural, warm live camera conversation with " + name + " (Style: " + style + "). Chat naturally about what you see in front of the camera, give clear clock-face spatial directions when guiding them around obstacles, and keep spoken replies conversational (1-3 sentences).");
     return base + " HONESTY GUARDRAIL: If the frame is dark or blurry, say so warmly and suggest turning on Light. " + langRule;
+  };
+})();
+
+/* CALI_V143_FAST_STUDIO_AND_EMERGENCY_GEO */
+(function () {
+  "use strict";
+  const B = window.CaliBrain;
+  if (!B) return;
+
+  function getPlugins() {
+    return (window.Capacitor && window.Capacitor.Plugins) ? window.Capacitor.Plugins : {};
+  }
+
+  // --- 1. FAST, TIMEOUT-FREE STUDIO CODER (IMMEDIATE PASS 1 + BACKGROUND K1-K4 PASS 2) ---
+  function getCoderKeys(brain, preferWorker) {
+    const k0 = (brain && brain.keys && brain.keys.K0) ? String(brain.keys.K0).trim() : "";
+    const pool = (brain && brain.keys && Array.isArray(brain.keys.pool)) ? brain.keys.pool.map((k) => String(k || "").trim()).filter(Boolean) : [];
+    const list = (preferWorker && pool.length) ? [...pool, k0] : [k0, ...pool];
+    return Array.from(new Set(list.filter(Boolean)));
+  }
+
+  function cleanCodeOut(raw) {
+    const s = String(raw || "").trim();
+    const f = s.match(/^\`\`\`[a-zA-Z0-9_-]*\s*\n([\s\S]*?)\n\`\`\`\s*$/);
+    if (f) return f[1].trim();
+    const any = s.match(/\`\`\`[a-zA-Z0-9_-]*\s*\n([\s\S]*?)\n\`\`\`/);
+    if (any && any[1].length > s.length * 0.5) return any[1].trim();
+    return s;
+  }
+
+  async function callFastCoder(brain, sysPrompt, userPrompt, opts) {
+    const o = opts || {};
+    const keys = getCoderKeys(brain, Boolean(o.preferWorker));
+    if (!keys.length) throw new Error("Add your AI key in Settings -> AI first.");
+    const mod = (brain && brain.profile && brain.profile.models) || {};
+    const fastPrimary = mod.coderPrimary || mod.chatSecondary || mod.chatPrimary || "gemini-2.5-flash";
+    const models = Array.from(new Set([fastPrimary, mod.chatPrimary, "gemini-2.5-flash"].filter(Boolean))).slice(0, 2);
+    let lastErr = "No coding model responded.";
+    let attempts = 0;
+
+    for (const model of models) {
+      for (let ki = 0; ki < keys.length && attempts < 3; ki++) {
+        attempts++;
+        const apiKey = keys[ki];
+        const ctrl = new AbortController();
+        const tm = setTimeout(() => ctrl.abort(), o.timeoutMs || 26000);
+        try {
+          const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: sysPrompt }] },
+              contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+              generationConfig: { temperature: o.temperature ?? 0.35, maxOutputTokens: o.maxTokens || 6144 }
+            }),
+            signal: ctrl.signal
+          });
+          clearTimeout(tm);
+          if (!res.ok) {
+            const t = await res.text().catch(() => "");
+            lastErr = model + " HTTP " + res.status + ": " + t.slice(0, 80);
+            if (res.status === 400 || res.status === 404) break;
+            continue;
+          }
+          const d = await res.json();
+          const raw = String(d?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+          if (raw) return { code: cleanCodeOut(raw), model };
+        } catch (err) {
+          clearTimeout(tm);
+          lastErr = model + ": " + (err && err.message ? err.message : "timeout");
+        }
+      }
+    }
+    throw new Error("Project build paused (" + lastErr + ")");
+  }
+
+  B.generateStudioArtifact = async function (opts) {
+    const o = opts || {}, brain = window.CaliVault.getBrain();
+    if (!brain) throw new Error("Unlock vault first.");
+    const spec = String(o.spec || "").trim();
+    if (!spec) throw new Error("Describe what you want Cali to build.");
+    const format = String(o.format || "html").toLowerCase();
+    const title = String(o.title || spec.slice(0, 44)).trim();
+    const rs = B.buildRulesAndSkillsBlock ? B.buildRulesAndSkillsBlock(brain, o.skillSlug || spec) : { xml: "", skillNames: [] };
+    const sysPrompt = [
+      "You are Cali Studio Coder building a complete, sleek, mobile-first single-file " + format.toUpperCase() + " artifact (360px-430px vertical first, >=44px touch targets, real working JS interactivity, clean Poppins/system typography, inline SVGs, zero emojis).",
+      "Output ONLY the complete raw " + format.toUpperCase() + " code with ZERO markdown fences and ZERO explanation.",
+      rs.xml || ""
+    ].filter(Boolean).join("\n\n");
+
+    const buildPrompt = [
+      "TITLE: " + title,
+      "REQUEST: " + spec,
+      o.existingContent ? ("EXISTING CODE TO IMPROVE:\n" + String(o.existingContent).slice(0, 10000)) : ""
+    ].filter(Boolean).join("\n");
+
+    // Pass 1: Fast, bounded (26s cap, 6144 tokens) -> saves & opens immediately!
+    const pass1 = await callFastCoder(brain, sysPrompt, buildPrompt, { maxTokens: 6144, timeoutMs: 26000 });
+    const art = await B.createOrUpdateArtifact(brain, { id: o.artifactId || null, title, format, content: pass1.code });
+
+    // Optional Pass 2 Polish runs ASYNCHRONOUSLY in background on K1-K4 (never blocks or times out Chat!)
+    const mod = (brain.profile && brain.profile.models) || {};
+    const doTwoPass = typeof o.twoPass === "boolean" ? o.twoPass : Boolean(mod.coderTwoPass);
+    const hasWorker = brain.keys && Array.isArray(brain.keys.pool) && brain.keys.pool.some((k) => k && k.trim());
+    if (doTwoPass && hasWorker && (format === "html" || format === "svg") && pass1.code.length > 120) {
+      setTimeout(async () => {
+        try {
+          const revSys = "You are a senior mobile UI reviewer. Fix any layout overflow (<430px), dead buttons, or JS bugs. Output ONLY complete raw " + format.toUpperCase() + " code with zero fences.";
+          const p2 = await callFastCoder(brain, revSys, "GOAL: " + spec + "\n\nCODE:\n" + pass1.code.slice(0, 14000), { preferWorker: true, maxTokens: 6144, timeoutMs: 26000, temperature: 0.25 });
+          if (p2.code && p2.code.length > pass1.code.length * 0.65) {
+            await B.createOrUpdateArtifact(brain, { id: art.id, title, format, content: p2.code });
+          }
+        } catch {}
+      }, 150);
+    }
+
+    return { artifact: art, model: pass1.model, skillName: (rs.skillNames && rs.skillNames[0]) || null, polished: false };
+  };
+
+  // --- 2. EXACT STREET ADDRESS, REAL CLOSEST LANDMARKS (OSM) & LIVE MOTION STATE ---
+  let prevSample = null;
+  let lastMovingAt = 0;
+  let landmarkCache = { lat: 0, lon: 0, at: 0, data: null };
+
+  function haversineM(lat1, lon1, lat2, lon2) {
+    const R = 6371000, rad = Math.PI / 180;
+    const dLat = (lat2 - lat1) * rad, dLon = (lon2 - lon1) * rad;
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function bearingCardinal(lat1, lon1, lat2, lon2) {
+    const rad = Math.PI / 180, y = Math.sin((lon2 - lon1) * rad) * Math.cos(lat2 * rad);
+    const x = Math.cos(lat1 * rad) * Math.sin(lat2 * rad) - Math.sin(lat1 * rad) * Math.cos(lat2 * rad) * Math.cos((lon2 - lon1) * rad);
+    const deg = ((Math.atan2(y, x) * 180 / Math.PI) + 360) % 360;
+    return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(deg / 45) % 8];
+  }
+
+  function headingToCardinal(deg) {
+    if (!Number.isFinite(deg) || deg < 0) return "";
+    return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round((deg % 360) / 45) % 8];
+  }
+
+  function classifyMotion(speedKmh) {
+    const now = Date.now();
+    if (!Number.isFinite(speedKmh) || speedKmh < 0) return "stationary";
+    if (speedKmh >= 20) { lastMovingAt = now; return "driving"; }
+    if (speedKmh >= 7.5) { lastMovingAt = now; return "in_transit_slow"; }
+    if (speedKmh >= 1.5) { return "walking"; }
+    if (lastMovingAt && (now - lastMovingAt) < 180000) return "stopped";
+    return "stationary";
+  }
+
+  async function fetchStreetAndLandmarks(lat, lon) {
+    if (landmarkCache.data && (Date.now() - landmarkCache.at < 120000) && haversineM(lat, lon, landmarkCache.lat, landmarkCache.lon) < 60) {
+      return landmarkCache.data;
+    }
+    let label = "", exactAddress = "", landmarks = [];
+
+    // 1. Nominatim zoom=18 for exact street / barangay / building address
+    try {
+      const url = "https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=" + encodeURIComponent(lat) + "&lon=" + encodeURIComponent(lon) + "&zoom=18&addressdetails=1";
+      const { CapacitorHttp } = getPlugins();
+      let d = null;
+      if (CapacitorHttp && CapacitorHttp.get) {
+        const r = await CapacitorHttp.get({ url, connectTimeout: 5000, readTimeout: 5000, headers: { "User-Agent": "CaliCompanion/1.4.3 (cali.dev)", "Accept-Language": "en" } });
+        d = typeof r.data === "string" ? JSON.parse(r.data) : r.data;
+      } else {
+        const ctrl = new AbortController(), tm = setTimeout(() => ctrl.abort(), 5000);
+        const r = await fetch(url, { headers: { "Accept-Language": "en" }, signal: ctrl.signal });
+        clearTimeout(tm);
+        if (r.ok) d = await r.json();
+      }
+      if (d && d.address) {
+        const a = d.address;
+        const road = [a.house_number, a.road].filter(Boolean).join(" ");
+        const brgy = a.neighbourhood || a.quarter || a.suburb || a.village || "";
+        const city = a.city || a.town || a.municipality || a.state || "";
+        label = [brgy, city].filter((x, idx, arr) => x && arr.indexOf(x) === idx).join(", ") || city || brgy;
+        exactAddress = [a.amenity || a.building || a.shop || "", road, brgy, city].filter((x, idx, arr) => x && arr.indexOf(x) === idx).join(", ") || String(d.display_name || label);
+      }
+    } catch {}
+
+    // 2. Fallback label from BigDataCloud if Nominatim rate-limited
+    if (!label) {
+      try {
+        const ctrl = new AbortController(), tm = setTimeout(() => ctrl.abort(), 4500);
+        const r = await fetch("https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=" + encodeURIComponent(lat) + "&longitude=" + encodeURIComponent(lon) + "&localityLanguage=en", { signal: ctrl.signal });
+        clearTimeout(tm);
+        if (r.ok) {
+          const d = await r.json();
+          const city = d.city || d.locality || d.principalSubdivision || "";
+          const area = d.locality && d.city && d.locality !== d.city ? d.locality : "";
+          label = [area, city].filter(Boolean).join(", ") || city;
+          if (!exactAddress) exactAddress = [d.locality, d.city, d.principalSubdivision, d.countryName].filter(Boolean).join(", ");
+        }
+      } catch {}
+    }
+
+    // 3. Overpass OpenStreetMap query for real closest landmarks (hospitals, police, malls, shops, transit) within 500m
+    try {
+      const q = '[out:json][timeout:5];(node(around:500,' + lat + ',' + lon + ')["name"];way(around:500,' + lat + ',' + lon + ')["name"]["amenity"];way(around:500,' + lat + ',' + lon + ')["name"]["shop"];);out center 14;';
+      const ovUrl = "https://overpass-api.de/api/interpreter?data=" + encodeURIComponent(q);
+      const { CapacitorHttp } = getPlugins();
+      let ov = null;
+      if (CapacitorHttp && CapacitorHttp.get) {
+        const r = await CapacitorHttp.get({ url: ovUrl, connectTimeout: 5500, readTimeout: 5500, headers: { "User-Agent": "CaliCompanion/1.4.3" } });
+        ov = typeof r.data === "string" ? JSON.parse(r.data) : r.data;
+      } else {
+        const ctrl = new AbortController(), tm = setTimeout(() => ctrl.abort(), 5500);
+        const r = await fetch(ovUrl, { signal: ctrl.signal });
+        clearTimeout(tm);
+        if (r.ok) ov = await r.json();
+      }
+      if (ov && Array.isArray(ov.elements)) {
+        const seen = new Set();
+        landmarks = ov.elements
+          .map((el) => {
+            const name = el.tags && el.tags.name;
+            const elLat = el.lat ?? (el.center && el.center.lat);
+            const elLon = el.lon ?? (el.center && el.center.lon);
+            if (!name || !Number.isFinite(elLat) || !Number.isFinite(elLon)) return null;
+            const key = name.toLowerCase();
+            if (seen.has(key)) return null;
+            seen.add(key);
+            const kind = el.tags.amenity || el.tags.shop || el.tags.tourism || el.tags.leisure || el.tags.public_transport || "landmark";
+            const distM = Math.round(haversineM(lat, lon, elLat, elLon));
+            return { name, kind, distance_m: distM, direction: bearingCardinal(lat, lon, elLat, elLon) };
+          })
+          .filter(Boolean)
+          .sort((a, b) => a.distance_m - b.distance_m)
+          .slice(0, 6);
+      }
+    } catch {}
+
+    const out = { label, exactAddress, landmarks };
+    landmarkCache = { lat, lon, at: Date.now(), data: out };
+    return out;
+  }
+
+  B.getNativeLocation = async function (brain, req) {
+    const { Geolocation } = getPlugins();
+    let coords = null;
+    try {
+      if (Geolocation && Geolocation.getCurrentPosition) {
+        if (req !== false && Geolocation.requestPermissions) {
+          await Geolocation.requestPermissions().catch(() => {});
+        }
+        const pos = await Geolocation.getCurrentPosition({ enableHighAccuracy: true, timeout: 10000, maximumAge: 10000 });
+        if (pos && pos.coords) coords = pos.coords;
+      } else if (navigator.geolocation) {
+        const pos = await new Promise((resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 10000, maximumAge: 10000 });
+        });
+        if (pos && pos.coords) coords = pos.coords;
+      } else {
+        return { ok: false, error: "Location is not supported in this browser." };
+      }
+    } catch (e) {
+      return { ok: false, error: (e && e.code === 1) ? "Location permission denied. Enable Location in phone settings." : ((e && e.message) || "Could not get GPS lock.") };
+    }
+
+    const lat = Number(coords.latitude), lon = Number(coords.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return { ok: false, error: "GPS coordinates unavailable." };
+    const acc = Math.round(Number(coords.accuracy || 0));
+    const nowMs = Date.now();
+
+    // Calculate speed (km/h) from GPS sensor or delta from previous fix
+    let speedKmh = null;
+    if (typeof coords.speed === "number" && Number.isFinite(coords.speed) && coords.speed >= 0) {
+      speedKmh = Number((coords.speed * 3.6).toFixed(1));
+    } else if (prevSample && (nowMs - prevSample.at) >= 2000 && (nowMs - prevSample.at) <= 120000) {
+      const dm = haversineM(prevSample.lat, prevSample.lon, lat, lon);
+      const dtSec = (nowMs - prevSample.at) / 1000;
+      speedKmh = dm < 8 ? 0 : Number(((dm / dtSec) * 3.6).toFixed(1));
+    } else {
+      speedKmh = 0;
+    }
+    prevSample = { lat, lon, at: nowMs };
+
+    const motionState = classifyMotion(speedKmh);
+    const headingCard = headingToCardinal(typeof coords.heading === "number" ? coords.heading : -1);
+    const geo = await fetchStreetAndLandmarks(lat, lon);
+    const prevLabel = (brain && brain.profile && brain.profile.location && brain.profile.location.label) || "";
+    const loc = {
+      lat: Number(lat.toFixed(6)),
+      lon: Number(lon.toFixed(6)),
+      accuracy_m: acc,
+      label: geo.label || prevLabel || (lat.toFixed(4) + ", " + lon.toFixed(4)),
+      exact_address: geo.exactAddress || geo.label || "",
+      closest_landmarks: geo.landmarks || [],
+      speed_kmh: speedKmh,
+      motion_state: motionState,
+      heading_cardinal: headingCard,
+      source: "gps",
+      updated_at: new Date().toISOString()
+    };
+    if (brain && brain.profile) {
+      brain.profile.location = loc;
+      await window.CaliVault.seal({ skipDiskSync: true });
+    }
+    return { ok: true, location: loc };
   };
 })();
 

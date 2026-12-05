@@ -109,3 +109,15 @@ test('v1.4.2 Guardrails: Memory Core draw guard fixed, Music Pause icon, Starter
   assert.equal(brain.includes('fcKeyCooldowns'), true, 'Native FC must track key cooldowns and route K1-K4');
   assert.equal(brain.includes('CAMERA (STRICT)'), true, 'Strict Camera guardrail must be present');
 });
+
+test('v1.4.3 Guardrails: Routines Edit/Delete, No duplicate Look swatches, Fast Studio Coder & Emergency Geo/Motion', () => {
+  const app = fs.readFileSync(path.join(root, 'www', 'app.js'), 'utf8');
+  const brain = fs.readFileSync(path.join(root, 'www', 'brain.js'), 'utf8');
+  const patchAndroid = fs.readFileSync(path.join(root, 'scripts', 'patch-android.mjs'), 'utf8');
+  assert.equal(app.includes('function openRoutineEditor'), true, 'Routine editor must be present');
+  assert.equal(app.includes('data-fl-del'), true, 'Routine delete button must be present');
+  assert.equal(app.includes('Pair any living animation with any of the 15 palettes'), false, 'Duplicate Look card rows must be removed');
+  assert.equal(brain.includes('CALI_V143_FAST_STUDIO_AND_EMERGENCY_GEO'), true, 'Fast Studio Coder & Emergency Geo/Motion must be present');
+  assert.equal(brain.includes('motion_state'), true, 'Motion state (driving/walking/stationary) must be tracked');
+  assert.equal(patchAndroid.includes('com.spotify.music.metadatachanged'), true, 'Play-Protect-safe Spotify metadata broadcast receiver must be present');
+});
