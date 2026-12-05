@@ -247,7 +247,7 @@ test('v1.6.3 Guardrails: Logo 06 notification icon, Verbatim Emoji-Free Cali Lin
   assert.equal(linkJs.includes('}, 2000);'), true, 'Cali Link must auto-refresh every 2 seconds');
   assert.equal(brain.includes('STRICT VERBATIM RULE'), true, 'Cali Link tool must enforce verbatim message relay');
   assert.equal(app.includes('drawVoiceOverlayCustom'), true, 'Voice Overlay must support Floating Bars & Edge Halo');
-  assert.equal(app.includes('btn-pick-wstyle'), true, 'All 11 theme-adaptive Home Widget styles must be selectable');
+  assert.equal(app.includes('btn-test-vov'), true, 'Test Transparent Voice Overlay button must be present');
 });
 
 test('v1.6.4 Guardrails: Android cali_widget_btn.xml present, iOS WidgetKit Extension wired & in-app widget picker hidden on iPhone', () => {
@@ -258,5 +258,19 @@ test('v1.6.4 Guardrails: Android cali_widget_btn.xml present, iOS WidgetKit Exte
   assert.equal(patchAndroid.includes('cali_widget_btn.xml'), true, 'Android cali_widget_btn.xml drawable must be generated');
   assert.equal(patchIos.includes('CaliWidgetBundle'), true, 'iOS WidgetKit bundle must be generated');
   assert.equal(ipaWf.includes('CaliWidgetExtension'), true, 'build-ipa.yml must embed CaliWidgetExtension.appex');
-  assert.equal(app.includes('!isPwa && !isIos'), true, 'In-app widget picker must be hidden on iPhone');
+  assert.equal(app.includes('Home Screen Widget Style (Theme-Adaptive)'), false, 'In-app widget picker must be removed on both Android & iPhone');
+});
+
+test('v1.6.5 Guardrails: iOS WidgetKit PRODUCT_NAME fix, iOS OTA cold-start restore, Android Native Widget Selector suite & dynamic diagnostics version', () => {
+  const ipaWf = fs.readFileSync(path.join(root, '.github', 'workflows', 'build-ipa.yml'), 'utf8');
+  const patchIos = fs.readFileSync(path.join(root, 'scripts', 'patch-ios.mjs'), 'utf8');
+  const patchAndroid = fs.readFileSync(path.join(root, 'scripts', 'patch-android.mjs'), 'utf8');
+  const brain = fs.readFileSync(path.join(root, 'www', 'brain.js'), 'utf8');
+  assert.equal(ipaWf.includes('cfg.build_settings["PRODUCT_NAME"] = "$(TARGET_NAME)"'), true, 'iOS WidgetKit target must define PRODUCT_NAME');
+  assert.equal(patchIos.includes('restoreSavedWebOtaIfPresent'), true, 'iOS Web OTA must persist across cold restarts');
+  assert.equal(patchIos.includes('self.bridge?.webView?.reload()'), true, 'iOS Web OTA must reload WebView immediately');
+  assert.equal(patchAndroid.includes('CaliQuickVoiceWidgetProvider'), true, 'Android Quick Voice 2x2 widget must be registered');
+  assert.equal(patchAndroid.includes('CaliSlimDockWidgetProvider'), true, 'Android Slim Dock 4x1 widget must be registered');
+  assert.equal(patchAndroid.includes('android:previewLayout'), true, 'Android widgets must declare previewLayout for OS Widget Selector');
+  assert.equal(brain.includes('window.CALI_APP_VERSION'), true, 'Diagnostics version must be dynamic, not hardcoded 1.5.0');
 });

@@ -3067,7 +3067,7 @@
     const loc = brain && brain.profile && brain.profile.location;
     return JSON.stringify({
       app: "Cali",
-      version: "1.5.0",
+      version: window.CALI_APP_VERSION || "1.6.5",
       platform,
       online: navigator.onLine !== false,
       unlocked: Boolean(brain),

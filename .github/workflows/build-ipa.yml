@@ -55,11 +55,16 @@ jobs:
             end
             unless proj.targets.any? { |t| t.name == "CaliWidgetExtension" }
               ext = proj.new_target(:app_extension, "CaliWidgetExtension", :ios, "16.0")
+              ext.product_reference.path = "CaliWidgetExtension.appex"
               ext_grp = proj.main_group.new_group("CaliWidgetExtension", "CaliWidgetExtension")
               sw_ref = ext_grp.new_reference("CaliWidgetExtension.swift")
               ext_grp.new_reference("Info.plist")
               ext.source_build_phase.add_file_reference(sw_ref)
               ext.build_configurations.each do |cfg|
+                cfg.build_settings["PRODUCT_NAME"] = "$(TARGET_NAME)"
+                cfg.build_settings["WRAPPER_EXTENSION"] = "appex"
+                cfg.build_settings["TARGETED_DEVICE_FAMILY"] = "1,2"
+                cfg.build_settings["APPLICATION_EXTENSION_API_ONLY"] = "YES"
                 cfg.build_settings["PRODUCT_BUNDLE_IDENTIFIER"] = "com.cali.companion.CaliWidgetExtension"
                 cfg.build_settings["INFOPLIST_FILE"] = "CaliWidgetExtension/Info.plist"
                 cfg.build_settings["GENERATE_INFOPLIST_FILE"] = "NO"
