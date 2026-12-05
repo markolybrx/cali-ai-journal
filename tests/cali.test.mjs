@@ -160,3 +160,16 @@ test('v1.5.2 Guardrails: Unified I/me persona, Anti-hallucination, Coding DNA, E
   assert.equal(html.includes('id="pwa-dim-veil"'), true, 'Real PWA OLED Dimmer Veil must be present');
   assert.equal(css.includes('body.ios-pwa'), true, 'iPhone 15 compact PWA density styles must be present');
 });
+
+test('v1.5.3 Guardrails: Realistic JARVIS filaments, Fence Stripper, JS Syntax Check, Artifact Threads, 4-Layer LAN & Auto-Calendar', () => {
+  const app = fs.readFileSync(path.join(root, 'www', 'app.js'), 'utf8');
+  const brain = fs.readFileSync(path.join(root, 'www', 'brain.js'), 'utf8');
+  const patchAndroid = fs.readFileSync(path.join(root, 'scripts', 'patch-android.mjs'), 'utf8');
+  assert.equal(app.includes('quadraticCurveTo'), true, 'JARVIS Core must use smooth tapered Bezier filaments');
+  assert.equal(app.includes('CALI_V153_AUTO_CALENDAR'), true, 'Calendar must auto-sync on app open');
+  assert.equal(app.includes('art.chatThreadId'), true, 'Each artifact must have its own dedicated chat thread');
+  assert.equal(brain.includes('stripAllCodeFences'), true, 'Bulletproof HTML/code fence stripper must be present');
+  assert.equal(brain.includes('new Function(jsBody)'), true, 'Real JS syntax validator must check generated code');
+  assert.equal(brain.includes('buildVerifiedArtifactSync'), true, 'Verified thinking-until-done build flow must be present');
+  assert.equal(patchAndroid.includes('CALI_V153_IP_NEIGH_MDNS'), true, 'Android LAN scanner must include NsdManager + ip neigh');
+});

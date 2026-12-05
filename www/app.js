@@ -1,10 +1,10 @@
 /**
- * Cali v1.5.2 — Cross-Platform Consumer App Controller (www/app.js)
+ * Cali v1.5.3 — Cross-Platform Consumer App Controller (www/app.js)
  * Works identically on Android (.apk) and iOS (.ipa).
  */
 (function () {
   "use strict";
-  const APP_VERSION = "1.5.2";
+  const APP_VERSION = "1.5.3";
   const $ = (id) => document.getElementById(id);
   const cap = window.Capacitor || {};
   const capPlugins = cap.Plugins || {};
@@ -43,12 +43,12 @@
     privacy: "private", stealth: false, popupMode: false, hudWakeLock: null,
     ov: { overlayGranted: false, orbRunning: false, isPopup: false, ringerSilent: false, dndActive: false },
     iosRefresh: null,
-    weather: null, calamity: { active: false }, calamityOpen: false, telemetry: null, greeting: "",
+    weather: (() => { try { return JSON.parse(localStorage.getItem("cali_last_weather") || "null"); } catch { return null; } })(), calamity: { active: false }, calamityOpen: false, telemetry: null, greeting: (() => { try { return localStorage.getItem("cali_last_greeting") || ""; } catch { return ""; } })(),
     pendingAction: null, pendingPopup: false,
     chatOpen: false, chatLoading: false, thinkingLabel: "Thinking...", musicPlaying: false, musicEverActive: false, musicVolPct: null, musicTrack: "", musicArtist: "", lastPeekContext: null, chatChips: [], attachImg: null, attachName: "", lastPrompt: "",
     cvOpen: false, cvArtId: null, cvMode: "preview", cvSkill: "", cvTwoPass: true,
     skillsTab: "installed", ghDiv: "engineering", ghItems: [], ghLoading: false,
-    lanWifi: null, lanDevices: [], lanScanning: false, calEvents: [], contacts: [],
+    lanWifi: null, lanDevices: [], lanScanning: false, calEvents: (() => { try { return JSON.parse(localStorage.getItem("cali_cached_calendar") || "[]"); } catch { return []; } })(), contacts: [],
     showKeys: false, showAdvAi: false, detailOpen: false, historyOpen: false,
     voiceOpen: false, voiceMicOn: false, sightOpen: false, sightMode: "guide", sightTorch: false, sightLiveOn: false,
     ptr: { x: 0.5, y: 0.45, active: false }, energy: 0.16, targetEnergy: 0.16
@@ -101,26 +101,47 @@
   function maskKey(k) { const s = String(k || "").trim(); if (!s) return ""; if (st.showKeys) return s; return s.length > 10 ? (s.slice(0, 5) + "••••" + s.slice(-4)) : "••••••"; }
   
   function drawElectricArc(ctx, x1, y1, x2, y2, color, alpha, seed) {
-    const segs = 6;
+    // Realistic JARVIS Volumetric Neural Filament: smooth tapered Bezier tendril + soft halo + traveling thought spark
     const dx = x2 - x1, dy = y2 - y1;
     const len = Math.hypot(dx, dy) || 1;
     const nx = -dy / len, ny = dx / len;
+    const sway = Math.sin(animT * 1.15 + seed * 2.3) * Math.min(22, len * 0.24);
+    const cpx = (x1 + x2) * 0.5 + nx * sway;
+    const cpy = (y1 + y2) * 0.5 + ny * sway;
+
+    // 1. Soft outer plasma halo
+    ctx.strokeStyle = rgba(color, alpha * 0.34);
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.quadraticCurveTo(cpx, cpy, x2, y2);
+    ctx.stroke();
+
+    // 2. Crisp tapered inner filament (thicker near core, gossamer thin at outer node)
+    const steps = 6;
     let px = x1, py = y1;
-    for (let i = 1; i <= segs; i++) {
-      const f = i / segs;
-      const jitter = i === segs ? 0 : Math.sin(seed * 7 + animT * 11 + i * 2.7) * Math.min(14, len * 0.14);
-      const qx = x1 + dx * f + nx * jitter;
-      const qy = y1 + dy * f + ny * jitter;
-      // Dynamically vary thickness along the same electric bolt (0.6px -> 2.8px)
-      const wVar = 0.65 + Math.abs(Math.sin(f * Math.PI + animT * 4 + seed)) * 2.1;
-      ctx.strokeStyle = rgba(color, alpha);
-      ctx.lineWidth = wVar;
+    for (let i = 1; i <= steps; i++) {
+      const f = i / steps, inv = 1 - f;
+      const qx = inv * inv * x1 + 2 * inv * f * cpx + f * f * x2;
+      const qy = inv * inv * y1 + 2 * inv * f * cpy + f * f * y2;
+      ctx.strokeStyle = rgba(color, alpha * (0.95 - f * 0.45));
+      ctx.lineWidth = Math.max(0.45, (1.65 - f * 1.15));
       ctx.beginPath();
       ctx.moveTo(px, py);
       ctx.lineTo(qx, qy);
       ctx.stroke();
       px = qx; py = qy;
     }
+
+    // 3. Subtle traveling luminous pulse along the tendril
+    const pf = (animT * 0.42 + (seed % 1 + 1) % 1) % 1, pi = 1 - pf;
+    const sx = pi * pi * x1 + 2 * pi * pf * cpx + pf * pf * x2;
+    const sy = pi * pi * y1 + 2 * pi * pf * cpy + pf * pf * y2;
+    ctx.fillStyle = rgba("#FFFFFF", alpha * 0.85);
+    ctx.beginPath();
+    ctx.arc(sx, sy, 1.35, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   function hexRgb(hex) { const h = String(hex || "#5B46C6").replace("#", ""); const n = parseInt(h.length === 3 ? h.split("").map((x) => x + x).join("") : h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
@@ -814,7 +835,7 @@
         iosCard,
         '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Cloud Sync (Android &harr; iPhone)</div><div class="sub-txt">Syncs your encrypted backup via a private GitHub Gist</div></div></div><input id="gs-tok" type="text" autocomplete="off" data-1p-ignore="true" class="inp inp-sm secret-masked" value="' + esc((b.keys.gistSync && b.keys.gistSync.token) || "") + '" placeholder="GitHub Token (gist scope)" /><input id="gs-id" class="inp inp-sm" value="' + esc((b.keys.gistSync && b.keys.gistSync.gistId) || "") + '" placeholder="Gist ID (auto-filled after first upload)" /><div class="grid-2"><button id="btn-gist-push" type="button" class="btn btn-sm btn-primary">Upload Sync</button><button id="btn-gist-pull" type="button" class="btn btn-sm btn-soft">Pull Sync</button></div></div>',
         '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Private Backup</div><div class="sub-txt">Encrypted locally on your device</div></div><span class="pill pill-ok">Protected</span></div><div class="grid-2"><label class="btn btn-primary">Restore Backup<input id="inp-v-import" type="file" accept=".json" class="hidden" /></label><button id="btn-v-export" type="button" class="btn">Save Backup</button></div><div class="grid-2"><label class="btn btn-sm">Compare Backup<input id="inp-v-diff" type="file" accept=".json" class="hidden" /></label><button id="btn-v-rot" type="button" class="btn btn-sm">Change Passcode</button></div></div>',
-        '<div class="card stack">' + (!isPwa ? '<div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '<div class="sub-txt">Tip: Save your passcode in Passwords for 1-tap Face ID unlock.</div>') + (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:0.75rem;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : '') + '<div class="grid-2" style="padding-top:6px;"><button id="btn-hb-now" type="button" class="btn btn-sm btn-soft">Run Heartbeat Check</button><button id="btn-diag-copy" type="button" class="btn btn-sm">Copy Diagnostics</button></div><div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div><div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.5.2 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div></div>'
+        '<div class="card stack">' + (!isPwa ? '<div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '<div class="sub-txt">Tip: Save your passcode in Passwords for 1-tap Face ID unlock.</div>') + (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:0.75rem;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : '') + '<div class="grid-2" style="padding-top:6px;"><button id="btn-hb-now" type="button" class="btn btn-sm btn-soft">Run Heartbeat Check</button><button id="btn-diag-copy" type="button" class="btn btn-sm">Copy Diagnostics</button></div><div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div><div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.5.3 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div></div>'
       ].join("");
     }
     const setTabs = isPwa ? [["look", "Look"], ["ai", "AI"], ["privacy", "Privacy"]] : [["look", "Look"], ["ai", "AI"], ["devices", "Devices"], ["privacy", "Privacy"]];
@@ -1290,7 +1311,22 @@
     if ($("btn-hb-now")) $("btn-hb-now").addEventListener("click", async () => { toast("Checking proactive heartbeat on K1-K4..."); const r = await window.CaliBrain.runProactiveHeartbeat({ force: true }); toast(r.status === "nudge" ? ("New note on Home: " + r.card.title) : ("All quiet (" + (r.reason || "nothing urgent") + ")")); render(); });
     if ($("btn-v-lock")) $("btn-v-lock").addEventListener("click", () => openConfirmSheet("Lock Cali now?", "You will need Fingerprint, Face ID, or your passcode to unlock.", "Lock Cali", async () => { lockNow(); }));
     if ($("btn-v-onboard")) $("btn-v-onboard").addEventListener("click", () => openConfirmSheet("Replay onboarding?", "This will lock your current session and start the welcome interview.", "Replay Intro", async () => { st.authMode = "onboard"; resetInterview(); window.CaliVault.lock(); render(); }));
-    if ($("btn-upd-chk")) $("btn-upd-chk").addEventListener("click", async () => { toast("Checking for updates..."); try { const u = await window.CaliBrain.checkGithubReleaseUpdate(APP_VERSION); if (u.hasUpdate) { toast("v" + u.latestVersion + " available"); window.CaliBrain.openUrlNative(u.releaseUrl); } else toast("You are on Cali v1.5.2"); } catch (e) { toast(e.message); } });
+    if ($("btn-upd-chk")) $("btn-upd-chk").addEventListener("click", async () => {
+      toast("Checking for updates...");
+      try {
+        const u = await window.CaliBrain.checkGithubReleaseUpdate(APP_VERSION);
+        if (u && u.hasUpdate) {
+          openConfirmSheet(
+            "Update Available (v" + u.latestVersion + ")",
+            "A newer Cali build (v" + u.latestVersion + ") is ready. Download the APK now to update in place?",
+            "Download APK",
+            async () => { await window.CaliBrain.openUrlNative(u.releaseUrl); }
+          );
+        } else {
+          toast((u && u.note) || ('You are on Cali v' + APP_VERSION));
+        }
+      } catch (e) { toast(e.message); }
+    });
   }
 
   async function loadGithubCatalog() {
@@ -1352,7 +1388,7 @@
     st.thinkingLabel = "Thinking..."; renderChatFeed();
     try {
       const out = await window.CaliBrain.runChatTurn(st.lastPrompt, { environment: st.privacy, imageDataUrl: img || undefined });
-      const _ac = out.activeContext; const _ctxNote = _ac && (_ac.rulesCount || (_ac.skillNames && _ac.skillNames.length)) ? ([_ac.rulesCount ? (_ac.rulesCount + " rule" + (_ac.rulesCount > 1 ? "s" : "")) : "", (_ac.skillNames && _ac.skillNames.length) ? _ac.skillNames.join(", ") : ""].filter(Boolean).join(" • ")) : ""; await window.CaliVault.appendChatMessage({ role: "cali", text: (out.response && out.response.message) || "Done.", ctxNote: _ctxNote });
+      const _ac = out.activeContext; const _ctxNote = _ac && (_ac.rulesCount || (_ac.skillNames && _ac.skillNames.length)) ? ([_ac.rulesCount ? (_ac.rulesCount + " rule" + (_ac.rulesCount > 1 ? "s" : "")) : "", (_ac.skillNames && _ac.skillNames.length) ? _ac.skillNames.join(", ") : ""].filter(Boolean).join(" • ")) : ""; await window.CaliVault.appendChatMessage({ role: "cali", text: (out.response && out.response.message) || "Done.", artifactId: out.artifactId || undefined, ctxNote: _ctxNote });
       st.chatChips = (out.response && Array.isArray(out.response.suggested_replies)) ? out.response.suggested_replies.slice(0, 4) : [];
     } catch (err) {
       await window.CaliVault.appendChatMessage({ role: "cali", text: err.message || "Could not reach AI.", isError: true });
@@ -1406,7 +1442,8 @@
       if (art.is_image) stage.innerHTML = '<div style="padding:14px;text-align:center;"><img src="' + esc(art.content) + '" style="max-width:100%;border-radius:14px;" /></div>';
       else if (isHtml) {
         stage.innerHTML = ""; const ifr = document.createElement("iframe"); ifr.className = "cv-iframe"; ifr.setAttribute("sandbox", "allow-scripts allow-forms allow-modals");
-        ifr.srcdoc = fmt === "svg" ? ('<!doctype html><html><body style="margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#0E0E14;">' + art.content + "</body></html>") : art.content;
+        const cleanContent = window.CaliBrain.stripAllCodeFences ? window.CaliBrain.stripAllCodeFences(art.content, fmt) : art.content;
+        ifr.srcdoc = fmt === "svg" ? ('<!doctype html><html><body style="margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#0E0E14;">' + cleanContent + "</body></html>") : cleanContent;
         stage.appendChild(ifr);
       } else if (fmt === "csv" || fmt === "xlsx" || fmt === "xls") {
         const rows = String(art.content || "").trim().split(/\r?\n/).map((r) => r.split(","));
@@ -1860,6 +1897,16 @@
       capPlugins.CaliNative.getSideloadRefreshStatus().then((r) => { st.iosRefresh = r; }).catch(() => {});
     }
     window.CaliBrain.resumePendingResearch();
+    /* CALI_V153_AUTO_CALENDAR */
+    if (!isPwa && window.CaliBrain.getCalendarEvents) {
+      window.CaliBrain.getCalendarEvents(7, false).then((r) => {
+        if (r && r.ok && Array.isArray(r.events)) {
+          st.calEvents = r.events;
+          try { localStorage.setItem("cali_cached_calendar", JSON.stringify(r.events.slice(0, 20))); } catch {}
+          if (st.pillar === "home" && st.homeTab === "calendar") updateHomeOrganizerPartial();
+        }
+      }).catch(() => {});
+    }
     window.CaliBrain.pullBackgroundWatcherResults().then((c) => { if (c > 0) toast(c + " tracked page(s) updated"); });
     window.CaliBrain.consumeAgencyMemoryUpdates();
     if (window.CaliBrain.syncFlowsToBackground) window.CaliBrain.syncFlowsToBackground();
@@ -1943,7 +1990,25 @@
   if ($("btn-cv-copy")) $("btn-cv-copy").addEventListener("click", async () => { const b = window.CaliVault.getBrain(), a = b && b.workspace.artifacts.find((x) => x.id === st.cvArtId); if (a) { await window.CaliBrain.copyToClipboardNative(a.content || ""); toast("Copied"); } });
   if ($("btn-cv-stenn")) $("btn-cv-stenn").addEventListener("click", async () => { const b = window.CaliVault.getBrain(), a = b && b.workspace.artifacts.find((x) => x.id === st.cvArtId); if (a) { await window.CaliBrain.copyToClipboardNative(window.CaliBrain.formatStennSnippet(a)); toast("Copied for Stenn"); } });
   if ($("btn-cv-export")) $("btn-cv-export").addEventListener("click", async () => { const b = window.CaliVault.getBrain(), a = b && b.workspace.artifacts.find((x) => x.id === st.cvArtId); if (a) { await window.CaliBrain.exportArtifactToDevice(a); toast("Saved"); } });
-  if ($("btn-cv-chat")) $("btn-cv-chat").addEventListener("click", () => { if (window.CaliBrain.setActiveCanvasArtifact) window.CaliBrain.setActiveCanvasArtifact(st.cvArtId); closeCanvas(); openChat(); setTimeout(() => { if ($("chat-input")) $("chat-input").focus(); }, 80); });
+  if ($("btn-cv-chat")) $("btn-cv-chat").addEventListener("click", async () => {
+    const b = window.CaliVault.getBrain();
+    const art = b && (b.workspace.artifacts || []).find((x) => x.id === st.cvArtId);
+    if (art) {
+      if (window.CaliBrain.setActiveCanvasArtifact) window.CaliBrain.setActiveCanvasArtifact(art.id);
+      const existingTh = art.chatThreadId && (b.workspace.chats || []).find((c) => c.id === art.chatThreadId);
+      if (existingTh) {
+        await window.CaliVault.selectChatThread(existingTh.id);
+      } else {
+        const nt = await window.CaliVault.createChatThread("Project: " + art.title);
+        if (nt) {
+          art.chatThreadId = nt.id;
+          await window.CaliVault.appendChatMessage({ role: "cali", text: "I have **" + art.title + "** (" + String(art.format || "html").toUpperCase() + ") open right here. What would you like me to change, add, or review?", artifactId: art.id });
+        }
+      }
+    }
+    closeCanvas(); openChat();
+    setTimeout(() => { if ($("chat-input")) $("chat-input").focus(); }, 80);
+  });
   if ($("btn-cv-voice")) $("btn-cv-voice").addEventListener("click", () => { if (window.CaliBrain.setActiveCanvasArtifact) window.CaliBrain.setActiveCanvasArtifact(st.cvArtId); closeCanvas(); openVoiceHud(); });
   if ($("cv-copilot-form")) $("cv-copilot-form").addEventListener("submit", async (e) => {
     e.preventDefault(); const q = ($("cv-copilot-input").value || "").trim(); if (!q || !st.cvArtId) return;
@@ -1970,7 +2035,7 @@
   async function onAppVisible() {
     if (!window.CaliVault.isUnlocked()) return;
     await window.CaliVault.syncFromDiskIfNewer();
-    st.ov = await window.CaliBrain.getOverlayStatus();/* CALI_V142_MEDIA_SYNC */ if (!isIos && !isPwa && window.CaliBrain.getMediaStatusNative) { window.CaliBrain.getMediaStatusNative().then((ms) => { if (ms && ms.ok) { st.musicPlaying = Boolean(ms.musicActive); if (st.musicPlaying) st.musicEverActive = true; if (ms.maxVolume > 0) st.musicVolPct = Math.round((ms.volume / ms.maxVolume) * 100); if (ms.track) { st.musicTrack = String(ms.track); st.musicArtist = String(ms.artist || ""); } } }).catch(() => {}); }
+    st.ov = await window.CaliBrain.getOverlayStatus();/* CALI_V142_MEDIA_SYNC */ if (!isIos && !isPwa && window.CaliBrain.getMediaStatusNative) { window.CaliBrain.getMediaStatusNative().then((ms) => { if (ms && ms.ok) { st.musicPlaying = Boolean(ms.musicActive); if (st.musicPlaying) st.musicEverActive = true; if (ms.maxVolume > 0) st.musicVolPct = Math.round((ms.volume / ms.maxVolume) * 100); if (ms.track) { st.musicTrack = String(ms.track); st.musicArtist = String(ms.artist || ""); } } }).catch(() => {}); }if (!isPwa && window.CaliBrain.getCalendarEvents) { window.CaliBrain.getCalendarEvents(7, false).then((r) => { if (r && r.ok && Array.isArray(r.events)) { st.calEvents = r.events; try { localStorage.setItem("cali_cached_calendar", JSON.stringify(r.events.slice(0, 20))); } catch {} } }).catch(() => {}); }
     await handlePendingScreenPeek();
     render();
   }

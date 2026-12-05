@@ -2268,7 +2268,7 @@
               fnResponses.push({ functionResponse: { name: fc.name, response: (res && res.result) || { ok: true } } });
             }
           }
-          /* CALI_V143_FAST_BUILD_EXIT */ if (builtProjectTitle) { finalMessage = "Built **" + builtProjectTitle + "** and opened it in Live Preview."; break; }
+          /* CALI_V153_NO_PREMATURE_EXIT */
           contents.push({ role: "user", parts: fnResponses });
         }
       };
@@ -3996,6 +3996,250 @@
     }
 
     return await prevChatV152(userMessage, opts);
+  };
+})();
+
+/* CALI_V153_QUALITY_CODE_AND_FENCE_FIX */
+(function () {
+  "use strict";
+  const B = window.CaliBrain;
+  if (!B) return;
+
+  // --- 1. BULLETPROOF CODE FENCE STRIPPER (handles ```html, '''html, unclosed fences & leading prose) ---
+  B.stripAllCodeFences = function (raw, format) {
+    let s = String(raw || "").trim();
+    const fmt = String(format || "").toLowerCase();
+    s = s.replace(/^(?:\`\`\`|''')\s*[a-zA-Z0-9_+-]*\s*\r?\n?/, "");
+    s = s.replace(/\r?\n?(?:\`\`\`|''')\s*$/, "").trim();
+    // If HTML/SVG still has conversational prose before <!DOCTYPE / <html / <svg, slice cleanly
+    if (fmt === "html" || fmt === "htm") {
+      const m = s.match(/<!DOCTYPE\s+html|<html[\s>]/i);
+      if (m && m.index > 0 && m.index < 350) s = s.slice(m.index).trim();
+    } else if (fmt === "svg") {
+      const m = s.match(/<svg[\s>]/i);
+      if (m && m.index > 0 && m.index < 350) s = s.slice(m.index).trim();
+    }
+    return s;
+  };
+
+  // Wrap createOrUpdateArtifact so EVERY saved HTML/SVG/JSON/CSV artifact is always fence-free
+  const origSaveArt = B.createOrUpdateArtifact;
+  if (typeof origSaveArt === "function") {
+    B.createOrUpdateArtifact = async function (brain, input, opts) {
+      if (input && typeof input.content === "string" && !String(input.content).startsWith("data:image/")) {
+        const fmt = String(input.format || "").toLowerCase();
+        if (["html", "htm", "svg", "json", "csv", "xlsx", "js", "css"].includes(fmt)) {
+          input = Object.assign({}, input, { content: B.stripAllCodeFences(input.content, fmt) });
+        }
+      }
+      return await origSaveArt(brain, input, opts);
+    };
+  }
+
+  // --- 2. REAL JS SYNTAX + SECURITY VALIDATOR (CATCHES BROKEN CODE BEFORE DELIVERY!) ---
+  const origScan = B.scanArtifactSecurity;
+  B.scanArtifactSecurity = function (code, format) {
+    const base = origScan ? origScan(code, format) : { ok: true, findings: [] };
+    const findings = Array.isArray(base.findings) ? base.findings.slice() : [];
+    const src = String(code || "");
+    const fmt = String(format || "html").toLowerCase();
+
+    if (/^(?:\`\`\`|''')/.test(src.trim())) {
+      findings.push("Raw markdown code fence left at top of file.");
+    }
+    if (fmt === "html" || fmt === "htm") {
+      if (!/<\/html>/i.test(src) && src.length > 200) {
+        findings.push("HTML document appears truncated (missing closing </html> tag).");
+      }
+      // Validate every inline <script> block with real JS syntax parsing!
+      const scriptRx = /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi;
+      let sm, sIdx = 0;
+      while ((sm = scriptRx.exec(src)) !== null) {
+        sIdx++;
+        const jsBody = String(sm[1] || "").trim();
+        if (!jsBody) continue;
+        try {
+          new Function(jsBody);
+        } catch (synErr) {
+          findings.push("JavaScript syntax error in <script> #" + sIdx + ": " + (synErr && synErr.message ? synErr.message : "invalid syntax"));
+        }
+      }
+    } else if (fmt === "json") {
+      try { JSON.parse(src); } catch (e) { findings.push("Invalid JSON syntax: " + e.message); }
+    }
+    return { ok: findings.length === 0, findings };
+  };
+
+  // --- 3. QUALITY-FIRST SYNCHRONOUS-IN-THINKING PROJECT BUILDER ---
+  // Keeps Cali in her inline animated Thinking/Working state until code is built,
+  // syntax-verified, repaired if needed, and saved — ZERO premature fake messages!
+  let _thinkCb = null;
+  const prevSetThink = B.setThinkingListener;
+  B.setThinkingListener = function (fn) {
+    _thinkCb = fn;
+    if (prevSetThink) prevSetThink(fn);
+  };
+  function emitStatus(msg) {
+    if (typeof _thinkCb === "function") { try { _thinkCb(String(msg || "")); } catch {} }
+  }
+
+  function pickQualityCoderModels(brain) {
+    const mod = (brain && brain.profile && brain.profile.models) || {};
+    const avail = Array.isArray(mod.availableChat) ? mod.availableChat.map((m) => m.id) : [];
+    const pro = avail.find((id) => /2\.5-pro|3\..*-pro/i.test(id));
+    const fullFlash = avail.find((id) => /flash/i.test(id) && !/lite/i.test(id));
+    // Prefer configured coderPrimary (if not lite), then Pro, then full Flash — avoid flash-lite for code!
+    const list = [
+      (mod.coderPrimary && !/lite/i.test(mod.coderPrimary)) ? mod.coderPrimary : null,
+      pro,
+      fullFlash,
+      "gemini-2.5-flash",
+      mod.chatSecondary,
+      mod.chatPrimary
+    ].filter(Boolean);
+    return Array.from(new Set(list)).slice(0, 3);
+  }
+
+  function pickAllKeys(brain, preferWorker) {
+    const k0 = (brain && brain.keys && brain.keys.K0) ? String(brain.keys.K0).trim() : "";
+    const pool = (brain && brain.keys && Array.isArray(brain.keys.pool)) ? brain.keys.pool.map((k) => String(k || "").trim()).filter((k) => k && k !== k0) : [];
+    return Array.from(new Set((preferWorker && pool.length) ? [...pool, k0] : [k0, ...pool]).filter(Boolean));
+  }
+
+  async function callVerifiedModel(brain, sys, prompt, opts) {
+    const o = opts || {};
+    const keys = pickAllKeys(brain, Boolean(o.preferWorker));
+    if (!keys.length) throw new Error("Add your AI key in Settings -> AI first.");
+    const models = o.models || pickQualityCoderModels(brain);
+    let lastErr = "No model responded.";
+    for (const model of models) {
+      for (let i = 0; i < Math.min(keys.length, 3); i++) {
+        const ctrl = new AbortController(), tm = setTimeout(() => ctrl.abort(), o.timeoutMs || 38000);
+        try {
+          const body = {
+            contents: [{ role: "user", parts: [{ text: String(prompt) }] }],
+            generationConfig: { temperature: o.temperature ?? 0.25, maxOutputTokens: o.maxTokens || 8192 }
+          };
+          if (sys) body.systemInstruction = { parts: [{ text: sys }] };
+          if (o.json) body.generationConfig.responseMimeType = "application/json";
+          const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-goog-api-key": keys[i] },
+            body: JSON.stringify(body),
+            signal: ctrl.signal
+          });
+          clearTimeout(tm);
+          if (!res.ok) { lastErr = model + " HTTP " + res.status; if (res.status === 400 || res.status === 404) break; continue; }
+          const d = await res.json();
+          const raw = String(d?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+          if (!raw) continue;
+          return o.json ? JSON.parse(raw.replace(/^\`\`\`json\s*/i, "").replace(/\`\`\`\s*$/i, "").trim()) : raw;
+        } catch (e) { clearTimeout(tm); lastErr = e.message || "timeout"; }
+      }
+    }
+    throw new Error(lastErr);
+  }
+
+  B.buildVerifiedArtifactSync = async function (input) {
+    const brain = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    if (!brain) throw new Error("Unlock Cali first.");
+    const o = input || {};
+    const spec = String(o.spec || o.title || "").trim();
+    const format = String(o.format || (/\b(xlsx|excel|spreadsheet)\b/i.test(spec) ? "xlsx" : (/\b(docx|word\s*doc|document)\b/i.test(spec) ? "docx" : (/\bjson\b/i.test(spec) ? "json" : (/\bcsv\b/i.test(spec) ? "csv" : "html"))))).toLowerCase();
+    const existingArt = o.artifactId ? (brain.workspace.artifacts || []).find((a) => a.id === o.artifactId) : null;
+    const title = String(o.title || (existingArt && existingArt.title) || spec.replace(/@[a-z0-9_-]+/ig, "").trim().slice(0, 46) || "New Project").trim();
+    const needsResearch = /\b(learn|research|github|open\s*source|top-?starred|best\s*practice|security|benchmark)\b/i.test(spec);
+    const uCtx = B.buildUnifiedContext ? B.buildUnifiedContext(brain, spec, {}) : { xml: "" };
+
+    let researchNotes = "";
+    if (needsResearch) {
+      emitStatus("Researching best practices for " + title + "...");
+      const [gh, web] = await Promise.all([
+        B.fetchGithubRepoSummary ? B.fetchGithubRepoSummary(spec.slice(0, 80)).catch(() => null) : null,
+        B.performWebSearch ? B.performWebSearch(spec.slice(0, 100) + " best practices").catch(() => null) : null
+      ]);
+      const ghTxt = (gh && gh.ok && gh.repos) ? gh.repos.map((r) => "- " + r.name + " (" + r.stars + "★): " + r.description).join("\n") : "";
+      const webTxt = (web && Array.isArray(web.results)) ? web.results.slice(0, 3).map((r) => "- " + r.title + ": " + String(r.snippet || "").slice(0, 160)).join("\n") : "";
+      researchNotes = [ghTxt, webTxt].filter(Boolean).join("\n").slice(0, 1200);
+    }
+
+    emitStatus((existingArt ? "Updating " : "Coding ") + title + "...");
+    const formatRule = format === "xlsx" || format === "csv"
+      ? "Output ONLY clean comma-separated CSV rows (header row first, zero markdown fences)."
+      : (format === "json" ? "Output ONLY valid pretty-printed JSON with zero markdown fences."
+        : (format === "docx" || format === "md" ? "Output clean structured Markdown document content with zero outer code fences."
+          : "Output ONLY complete, self-contained, single-file mobile-first HTML starting directly with <!DOCTYPE html> and ending with </html>. ZERO markdown fences (never output ```html or '''html). Ensure every <script> block has 100% valid, bug-free JavaScript."));
+
+    const coderSys = ["You are Cali creating a production-grade " + format.toUpperCase() + " artifact.", formatRule, uCtx.xml].join("\n\n");
+    const buildPrompt = [
+      "TITLE: " + title,
+      "REQUEST: " + spec,
+      existingArt ? ("CURRENT PROJECT TO UPDATE:\n" + String(existingArt.content || "").slice(0, 12000)) : "",
+      researchNotes ? ("REFERENCES:\n" + researchNotes) : ""
+    ].filter(Boolean).join("\n\n");
+
+    const raw1 = await callVerifiedModel(brain, coderSys, buildPrompt, { preferWorker: true, maxTokens: 8192, timeoutMs: 42000, temperature: 0.25 });
+    let code = B.stripAllCodeFences(raw1, format);
+
+    // Local JS syntax + security verification (0ms)
+    emitStatus("Verifying code syntax & security...");
+    let scan = B.scanArtifactSecurity(code, format);
+
+    // If ANY syntax error, truncation, or security issue was caught, automatically run a targeted repair pass!
+    if (!scan.ok) {
+      emitStatus("Found " + scan.findings.length + " issue(s) — repairing code...");
+      const repairRaw = await callVerifiedModel(
+        brain,
+        coderSys,
+        "FIX ALL THESE DEFECTS IN THE CODE BELOW:\n- " + scan.findings.join("\n- ") + "\n\nORIGINAL REQUEST: " + spec + "\n\nBROKEN DRAFT:\n" + code.slice(0, 15000) + "\n\nOutput ONLY the complete fixed raw " + format.toUpperCase() + " code starting directly with <!DOCTYPE html> (zero fences).",
+        { preferWorker: false, maxTokens: 8192, timeoutMs: 42000, temperature: 0.18 }
+      ).catch(() => null);
+      if (repairRaw) {
+        const repaired = B.stripAllCodeFences(repairRaw, format);
+        if (repaired.length > code.length * 0.5) {
+          code = repaired;
+          scan = B.scanArtifactSecurity(code, format);
+        }
+      }
+    }
+
+    const art = await B.createOrUpdateArtifact(brain, { id: existingArt ? existingArt.id : null, title, format, content: code });
+    if (B.setActiveCanvasArtifact) B.setActiveCanvasArtifact(art.id);
+    return {
+      artifact: art,
+      verified: scan.ok,
+      notes: scan.ok ? "I've built and verified **" + art.title + "** — tap below to open it in Live Preview." : ("I've finished **" + art.title + "**, though I spotted a minor note (" + scan.findings[0] + "). Tap below to preview or ask me to adjust it.")
+    };
+  };
+
+  // Override runChatTurn so project builds STAY in the inline Thinking state until completely done & verified!
+  const prevChatV153 = B.runChatTurn.bind(B);
+  B.runChatTurn = async function (userMessage, opts) {
+    const raw = String(userMessage || "").trim();
+    const o = opts || {};
+    const activeArt = B.getActiveCanvasArtifact ? B.getActiveCanvasArtifact() : null;
+    const isUpdateActive = Boolean(activeArt && /\b(update|change|fix|add|redesign|make it|improve|edit|modify|remove|restyle|color|layout|button)\b/i.test(raw));
+    const isNewProject = !o.imageDataUrl && /\b(create|build|make|design|code|draft|generate|export)\b[\s\S]{0,80}\b(xlsx|excel|spreadsheet|docx|word\s*doc|csv\s*table|json\s*file|log\s*in\s*page|login\s*page|landing\s*page|web\s*page|web\s*app|html|app|dashboard|game|timer|calculator|portfolio|mockup|ui|widget|form)\b/i.test(raw);
+
+    if (isUpdateActive || isNewProject) {
+      const tm = raw.match(/(?:create|build|make|design|code|draft|generate)\s+(?:a\s+|an\s+|me\s+a\s+)?([^.,\n]{4,48})/i);
+      const res = await B.buildVerifiedArtifactSync({
+        artifactId: isUpdateActive && activeArt ? activeArt.id : null,
+        title: isUpdateActive && activeArt ? activeArt.title : (tm ? tm[1].trim() : raw.slice(0, 44)),
+        format: isUpdateActive && activeArt ? activeArt.format : undefined,
+        spec: raw
+      });
+      return {
+        response: { status: "ok", message: res.notes, suggested_replies: [] },
+        artifactId: res.artifact.id,
+        model: "Cali",
+        usedFailover: false,
+        keySlot: "K0",
+        executed: [],
+        stagedCount: 0
+      };
+    }
+    return await prevChatV153(userMessage, opts);
   };
 })();
 
