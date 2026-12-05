@@ -2033,7 +2033,7 @@
     "</platform_and_safety>",
     "<tool_rules>",
     "1. PROJECTS & ARTIFACTS: Call build_project_or_game for interactive HTML apps, games, dashboards, or visual pages. Call create_artifact for documents, reports, or files with complete non-empty content. NEVER claim you created a project without calling the tool.",
-    "2. CAMERA (STRICT): ONLY call open_camera_guide when the user EXPLICITLY asks to open the camera or physically look at a real-world item in front of them (e.g., 'open camera', 'look at this bottle'). NEVER call open_camera_guide for digital requests, weather, tasks, notes, code, screen checks, or casual phrases like 'check this' or 'let me see'.",
+    "2. CAMERA: Whenever the user explicitly asks to open or use the camera, take a look at something physically in front of them, or start Camera Guide, ALWAYS call open_camera_guide immediately — never refuse or claim you lack camera access. Only avoid calling it for purely digital requests (weather, notes, code).",
     "3. AUTO-JOURNAL: When environment is 'private' and the user shares personal feelings, stress, wins, gratitude, or diary-worthy reflections, call log_journal_entry and briefly mention you saved it privately.",
     "4. MEMORY: Whenever the user shares durable new facts, preferences, people, or goals, call save_memory.",
     "5. MULTI-STEP: You may chain up to 3 tool steps (e.g., search_web -> create_artifact) before writing your final helpful reply.",
@@ -4304,5 +4304,65 @@
       return base;
     };
   }
+})();
+
+/* CALI_V161_NOTIFS_AND_CAMERA_UNLOCK */
+(function () {
+  "use strict";
+  const B = window.CaliBrain;
+  if (!B) return;
+
+  function getPlugins() {
+    return (window.Capacitor && window.Capacitor.Plugins) ? window.Capacitor.Plugins : {};
+  }
+
+  // Unified Local Notifications (Android APK + iPhone IPA + Web Notification fallback)
+  B.requestNotificationPermission = async function () {
+    const { CaliNative } = getPlugins();
+    if (CaliNative && CaliNative.requestNotificationPermission) {
+      try { return await CaliNative.requestNotificationPermission(); } catch {}
+    }
+    if (typeof Notification !== "undefined" && Notification.requestPermission) {
+      try {
+        const res = await Notification.requestPermission();
+        return { ok: res === "granted", granted: res === "granted" };
+      } catch {}
+    }
+    return { ok: false, granted: false };
+  };
+
+  B.showLocalNotification = async function (opts) {
+    const o = opts || {};
+    const title = String(o.title || "Cali");
+    const body = String(o.body || "");
+    const { CaliNative } = getPlugins();
+    if (CaliNative && CaliNative.showLocalNotification) {
+      try { return await CaliNative.showLocalNotification({ id: o.id || ("cali_" + Date.now()), title, body, urgent: Boolean(o.urgent) }); } catch {}
+    }
+    if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+      try { new Notification(title, { body }); return { ok: true }; } catch {}
+    }
+    return { ok: false };
+  };
+
+  // Direct fast-path in Chat when user explicitly asks to open the camera (zero false refusal!)
+  const prevChatV161 = B.runChatTurn.bind(B);
+  B.runChatTurn = async function (userMessage, opts) {
+    const raw = String(userMessage || "").trim();
+    const o = opts || {};
+    if (!o.imageDataUrl && /\b(open|start|launch|turn on|use|show)\s+(the\s+|my\s+)?(camera|camera\s+guide|cali\s+sight|rear\s+camera)\b/i.test(raw)) {
+      const mode = /\b(check|read|label|scan|confirm|item)\b/i.test(raw) ? "confirm" : "guide";
+      if (typeof window.__caliOpenSightDirect === "function") window.__caliOpenSightDirect(mode);
+      return {
+        response: { status: "ok", message: "Opening Camera Guide now.", suggested_replies: [] },
+        model: "Cali",
+        usedFailover: false,
+        keySlot: "LOCAL",
+        executed: ["Camera Guide opened"],
+        stagedCount: 0
+      };
+    }
+    return await prevChatV161(userMessage, opts);
+  };
 })();
 

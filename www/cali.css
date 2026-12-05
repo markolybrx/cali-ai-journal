@@ -1033,3 +1033,53 @@ body.ios-pwa .bubble { font-size: 13px; padding: 8px 11px; }
   font-weight: 600;
 }
 
+/* === Cali v1.6.1 iPhone 80% Compact Scale & Keyboard Lift === */
+/* 1. Keyboard Lift: shrink #app-shell cleanly above the software keyboard on iOS & Android */
+#app-shell {
+  height: var(--vvh-kb, calc(100% - var(--kb-height, 0px))) !important;
+  transition: height 0.14s ease-out;
+}
+body.kb-open #bottom-nav {
+  display: none !important;
+}
+
+/* 2. 80% Compact Font & UI Scale on iPhone ONLY (both iOS .ipa and iOS PWA; Android untouched) */
+html.ios-compact:not([data-text-scale="large"]):not([data-text-scale="xl"]) {
+  font-size: 12.8px !important;
+}
+body.ios-compact {
+  font-size: 12.8px;
+}
+body.ios-compact #app-header {
+  padding: calc(env(safe-area-inset-top, 0px) + 6px) 12px 7px;
+}
+body.ios-compact .cali-wordmark { font-size: 16px; }
+body.ios-compact .page-pad { padding: 9px 11px 14px; gap: 8px; }
+body.ios-compact .card { padding: 10px 11px; border-radius: 16px; }
+body.ios-compact .card-sm { padding: 8px 10px; border-radius: 13px; }
+body.ios-compact .row-item { padding: 7px 9px; border-radius: 12px; }
+body.ios-compact .btn { min-height: 35px; padding: 0 11px; font-size: 11.5px; }
+body.ios-compact .btn-sm { min-height: 31px; padding: 0 9px; font-size: 10.5px; }
+body.ios-compact .btn-icon { min-width: 35px; min-height: 35px; width: 35px; height: 35px; }
+body.ios-compact .seg-btn { min-height: 31px; font-size: 10.5px; }
+body.ios-compact .s-title { font-size: 12.5px; }
+body.ios-compact .sub-txt { font-size: 11px; }
+body.ios-compact .stage-box { height: 165px; }
+body.ios-compact .home-wrap.horizon-mode .horizon-canvas-layer { height: 335px; }
+body.ios-compact .home-wrap.horizon-mode .horizon-fade-overlay { height: 340px; }
+body.ios-compact .home-wrap.horizon-mode .horizon-spacer { height: 145px; }
+body.ios-compact .home-voice-text { font-size: 13.5px !important; }
+body.ios-compact #bottom-nav { padding: 5px 6px max(10px, env(safe-area-inset-bottom, 0px)); }
+body.ios-compact #btn-ask-cali { width: 44px; height: 44px; }
+body.ios-compact .nav-btn { font-size: 9.5px; padding: 4px 2px; }
+body.ios-compact .bubble { font-size: 12.5px; padding: 8px 11px; }
+/* Native iOS WKWebView never auto-zooms on focus, so keep inputs sleek at 13.5px on IPA (16px on Safari PWA) */
+body.ios-compact:not(.ios-pwa) input,
+body.ios-compact:not(.ios-pwa) textarea,
+body.ios-compact:not(.ios-pwa) select,
+body.ios-compact:not(.ios-pwa) .inp,
+body.ios-compact:not(.ios-pwa) .inp-sm {
+  font-size: 13.5px !important;
+  min-height: 36px;
+}
+

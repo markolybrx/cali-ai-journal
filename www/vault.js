@@ -299,7 +299,8 @@
         pool: Array.isArray(k.pool) ? k.pool.map(String).filter(Boolean) : [],
         github_pat: typeof k.github_pat === "string" ? k.github_pat : "",
         emergencyProvider: Object.assign({}, def.keys.emergencyProvider, k.emergencyProvider || {}),
-        localLlm: Object.assign({}, def.keys.localLlm, k.localLlm || {})
+        localLlm: Object.assign({}, def.keys.localLlm, k.localLlm || {}),
+        gistSync: (k.gistSync && typeof k.gistSync === "object") ? k.gistSync : { token: "", gistId: "", lastSyncAt: null }
       },
       profile: {
         userName: typeof p.userName === "string" ? p.userName : "",
@@ -344,7 +345,12 @@
           sightDefaultMode: pref.sightDefaultMode === "confirm" ? "confirm" : "guide",
           reducedMotion: ["auto", "on", "off"].includes(pref.reducedMotion) ? pref.reducedMotion : "auto",
           textScale: ["normal", "large", "xl"].includes(pref.textScale) ? pref.textScale : "normal",
-          highContrast: Boolean(pref.highContrast)
+          highContrast: Boolean(pref.highContrast),
+          colorMode: pref.colorMode === "light" ? "light" : "dark",
+          showContextPill: pref.showContextPill !== false,
+          heartbeatEnabled: pref.heartbeatEnabled !== false,
+          heartbeatStartHr: Number.isFinite(Number(pref.heartbeatStartHr)) ? Number(pref.heartbeatStartHr) : 7,
+          heartbeatEndHr: Number.isFinite(Number(pref.heartbeatEndHr)) ? Number(pref.heartbeatEndHr) : 22
         }
       },
       self_model: {
@@ -354,7 +360,11 @@
         last_reflection: typeof sm.last_reflection === "string" ? sm.last_reflection : "",
         last_dream_at: typeof sm.last_dream_at === "string" ? sm.last_dream_at : null,
         total_learned_count: Number.isFinite(Number(sm.total_learned_count)) ? Number(sm.total_learned_count) : 0,
-        updated_at: typeof sm.updated_at === "string" ? sm.updated_at : null
+        updated_at: typeof sm.updated_at === "string" ? sm.updated_at : null,
+        coding_dna: Array.isArray(sm.coding_dna) ? sm.coding_dna : [],
+        declined_patterns: Array.isArray(sm.declined_patterns) ? sm.declined_patterns : [],
+        owner_summary: typeof sm.owner_summary === "string" ? sm.owner_summary : "",
+        last_heartbeat_at: sm.last_heartbeat_at || null
       },
       memory_core: {
         nodes,
@@ -374,7 +384,10 @@
         watcherIntervalMin: Number.isFinite(Number(ws.watcherIntervalMin)) ? Number(ws.watcherIntervalMin) : 30,
         skills,
         chats,
-        activeChatId
+        activeChatId,
+        cali_link: (ws.cali_link && typeof ws.cali_link === "object") ? ws.cali_link : undefined,
+        scheduled_tasks: Array.isArray(ws.scheduled_tasks) ? ws.scheduled_tasks : [],
+        proactive_card: ws.proactive_card || null
       },
       extended_brains: {
         coo_brain: ext.coo_brain && typeof ext.coo_brain === "object" ? ext.coo_brain : {},
@@ -574,7 +587,7 @@
     async enableBiometricUnlock() {
       if (!ramPassphrase || !ramBrain) throw new Error("Unlock your vault with passphrase first.");
       const { CaliBiometric } = getPlugins();
-      if (!CaliBiometric || !CaliBiometric.enrollSecret) throw new Error("Biometrics require installed Android APK.");
+      if (!CaliBiometric || !CaliBiometric.enrollSecret) throw new Error("Biometrics require the installed Cali app (Android or iPhone).");
       const res = await CaliBiometric.enrollSecret({ secret: ramPassphrase, title: "Enable Fingerprint / Face Unlock", subtitle: "Authenticate to bind Cali Vault to this device" });
       if (!res || !res.ok) throw new Error("Biometric enrollment canceled.");
       ramBrain.profile.prefs.biometricEnabled = true;

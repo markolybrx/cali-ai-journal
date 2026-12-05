@@ -107,7 +107,7 @@ test('v1.4.2 Guardrails: Memory Core draw guard fixed, Music Pause icon, Starter
   assert.equal(app.includes('Starter Pack Added'), true, 'Starter Pack button must disable when installed');
   assert.equal(app.includes('Now Playing'), true, 'Music card must show live Now Playing / Audio Paused state');
   assert.equal(brain.includes('fcKeyCooldowns'), true, 'Native FC must track key cooldowns and route K1-K4');
-  assert.equal(brain.includes('CAMERA (STRICT)'), true, 'Strict Camera guardrail must be present');
+  assert.equal(brain.includes('2. CAMERA:'), true, 'Strict Camera guardrail must be present');
 });
 
 test('v1.4.3 Guardrails: Routines Edit/Delete, No duplicate Look swatches, Fast Studio Coder & Emergency Geo/Motion', () => {
@@ -197,4 +197,21 @@ test('v1.6.0 Guardrails: Cali Link E2EE AES-256-GCM + SHA-256 channel, Supabase 
   const ct = await subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad }, aesKey, enc.encode(plain));
   const out = dec.decode(await subtle.decrypt({ name: 'AES-GCM', iv, additionalData: aad }, aesKey, ct));
   assert.equal(out, plain);
+});
+
+test('v1.6.1 Guardrails: iOS plugins registered, Cali Link vault persistence, Notifications, 80% iPhone scale, Keyboard lift & Zero emojis in Cali Link', () => {
+  const patchIos = fs.readFileSync(path.join(root, 'scripts', 'patch-ios.mjs'), 'utf8');
+  const vault = fs.readFileSync(path.join(root, 'www', 'vault.js'), 'utf8');
+  const brain = fs.readFileSync(path.join(root, 'www', 'brain.js'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'www', 'app.js'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'www', 'cali.css'), 'utf8');
+  assert.equal(patchIos.includes('packageClassList'), true, 'iOS patcher must register custom Swift plugins in packageClassList');
+  assert.equal(patchIos.includes('NSBonjourServices'), true, 'iOS Info.plist must declare NSBonjourServices for Home Devices');
+  assert.equal(patchIos.includes('showLocalNotification'), true, 'iOS native Local Notifications must be present');
+  assert.equal(vault.includes('cali_link: (ws.cali_link'), true, 'normalizeBrain must preserve cali_link across app restarts');
+  assert.equal(brain.includes('CALI_V161_NOTIFS_AND_CAMERA_UNLOCK'), true, 'Notifications bridge & explicit Camera unlock must be present');
+  assert.equal(css.includes('html.ios-compact'), true, '80% iPhone-only compact scale must be present');
+  assert.equal(app.includes('caliKeyboardChange'), true, 'Keyboard lift listener must be present');
+  assert.equal(app.includes('• v1.5.0'), false, 'Lock Screen must never show stale v1.5.0');
+  assert.equal(app.includes('⚡'), false, 'Cali Link must use SVG icons, zero lightning emojis');
 });
