@@ -1,10 +1,10 @@
 /**
- * Cali v1.4.1 — Cross-Platform Consumer App Controller (www/app.js)
+ * Cali v1.4.2 — Cross-Platform Consumer App Controller (www/app.js)
  * Works identically on Android (.apk) and iOS (.ipa).
  */
 (function () {
   "use strict";
-  const APP_VERSION = "1.4.1";
+  const APP_VERSION = "1.4.2";
   const $ = (id) => document.getElementById(id);
   const cap = window.Capacitor || {};
   const capPlugins = cap.Plugins || {};
@@ -44,7 +44,7 @@
     iosRefresh: null,
     weather: null, calamity: { active: false }, calamityOpen: false, telemetry: null, greeting: "",
     pendingAction: null, pendingPopup: false,
-    chatOpen: false, chatLoading: false, thinkingLabel: "Thinking...", musicPlaying: false, chatChips: [], attachImg: null, attachName: "", lastPrompt: "",
+    chatOpen: false, chatLoading: false, thinkingLabel: "Thinking...", musicPlaying: false, musicEverActive: false, musicVolPct: null, lastPeekContext: null, chatChips: [], attachImg: null, attachName: "", lastPrompt: "",
     cvOpen: false, cvArtId: null, cvMode: "preview", cvSkill: "", cvTwoPass: true,
     skillsTab: "installed", ghDiv: "engineering", ghItems: [], ghLoading: false,
     lanWifi: null, lanDevices: [], lanScanning: false, calEvents: [], contacts: [],
@@ -345,7 +345,7 @@
       root.innerHTML = [
         '<div class="overlay-head">',
         '  <span class="s-title">Getting to know you</span>',
-        (st.hasVault ? '<button id="btn-back-unlock" type="button" class="btn btn-sm">Back to Unlock</button>' : '<span class="pill">Cali v1.4.1</span>'),
+        (st.hasVault ? '<button id="btn-back-unlock" type="button" class="btn btn-sm">Back to Unlock</button>' : '<span class="pill">Cali v1.4.2</span>'),
         '</div>',
         '<div style="height:140px;width:100%;flex-shrink:0;border-bottom:1px solid var(--border-sub);"><canvas id="ob-stage-canvas" style="width:100%;height:100%;display:block;"></canvas></div>',
         '<div id="ob-feed" class="overlay-body no-scroll">' + st.obMsgs.map((m) => '<div class="bubble ' + (m.role === "user" ? "bubble-user" : "bubble-cali") + '">' + esc(m.text) + '</div>').join("") + '</div>',
@@ -490,7 +490,7 @@
 '      <button id="btn-wx-refresh" type="button" class="wx-pill"><svg class="ic ic-xs" viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg><span>' + esc(st.weather ? (st.weather.location + " • " + st.weather.temp + "°C " + st.weather.status) : ((b.profile.location && b.profile.location.label) || "Tap to check weather")) + '</span></button>',
 '      <p class="home-voice-text" style="font-size:16px;font-weight:500;line-height:1.42;margin:0;padding:0 4px;">' + esc(st.greeting || ("Ready whenever you need me" + (b.profile.userName ? ", " + b.profile.userName : "") + ".")) + '</p>',
 '    </section>',
-(!isIos && !isPwa && st.musicPlaying ? '<section class="media-card"><div class="flex items-center gap-2" style="min-width:0;"><div style="width:32px;height:32px;border-radius:10px;background:var(--pri-soft);color:var(--hi);display:flex;align-items:center;justify-content:center;flex-shrink:0;"><svg class="ic ic-xs" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div><div class="truncate"><div style="font-size:12.5px;font-weight:600;">Music Player</div><div class="sub-txt" style="font-size:10px;">Tap to control audio</div></div></div><div class="flex items-center gap-1 shrink-0"><button type="button" data-med="previous" class="btn btn-icon btn-sm" aria-label="Previous"><svg class="ic ic-xs" viewBox="0 0 24 24"><polygon points="18 19 8 12 18 5 18 19"/><line x1="6" y1="19" x2="6" y2="5"/></svg></button><button type="button" data-med="play_pause" class="btn btn-icon btn-primary" aria-label="Play Pause"><svg class="ic ic-xs" viewBox="0 0 24 24"><polygon points="7 5 19 12 7 19 7 5"/></svg></button><button type="button" data-med="next" class="btn btn-icon btn-sm" aria-label="Next"><svg class="ic ic-xs" viewBox="0 0 24 24"><polygon points="6 5 16 12 6 19 6 5"/><line x1="18" y1="5" x2="18" y2="19"/></svg></button><button type="button" data-med="volume_down" class="btn btn-sm" style="padding:0 8px;">-</button><button type="button" data-med="volume_up" class="btn btn-sm" style="padding:0 8px;">+</button></div></section>' : ''),
+(!isIos && !isPwa && (st.musicPlaying || st.musicEverActive) ? '<section class="media-card"><div class="flex items-center gap-2" style="min-width:0;"><div style="width:32px;height:32px;border-radius:10px;background:var(--pri-soft);color:var(--hi);display:flex;align-items:center;justify-content:center;flex-shrink:0;"><svg class="ic ic-xs" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div><div class="truncate"><div style="font-size:12.5px;font-weight:600;">' + (st.musicPlaying ? "Now Playing" : "Audio Paused") + '</div><div class="sub-txt" style="font-size:10px;">' + (st.musicVolPct !== null ? ("Media volume " + st.musicVolPct + "%") : "Tap to control audio") + '</div></div></div><div class="flex items-center gap-1 shrink-0"><button type="button" data-med="previous" class="btn btn-icon btn-sm" aria-label="Previous"><svg class="ic ic-xs" viewBox="0 0 24 24"><polygon points="18 19 8 12 18 5 18 19"/><line x1="6" y1="19" x2="6" y2="5"/></svg></button><button type="button" data-med="play_pause" class="btn btn-icon btn-primary" aria-label="' + (st.musicPlaying ? "Pause" : "Play") + '">' + (st.musicPlaying ? '<svg class="ic ic-xs" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/></svg>' : '<svg class="ic ic-xs" viewBox="0 0 24 24"><polygon points="7 5 19 12 7 19 7 5"/></svg>') + '</button><button type="button" data-med="next" class="btn btn-icon btn-sm" aria-label="Next"><svg class="ic ic-xs" viewBox="0 0 24 24"><polygon points="6 5 16 12 6 19 6 5"/><line x1="18" y1="5" x2="18" y2="19"/></svg></button><button type="button" data-med="volume_down" class="btn btn-sm" style="padding:0 8px;">-</button><button type="button" data-med="volume_up" class="btn btn-sm" style="padding:0 8px;">+</button></div></section>' : ''),
       calamityHtml, decHtml,
       '    <section class="card stack">',
       '      <div class="seg-bar ' + (isPwa ? "grid-3" : "grid-4") + '">' + (isPwa ? [["tasks", "Tasks"], ["notes", "Notes"], ["journal", "Journal"]] : [["tasks", "Tasks"], ["notes", "Notes"], ["calendar", "Calendar"], ["journal", "Journal"]]).map(([k, lbl]) => '<button type="button" class="seg-btn ' + (st.homeTab === k ? "active" : "") + '" data-htab="' + k + '">' + lbl + '</button>').join("") + '</div>',
@@ -580,7 +580,7 @@
       const searchBox = '<input id="helper-search-inp" class="inp inp-sm" value="' + esc(st.helperQuery || "") + '" placeholder="Search helpers by name or role..." />';
       if (st.skillsTab === "installed") {
         const filt = hq ? skills.filter((sk) => (sk.name + " " + (sk.description || "") + " " + (sk.division || "")).toLowerCase().includes(hq)) : skills;
-        body = subTabs + '<div class="card stack"><div class="flex justify-between items-center"><span class="s-title">Specialist Helpers</span><button id="btn-sk-starter" type="button" class="btn btn-sm btn-primary">Add Starter Pack</button></div>' + searchBox + (filt.length ? filt.map((sk) => '<div class="row-item"><div class="flex-1"><div style="font-size:13px;font-weight:500;">' + esc(sk.name) + '</div><div class="sub-txt">' + esc(sk.description || sk.division) + '</div></div><div class="flex gap-1"><button type="button" class="btn btn-sm ' + (sk.pinned ? "btn-primary" : "") + '" data-sk-pin="' + esc(sk.slug) + '">' + (sk.pinned ? "Pinned" : "Pin") + '</button><button type="button" class="btn btn-sm btn-danger" data-sk-rm="' + esc(sk.slug) + '">Remove</button></div></div>').join("") : '<p class="sub-txt">' + (hq ? "No matching helpers found." : "Add specialist helpers to make Cali even sharper at web design, writing, and reviews.") + '</p>') + '</div>';
+        body = subTabs + '<div class="card stack"><div class="flex justify-between items-center"><span class="s-title">Specialist Helpers</span>' + ([/frontend/i, /ui[-_ ]?designer/i, /ux[-_ ]?architect/i, /reality[-_ ]?checker|code[-_ ]?review/i].every((rx) => skills.some((sk) => rx.test((sk.slug || "") + " " + (sk.name || "")))) ? '<button id="btn-sk-starter" type="button" class="btn btn-sm" disabled style="opacity:0.45;pointer-events:none;">Starter Pack Added ✓</button>' : '<button id="btn-sk-starter" type="button" class="btn btn-sm btn-primary">Add Starter Pack</button>') + '</div>' + searchBox + (filt.length ? filt.map((sk) => '<div class="row-item"><div class="flex-1"><div style="font-size:13px;font-weight:500;">' + esc(sk.name) + '</div><div class="sub-txt">' + esc(sk.description || sk.division) + '</div></div><div class="flex gap-1"><button type="button" class="btn btn-sm ' + (sk.pinned ? "btn-primary" : "") + '" data-sk-pin="' + esc(sk.slug) + '">' + (sk.pinned ? "Pinned" : "Pin") + '</button><button type="button" class="btn btn-sm btn-danger" data-sk-rm="' + esc(sk.slug) + '">Remove</button></div></div>').join("") : '<p class="sub-txt">' + (hq ? "No matching helpers found." : "Add specialist helpers to make Cali even sharper at web design, writing, and reviews.") + '</p>') + '</div>';
       } else if (st.skillsTab === "github") {
         const divs = ["engineering", "design", "testing", "product", "specialized"];
         const filtGh = hq ? st.ghItems.filter((it) => (it.name + " " + it.slug).toLowerCase().includes(hq)) : st.ghItems;
@@ -667,7 +667,7 @@
         iosCard,
         '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Cloud Sync (Android &harr; iPhone)</div><div class="sub-txt">Syncs your encrypted backup via a private GitHub Gist</div></div></div><input id="gs-tok" type="password" class="inp inp-sm" value="' + esc((b.keys.gistSync && b.keys.gistSync.token) || "") + '" placeholder="GitHub Token (gist scope)" /><input id="gs-id" class="inp inp-sm" value="' + esc((b.keys.gistSync && b.keys.gistSync.gistId) || "") + '" placeholder="Gist ID (auto-filled after first upload)" /><div class="grid-2"><button id="btn-gist-push" type="button" class="btn btn-sm btn-primary">Upload Sync</button><button id="btn-gist-pull" type="button" class="btn btn-sm btn-soft">Pull Sync</button></div></div>',
         '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Private Backup</div><div class="sub-txt">Encrypted locally on your device</div></div><span class="pill pill-ok">Protected</span></div><div class="grid-2"><label class="btn btn-primary">Restore Backup<input id="inp-v-import" type="file" accept=".json" class="hidden" /></label><button id="btn-v-export" type="button" class="btn">Save Backup</button></div><div class="grid-2"><label class="btn btn-sm">Compare Backup<input id="inp-v-diff" type="file" accept=".json" class="hidden" /></label><button id="btn-v-rot" type="button" class="btn btn-sm">Change Passcode</button></div></div>',
-        '<div class="card stack">' + (!isPwa ? '<div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '<div class="sub-txt">Tip: Save your passcode in Passwords for 1-tap Face ID unlock.</div>') + (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:0.75rem;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : '') + '<div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div><div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.4.1 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div></div>'
+        '<div class="card stack">' + (!isPwa ? '<div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '<div class="sub-txt">Tip: Save your passcode in Passwords for 1-tap Face ID unlock.</div>') + (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:0.75rem;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : '') + '<div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div><div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.4.2 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div></div>'
       ].join("");
     }
     const setTabs = isPwa ? [["look", "Look"], ["ai", "AI"], ["privacy", "Privacy"]] : [["look", "Look"], ["ai", "AI"], ["devices", "Devices"], ["privacy", "Privacy"]];
@@ -716,9 +716,16 @@
     if (coreRafId) { cancelAnimationFrame(coreRafId); coreRafId = null; }
     const cvs = $("jarvis-core-canvas"); if (!cvs) return;
     const ctx = cvs.getContext("2d"), dpr = Math.min(2, window.devicePixelRatio || 1);
-    const W = Math.max(10, cvs.clientWidth), H = Math.max(10, cvs.clientHeight);
-    cvs.width = Math.round(W * dpr); cvs.height = Math.round(H * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    let W = Math.max(10, cvs.clientWidth), H = Math.max(10, cvs.clientHeight);
+    const syncCoreSize = () => {
+      const cw = Math.max(10, cvs.clientWidth), ch = Math.max(10, cvs.clientHeight);
+      if (cw !== W || ch !== H || cvs.width !== Math.round(cw * dpr)) {
+        W = cw; H = ch;
+        cvs.width = Math.round(W * dpr); cvs.height = Math.round(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+    };
+    syncCoreSize();
 
     const p = getPalette();
     const midHex = p.pri, hiHex = p.hi, hotHex = "#FFFFFF";
@@ -809,7 +816,7 @@
     if ($("btn-core-reset")) $("btn-core-reset").onclick = () => { coreCam.targetZoom = 1.0; coreCam.rotX = 0.28; coreCam.rotY = 0.4; coreCam.velX = 0; coreCam.velY = 0.0025; };
 
     const draw = () => {
-      if (document.hidden || st.pillar !== "memory" || st.memTab !== "saved" || !$("jarvis-core-canvas")) { coreRafId = null; return; }
+      if (document.hidden || st.pillar !== "memory" || st.memTab !== "core" || !$("jarvis-core-canvas")) { coreRafId = null; return; }
       ct += 0.014;
       coreCam.zoom += (coreCam.targetZoom - coreCam.zoom) * 0.12;
       coreCam.rotY += coreCam.velY;
@@ -817,6 +824,7 @@
       coreCam.velX *= 0.92;
       coreCam.velY = coreCam.velY * 0.96 + 0.0022 * 0.04;
 
+      syncCoreSize();
       const cx = W * 0.5, cy = H * 0.5, sc = Math.min(W, H) * 0.38;
       ctx.globalCompositeOperation = "source-over";
       ctx.fillStyle = "#040308";
@@ -947,7 +955,20 @@
     vp.querySelectorAll("[data-med]").forEach((x) => x.addEventListener("click", async () => {
       const act = x.getAttribute("data-med");
       const r = await window.CaliBrain.controlMediaNative(act);
-      if (r && r.ok) toast(act === "play_pause" ? "Toggled music" : (act === "next" ? "Next track" : (act === "previous" ? "Previous track" : "Volume adjusted")));
+      if (r && r.ok) {
+        if (act === "play_pause") { st.musicPlaying = !st.musicPlaying; st.musicEverActive = true; render(); }
+        setTimeout(async () => {
+          if (window.CaliBrain.getMediaStatusNative) {
+            const ms = await window.CaliBrain.getMediaStatusNative().catch(() => null);
+            if (ms && ms.ok) {
+              st.musicPlaying = Boolean(ms.musicActive);
+              if (st.musicPlaying) st.musicEverActive = true;
+              if (ms.maxVolume > 0) st.musicVolPct = Math.round((ms.volume / ms.maxVolume) * 100);
+              if (st.pillar === "home") render();
+            }
+          }
+        }, 380);
+      }
       else toast("Start a music app first");
     }));
     if ($("helper-search-inp")) $("helper-search-inp").addEventListener("input", (e) => {
@@ -1089,7 +1110,7 @@
     if ($("btn-hc-tog")) $("btn-hc-tog").addEventListener("click", async () => { b.profile.prefs.highContrast = !b.profile.prefs.highContrast; await window.CaliVault.seal({ skipDiskSync: true }); render(); });
     if ($("btn-v-lock")) $("btn-v-lock").addEventListener("click", () => openConfirmSheet("Lock Cali now?", "You will need Fingerprint, Face ID, or your passcode to unlock.", "Lock Cali", async () => { lockNow(); }));
     if ($("btn-v-onboard")) $("btn-v-onboard").addEventListener("click", () => openConfirmSheet("Replay onboarding?", "This will lock your current session and start the welcome interview.", "Replay Intro", async () => { st.authMode = "onboard"; resetInterview(); window.CaliVault.lock(); render(); }));
-    if ($("btn-upd-chk")) $("btn-upd-chk").addEventListener("click", async () => { toast("Checking for updates..."); try { const u = await window.CaliBrain.checkGithubReleaseUpdate("1.0.0"); if (u.hasUpdate) { toast("v" + u.latestVersion + " available"); window.CaliBrain.openUrlNative(u.releaseUrl); } else toast("You are on Cali v1.4.1"); } catch (e) { toast(e.message); } });
+    if ($("btn-upd-chk")) $("btn-upd-chk").addEventListener("click", async () => { toast("Checking for updates..."); try { const u = await window.CaliBrain.checkGithubReleaseUpdate("1.0.0"); if (u.hasUpdate) { toast("v" + u.latestVersion + " available"); window.CaliBrain.openUrlNative(u.releaseUrl); } else toast("You are on Cali v1.4.2"); } catch (e) { toast(e.message); } });
   }
 
   async function loadGithubCatalog() {
@@ -1132,7 +1153,7 @@
     }
 
     $("chat-chips").innerHTML = st.chatChips.map((c) => '<button type="button" class="btn btn-sm btn-soft shrink-0" data-chip="' + esc(c) + '">' + esc(c) + '</button>').join("");
-    $("chat-chips").querySelectorAll("[data-chip]").forEach((b) => b.addEventListener("click", () => sendChat(b.getAttribute("data-chip"))));
+    $("chat-chips").querySelectorAll("[data-chip]").forEach((b) => b.addEventListener("click", () => { const v = b.getAttribute("data-chip"); if (v === "Talk about this (Voice)") openVoiceHud(); else sendChat(v); }));
     const ab = $("chat-attach-bar");
     if (st.attachImg) { ab.classList.remove("hidden"); ab.innerHTML = '<div class="peek-thumb-bar"><img src="' + esc(st.attachImg) + '" /><div class="flex-1 truncate" style="font-size:0.78rem;">' + esc(st.attachName || "Photo") + '</div><button id="btn-rm-att" type="button" class="btn btn-sm btn-danger">Remove</button></div>'; $("btn-rm-att").addEventListener("click", () => { st.attachImg = null; st.attachName = ""; renderChatFeed(); }); }
     else ab.classList.add("hidden");
@@ -1166,8 +1187,9 @@
     st.chatLoading = true; st.thinkingLabel = "Looking at your screen..."; renderChatFeed();
     try {
       const out = await window.CaliBrain.analyzeScreenPeek(capRes);
+      st.lastPeekContext = { summary: out.message, text: String(capRes.screenText || "").slice(0, 800), at: Date.now() };
       await window.CaliVault.appendChatMessage({ role: "cali", text: out.message });
-      st.chatChips = out.chips || [];
+      st.chatChips = ["Talk about this (Voice)", ...(out.chips || [])].slice(0, 4);
     } catch (err) {
       await window.CaliVault.appendChatMessage({ role: "cali", text: err.message, isError: true });
     } finally {
@@ -1343,9 +1365,10 @@
     const styleNotes = (b.self_model && b.self_model.style_notes) || "Warm & concise";
     const langRule = window.CaliBrain.getLanguageGuidance ? window.CaliBrain.getLanguageGuidance(b) : ("Always speak in " + lang + ".");
     const _voiceRs = window.CaliBrain.buildRulesAndSkillsBlock ? window.CaliBrain.buildRulesAndSkillsBlock(b, "") : { xml: "" };
+    const peekCtxBlock = (st.lastPeekContext && (Date.now() - st.lastPeekContext.at < 300000)) ? ("\n<recent_screen_peek>The user just shared/peeked their screen. Your summary was: " + st.lastPeekContext.summary + " | Screen text: " + st.lastPeekContext.text + ". Continue discussing it conversationally.</recent_screen_peek>") : "";
     const sys = forSight
       ? window.CaliBrain.getSightSystemInstruction(b, st.sightMode)
-      : ("<role>You are Cali, a warm, capable personal AI companion for " + (b.profile.userName || "the user") + ". Style: " + styleNotes + ".</role>\n<voice_delivery>- " + langRule + "\n- Speak naturally in 1 to 3 crisp conversational sentences unless asked for detail.\n- Never speak Markdown symbols, asterisks, bullet points, JSON, or raw URLs aloud.</voice_delivery>\n<capabilities_rule>You have FULL tool access: call build_project_or_game for HTML games/apps/pages, create_artifact for documents/files, start_deep_research for multi-source research, open_camera_guide when asked to check or look at a physical item, log_journal_entry when the user shares personal feelings or diary-worthy moments, plus your calendar, contacts, call/SMS, smart-home, routines, page alerts, night mode, memory, alarm, media, and web tools. Never claim you lack these abilities.</capabilities_rule>" + (_voiceRs.xml ? ("\n" + _voiceRs.xml + "\nYou MUST strictly follow all rules in <mandatory_user_rules> and skills in <active_skills>.") : ""));
+      : ("<role>You are Cali, a warm, capable personal AI companion for " + (b.profile.userName || "the user") + ". Style: " + styleNotes + ".</role>\n<voice_delivery>- " + langRule + "\n- Speak naturally in 1 to 3 crisp conversational sentences unless asked for detail.\n- Never speak Markdown symbols, asterisks, bullet points, JSON, or raw URLs aloud.</voice_delivery>\n<capabilities_rule>You have FULL tool access: call build_project_or_game for HTML games/apps/pages, create_artifact for documents/files, start_deep_research for multi-source research, open_camera_guide ONLY when the user explicitly asks to open the camera or look at a physical real-world object (never for digital info, weather, notes, or general checks), log_journal_entry when the user shares personal feelings or diary-worthy moments, plus your calendar, contacts, call/SMS, smart-home, routines, page alerts, night mode, memory, alarm, media, and web tools. Never claim you lack these abilities.</capabilities_rule>" + (_voiceRs.xml ? ("\n" + _voiceRs.xml + "\nYou MUST strictly follow all rules in <mandatory_user_rules> and skills in <active_skills>.") : "") + peekCtxBlock);
 
     // Acquire microphone once up front
     try {
@@ -1643,7 +1666,7 @@
   async function onAppVisible() {
     if (!window.CaliVault.isUnlocked()) return;
     await window.CaliVault.syncFromDiskIfNewer();
-    st.ov = await window.CaliBrain.getOverlayStatus();
+    st.ov = await window.CaliBrain.getOverlayStatus();/* CALI_V142_MEDIA_SYNC */ if (!isIos && !isPwa && window.CaliBrain.getMediaStatusNative) { window.CaliBrain.getMediaStatusNative().then((ms) => { if (ms && ms.ok) { st.musicPlaying = Boolean(ms.musicActive); if (st.musicPlaying) st.musicEverActive = true; if (ms.maxVolume > 0) st.musicVolPct = Math.round((ms.volume / ms.maxVolume) * 100); } }).catch(() => {}); }
     await handlePendingScreenPeek();
     render();
   }
@@ -1774,7 +1797,9 @@
     if (!isIos && !isPwa && window.CaliBrain.getMediaStatusNative) {
       const ms = await window.CaliBrain.getMediaStatusNative().catch(() => null);
       const active = Boolean(ms && ms.musicActive);
-      if (active !== st.musicPlaying) { st.musicPlaying = active; if (st.pillar === "home") render(); }
+      if (active) st.musicEverActive = true;
+      if (ms && ms.maxVolume > 0) st.musicVolPct = Math.round((ms.volume / ms.maxVolume) * 100);
+      if (active !== st.musicPlaying || st.musicVolPct !== null) { st.musicPlaying = active; if (st.pillar === "home") render(); }
     }
     try {
       const tel = st.telemetry || await window.CaliBrain.getNativeTelemetry().catch(() => null);

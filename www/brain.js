@@ -1558,7 +1558,7 @@
     { name: "list_artifacts", description: "List the user's saved projects and files.", parameters: { type: "OBJECT", properties: {} } },
     { name: "read_artifact", description: "Read a saved project or document by title.", parameters: { type: "OBJECT", properties: { title: { type: "STRING" } }, required: ["title"] } },
     { name: "start_deep_research", description: "Start multi-source background Deep Research and write a cited report.", parameters: { type: "OBJECT", properties: { topic: { type: "STRING" } }, required: ["topic"] } },
-    { name: "open_camera_guide", description: "Open the rear Camera Guide whenever the user wants you to see, inspect, read, or check a physical item, label, or surroundings.", parameters: { type: "OBJECT", properties: { mode: { type: "STRING" } } } },
+    { name: "open_camera_guide", description: "ONLY open the rear Camera when the user explicitly asks to use the camera or visually inspect a physical real-world object in front of them. Never call for digital info, weather, notes, or general checks.", parameters: { type: "OBJECT", properties: { mode: { type: "STRING" } } } },
     { name: "trigger_screen_peek", description: "Capture and inspect what is currently on the user's phone screen.", parameters: { type: "OBJECT", properties: {} } },
     { name: "add_note", description: "Save a quick note.", parameters: { type: "OBJECT", properties: { text: { type: "STRING" } }, required: ["text"] } },
     { name: "add_reminder", description: "Add a task or reminder.", parameters: { type: "OBJECT", properties: { text: { type: "STRING" }, due_at: { type: "STRING" } }, required: ["text"] } },
@@ -2032,7 +2032,7 @@
     "</platform_and_safety>",
     "<tool_rules>",
     "1. PROJECTS & ARTIFACTS: Call build_project_or_game for interactive HTML apps, games, dashboards, or visual pages. Call create_artifact for documents, reports, or files with complete non-empty content. NEVER claim you created a project without calling the tool.",
-    "2. CAMERA: Whenever the user asks to check, inspect, or read a physical object or surroundings, call open_camera_guide.",
+    "2. CAMERA (STRICT): ONLY call open_camera_guide when the user EXPLICITLY asks to open the camera or physically look at a real-world item in front of them (e.g., 'open camera', 'look at this bottle'). NEVER call open_camera_guide for digital requests, weather, tasks, notes, code, screen checks, or casual phrases like 'check this' or 'let me see'.",
     "3. AUTO-JOURNAL: When environment is 'private' and the user shares personal feelings, stress, wins, gratitude, or diary-worthy reflections, call log_journal_entry and briefly mention you saved it privately.",
     "4. MEMORY: Whenever the user shares durable new facts, preferences, people, or goals, call save_memory.",
     "5. MULTI-STEP: You may chain up to 3 tool steps (e.g., search_web -> create_artifact) before writing your final helpful reply.",
@@ -2040,7 +2040,20 @@
     "</tool_rules>"
   ].join("\n");
 
-  function getOrderedChatKeys(brain) {
+  const fcKeyCooldowns = new Map();
+  function getOrderedChatKeys(brain, preferWorker) {
+    const k0 = (brain && brain.keys && brain.keys.K0) ? String(brain.keys.K0).trim() : "";
+    const pool = (brain && brain.keys && Array.isArray(brain.keys.pool)) ? brain.keys.pool.map((k) => String(k || "").trim()).filter(Boolean) : [];
+    const base = (preferWorker && pool.length) ? [...pool, k0] : [k0, ...pool];
+    const uniq = Array.from(new Set(base.filter(Boolean)));
+    const now = Date.now();
+    return uniq.sort((a, b) => {
+      const ca = Math.max(0, (fcKeyCooldowns.get(a) || 0) - now);
+      const cb = Math.max(0, (fcKeyCooldowns.get(b) || 0) - now);
+      return ca - cb;
+    });
+  }
+  function _legacyGetOrderedChatKeysUnused(brain) {
     const out = [];
     if (brain && brain.keys && brain.keys.K0) out.push(String(brain.keys.K0).trim());
     if (brain && brain.keys && Array.isArray(brain.keys.pool)) {
@@ -2095,8 +2108,8 @@
     if (prevCancel) prevCancel();
   };
 
-  async function callGeminiNativeFc(brain, contents, tools, signal) {
-    const keys = getOrderedChatKeys(brain);
+  async function callGeminiNativeFc(brain, contents, tools, signal, preferWorker) {
+    const keys = getOrderedChatKeys(brain, Boolean(preferWorker));
     if (!keys.length) throw new Error("Add your AI key in Settings -> AI first.");
     const mod = (brain && brain.profile && brain.profile.models) || {};
     const models = Array.from(new Set([mod.chatPrimary, mod.chatSecondary, "gemini-2.5-flash"].filter(Boolean)));
@@ -2109,7 +2122,7 @@
         const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent";
         const ctrl = new AbortController();
         if (signal) signal.addEventListener("abort", () => ctrl.abort(), { once: true });
-        const tm = setTimeout(() => ctrl.abort(), 16000);
+        const tm = setTimeout(() => ctrl.abort(), 30000);
         try {
           const res = await fetch(url, {
             method: "POST",
@@ -2125,6 +2138,8 @@
           clearTimeout(tm);
           if (!res.ok) {
             const txt = await res.text().catch(() => "");
+            if (res.status === 429) fcKeyCooldowns.set(apiKey, Date.now() + 60000);
+            else if (res.status >= 500) fcKeyCooldowns.set(apiKey, Date.now() + 20000);
             lastErr = model + " HTTP " + res.status + ": " + txt.slice(0, 90);
             if (res.status === 400 || res.status === 404) break;
             continue;
@@ -2220,12 +2235,13 @@
       let usedFailover = false;
 
       const watchdog = new Promise((_, rej) => {
-        wd = setTimeout(() => { try { ac.abort(); } catch {} rej(new Error("Request timed out after 48s. Tap Try Again.")); }, 48000);
+        wd = setTimeout(() => { try { ac.abort(); } catch {} rej(new Error("Request timed out after 75s. Tap Try Again.")); }, 75000);
       });
 
       const runLoop = async () => {
         for (let step = 0; step < 3; step++) {
-          const out = await callGeminiNativeFc(brain, contents, tools, ac.signal);
+          const useWorker = step > 0 || clean.length > 260;
+          const out = await callGeminiNativeFc(brain, contents, tools, ac.signal, useWorker);
           lastModel = out.model; lastKeySlot = out.keySlot; usedFailover = usedFailover || out.usedFailover;
           contents.push({ role: "model", parts: out.parts });
 
@@ -2385,5 +2401,23 @@
       return await origAnalyzePeek(capture);
     };
   }
+})();
+
+/* CALI_V142_CONVERSATIONAL_SIGHT */
+(function () {
+  "use strict";
+  const B = window.CaliBrain;
+  if (!B) return;
+
+  const origSight = B.getSightSystemInstruction;
+  B.getSightSystemInstruction = function (brain, mode) {
+    const name = (brain && brain.profile && brain.profile.userName) || "the user";
+    const style = (brain && brain.self_model && brain.self_model.style_notes) || "Warm & concise";
+    const langRule = B.getLanguageGuidance ? B.getLanguageGuidance(brain) : "Respond in English.";
+    const base = mode === "confirm"
+      ? ("You are Cali having a natural, friendly live camera conversation with " + name + " (Style: " + style + "). Look closely at what they show you, answer their questions conversationally, read labels/dates/text accurately when asked, and ask brief follow-up questions if helpful.")
+      : ("You are Cali having a natural, warm live camera conversation with " + name + " (Style: " + style + "). Chat naturally about what you see in front of the camera, give clear clock-face spatial directions when guiding them around obstacles, and keep spoken replies conversational (1-3 sentences).");
+    return base + " HONESTY GUARDRAIL: If the frame is dark or blurry, say so warmly and suggest turning on Light. " + langRule;
+  };
 })();
 

@@ -99,3 +99,13 @@ test('v1.4.1 Guardrails: Valid build-ipa.yml (no step if: secrets), 16px anti-zo
   assert.equal(css.includes('font-size: 16px !important;'), true, 'Inputs must be >= 16px to prevent iOS Safari auto-zoom');
   assert.equal(css.includes('position: sticky;'), true, 'Top/bottom bars and headers must be sticky');
 });
+
+test('v1.4.2 Guardrails: Memory Core draw guard fixed, Music Pause icon, Starter Pack disabled state & Camera guardrail', () => {
+  const app = fs.readFileSync(path.join(root, 'www', 'app.js'), 'utf8');
+  const brain = fs.readFileSync(path.join(root, 'www', 'brain.js'), 'utf8');
+  assert.equal(app.includes('st.memTab !== "saved"'), false, 'startCoreCanvas must check st.memTab !== "core", not "saved"');
+  assert.equal(app.includes('Starter Pack Added'), true, 'Starter Pack button must disable when installed');
+  assert.equal(app.includes('Now Playing'), true, 'Music card must show live Now Playing / Audio Paused state');
+  assert.equal(brain.includes('fcKeyCooldowns'), true, 'Native FC must track key cooldowns and route K1-K4');
+  assert.equal(brain.includes('CAMERA (STRICT)'), true, 'Strict Camera guardrail must be present');
+});
