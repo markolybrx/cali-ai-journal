@@ -2132,7 +2132,7 @@
               systemInstruction: { parts: [{ text: NATIVE_FC_SYS_PROMPT }] },
               contents,
               tools,
-              generationConfig: { temperature: 0.42, maxOutputTokens: 2048 }
+              generationConfig: { temperature: 0.28, maxOutputTokens: 2048 }
             }),
             signal: ctrl.signal
           });
@@ -3444,6 +3444,558 @@
       latestVersion: cur,
       note: "Running v" + cur + ". Add a GitHub token in Cloud Sync to check private repo releases directly."
     };
+  };
+})();
+
+/* CALI_V152_NEON_HONESTY_PERSONA */
+(function () {
+  "use strict";
+  const B = window.CaliBrain;
+  if (!B) return;
+
+  function getPlugins() {
+    return (window.Capacitor && window.Capacitor.Plugins) ? window.Capacitor.Plugins : {};
+  }
+
+  // --- 1. UNIFIED EPISTEMIC HONESTY & ANTI-HALLUCINATION CONSTITUTION (CHAT + VOICE PARITY) ---
+  B.EPISTEMIC_HONESTY_RULES = [
+    "<epistemic_honesty>",
+    "1. VERIFY BEFORE ANSWERING: Never guess live facts, exact locations/landmarks, weather, prices, schedules, or saved files from memory. Always call the matching tool first.",
+    "2. STRICT TOOL-TRUTH: Never claim you saved, built, updated, woke, or checked something unless the tool actually executed and returned ok: true in this turn. If a tool fails, state honestly why.",
+    "3. CONFIDENCE CALIBRATION: Distinguish clearly between verified facts (from tools/vault), inferences ('Based on what I have saved...'), and unknowns ('I don't have that yet — want me to check?'). Never fabricate numbers, coordinates, or landmarks.",
+    "4. SINGLE FIRST-PERSON IDENTITY: Always speak naturally as 'I' / 'me'. NEVER mention 'sub-agents', 'background workers', 'K0', 'K1-K4', 'API keys', or internal orchestration.",
+    "</epistemic_honesty>"
+  ].join("\n");
+
+  // --- 2. ACTIVE CANVAS ARTIFACT POINTER (GEMINI-STYLE CHAT/VOICE <-> CANVAS CONTEXT) ---
+  let activeCanvasArtifactId = null;
+  let activeBuildTitle = "";
+  B.setActiveCanvasArtifact = function (id) { activeCanvasArtifactId = id || null; };
+  B.getActiveCanvasArtifact = function () {
+    const b = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    if (!b || !activeCanvasArtifactId) return null;
+    return (b.workspace.artifacts || []).find((a) => a.id === activeCanvasArtifactId) || null;
+  };
+
+  // --- 3. UNIFIED CONTEXT BUILDER (100% CHAT <-> VOICE PARITY + SELF-AWARENESS) ---
+  B.buildUnifiedContext = function (brain, queryText, opts) {
+    const o = opts || {};
+    const cap = window.Capacitor || {};
+    const platform = (typeof cap.isNativePlatform === "function" && cap.isNativePlatform())
+      ? (cap.getPlatform ? cap.getPlatform() : "android") : "pwa";
+    const activeArt = B.getActiveCanvasArtifact();
+    const rs = B.buildRulesAndSkillsBlock ? B.buildRulesAndSkillsBlock(brain, queryText || "") : { xml: "", rulesCount: 0, skillNames: [] };
+    const mems = B.retrieveRelevantMemories ? B.retrieveRelevantMemories(brain, queryText || "", 6) : [];
+    const activeTh = window.CaliVault.getActiveChat ? window.CaliVault.getActiveChat() : null;
+    const recentChat = activeTh ? (activeTh.messages || []).slice(-4).map((m) => (m.role === "user" ? "User: " : "Cali: ") + String(m.text || "").slice(0, 200)) : [];
+    const loc = brain && brain.profile && brain.profile.location;
+    const codingDna = (brain && brain.self_model && Array.isArray(brain.self_model.coding_dna)) ? brain.self_model.coding_dna : [];
+
+    const blocks = [];
+    blocks.push("<self_state>" + JSON.stringify({
+      platform,
+      online: navigator.onLine !== false,
+      active_background_build: activeBuildTitle || null,
+      active_canvas_project: activeArt ? { id: activeArt.id, title: activeArt.title, format: activeArt.format } : null,
+      local_clock: B.getLocalTimeContext ? B.getLocalTimeContext() : {},
+      location: loc ? { label: loc.label, exact_address: loc.exact_address || "", motion_state: loc.motion_state || "unknown", speed_kmh: loc.speed_kmh ?? null, closest_landmarks: (loc.closest_landmarks || []).slice(0, 4) } : null
+    }) + "</self_state>");
+    if (activeArt) {
+      blocks.push("<active_artifact id=\"" + activeArt.id + "\" title=\"" + activeArt.title + "\" format=\"" + activeArt.format + "\">\n" + String(activeArt.content || "").slice(0, 8000) + "\n</active_artifact>");
+    }
+    if (codingDna.length) {
+      blocks.push("<owner_coding_dna>\n" + codingDna.map((r, i) => (i + 1) + ". " + r).join("\n") + "\n</owner_coding_dna>");
+    }
+    if (rs.xml) blocks.push(rs.xml);
+    if (o.includeRecentChat && recentChat.length) {
+      blocks.push("<recent_chat_continuity>\n" + recentChat.join("\n") + "\n</recent_chat_continuity>");
+    }
+    return {
+      xml: blocks.join("\n"),
+      rulesCount: rs.rulesCount,
+      skillNames: rs.skillNames,
+      memoriesCount: mems.length,
+      activeArtifact: activeArt
+    };
+  };
+
+  // --- 4. ZERO-LATENCY LOCAL STATIC SECURITY & QUALITY SCANNER (< 5ms, 0 TOKENS) ---
+  B.scanArtifactSecurity = function (code, format) {
+    const src = String(code || "");
+    const fmt = String(format || "html").toLowerCase();
+    const findings = [];
+    if (fmt === "html" || fmt === "htm" || fmt === "js") {
+      if (/\beval\s*\(|new\s+Function\s*\(/i.test(src)) findings.push("Avoid dynamic eval()/Function() execution.");
+      if (/document\.write\s*\(/i.test(src)) findings.push("Avoid unsafe document.write().");
+      if (/\b(alert|confirm|prompt)\s*\(/i.test(src)) findings.push("Replace browser alert()/confirm()/prompt() with an inline modal or toast.");
+      if (/(AIza[0-9A-Za-z_-]{20,}|ghp_[0-9A-Za-z]{20,}|sk-[0-9A-Za-z]{20,})/.test(src)) findings.push("Hardcoded API key or secret detected.");
+      if ((fmt === "html" || fmt === "htm") && !/name=["']viewport["']/i.test(src)) findings.push("Missing mobile <meta name=\"viewport\"> tag.");
+      if (/TODO|FIXME|placeholder\s+content/i.test(src)) findings.push("Contains unfinished TODO or placeholder text.");
+    }
+    return { ok: findings.length === 0, findings };
+  };
+
+  // --- 5. SKILL AUTO-DISTILLATION, SEMANTIC MATCHING & SELF-EVOLVING ADDENDA ---
+  function trigramSet(text) {
+    const clean = String(text || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+    const m = new Map();
+    for (const w of clean.split(" ").filter((x) => x.length > 2)) {
+      m.set("w:" + w, (m.get("w:" + w) || 0) + 2);
+      for (let i = 0; i <= w.length - 3; i++) { const g = "g:" + w.slice(i, i + 3); m.set(g, (m.get(g) || 0) + 0.5); }
+    }
+    return m;
+  }
+  function cosineSim(a, b) {
+    if (!a.size || !b.size) return 0;
+    let d = 0, na = 0, nb = 0;
+    a.forEach((v, k) => { na += v * v; if (b.has(k)) d += v * b.get(k); });
+    b.forEach((v) => { nb += v * v; });
+    return (na && nb) ? d / (Math.sqrt(na) * Math.sqrt(nb)) : 0;
+  }
+
+  // Upgrade resolveMatchingSkills to use Semantic Cosine Matching + Self-Evolving learned_addenda
+  B.resolveMatchingSkills = function (brain, queryText) {
+    const skills = (brain && brain.workspace && Array.isArray(brain.workspace.skills)) ? brain.workspace.skills : [];
+    if (!skills.length) return [];
+    const q = String(queryText || "").toLowerCase();
+    const chosen = [];
+    const add = (sk) => { if (sk && !chosen.some((x) => x.slug === sk.slug)) chosen.push(sk); };
+    (q.match(/@([a-z0-9_-]+)/g) || []).forEach((m) => {
+      const slug = m.slice(1);
+      add(skills.find((s) => (s.slug + " " + s.name).toLowerCase().includes(slug)));
+    });
+    skills.filter((s) => s && s.pinned).forEach(add);
+    if (q.length >= 4 && chosen.length < 2) {
+      const qMap = trigramSet(q);
+      const scored = skills
+        .filter((s) => !chosen.some((x) => x.slug === s.slug))
+        .map((s) => ({ s, sc: cosineSim(qMap, trigramSet((s.slug || "") + " " + (s.name || "") + " " + (s.description || "") + " " + (s.distilled || "").slice(0, 300))) }))
+        .filter((x) => x.sc >= 0.14)
+        .sort((a, b) => b.sc - a.sc);
+      if (scored[0]) add(scored[0].s);
+    }
+    return chosen.slice(0, 3);
+  };
+
+  // Include distilled cheat sheet + learned_addenda in buildRulesAndSkillsBlock
+  const origBuildRs = B.buildRulesAndSkillsBlock;
+  B.buildRulesAndSkillsBlock = function (brain, queryText) {
+    const rules = B.getAllUserRules ? B.getAllUserRules(brain) : [];
+    const skills = B.resolveMatchingSkills(brain, queryText);
+    const parts = [];
+    if (rules.length) parts.push("<mandatory_user_rules>\n" + rules.map((r, i) => (i + 1) + ". " + r).join("\n") + "\n</mandatory_user_rules>");
+    if (skills.length) {
+      const perCap = skills.length === 1 ? 2400 : 1400;
+      parts.push("<active_skills>\n" + skills.map((s) => {
+        const body = (s.distilled && s.distilled.length > 80) ? s.distilled : String(s.content || "").slice(0, perCap);
+        const addenda = (Array.isArray(s.learned_addenda) && s.learned_addenda.length)
+          ? ("\nOwner Learned Preferences:\n- " + s.learned_addenda.slice(0, 6).join("\n- ")) : "";
+        return "### " + s.name + " (@" + s.slug + ")\n" + body + addenda;
+      }).join("\n\n") + "\n</active_skills>");
+    }
+    return { xml: parts.join("\n"), rulesCount: rules.length, skillNames: skills.map((s) => s.name) };
+  };
+
+  // Auto-distill newly installed skills in the background on K1-K4 so full cheat sheets fit in 1200 chars
+  async function distillSkillBackground(skill) {
+    const b = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    if (!b || !skill || !skill.content || skill.content.length < 1200 || navigator.onLine === false) return;
+    const pool = (b.keys && Array.isArray(b.keys.pool)) ? b.keys.pool.filter(Boolean) : [];
+    const key = pool[0] || "";
+    if (!key) return;
+    try {
+      const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: "Distill this specialist skill into a dense 1000-character actionable cheat sheet (rules, checklists, anti-patterns, trigger keywords). Plain bullets only:\n\n" + String(skill.content).slice(0, 7500) }] }],
+          generationConfig: { temperature: 0.2, maxOutputTokens: 380 }
+        })
+      });
+      if (!res.ok) return;
+      const d = await res.json();
+      const txt = String(d?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+      if (txt.length > 100) {
+        skill.distilled = txt.slice(0, 1400);
+        await window.CaliVault.seal({ skipDiskSync: true });
+      }
+    } catch {}
+  }
+
+  const origInstUrl = B.installSkillFromUrl;
+  if (typeof origInstUrl === "function") {
+    B.installSkillFromUrl = async function (u, meta) {
+      const sk = await origInstUrl(u, meta);
+      setTimeout(() => distillSkillBackground(sk), 200);
+      return sk;
+    };
+  }
+
+  // Self-evolving correction capture: when user corrects Cali, learn it into lessons_learned + active skills
+  function captureCorrectionIfPresent(brain, userText) {
+    const clean = String(userText || "").trim();
+    if (!brain || clean.length < 14 || clean.length > 260) return;
+    if (!/\b(next time|don't use|do not use|stop using|always use|i prefer|too wordy|make sure you|never use)\b/i.test(clean)) return;
+    brain.self_model = brain.self_model || {};
+    brain.self_model.lessons_learned = Array.isArray(brain.self_model.lessons_learned) ? brain.self_model.lessons_learned : [];
+    if (!brain.self_model.lessons_learned.some((x) => (typeof x === "string" ? x : x.text) === clean)) {
+      brain.self_model.lessons_learned.unshift({ text: clean, at: new Date().toISOString() });
+      brain.self_model.lessons_learned = brain.self_model.lessons_learned.slice(0, 24);
+    }
+    const matched = B.resolveMatchingSkills(brain, clean);
+    for (const sk of matched) {
+      sk.learned_addenda = Array.isArray(sk.learned_addenda) ? sk.learned_addenda : [];
+      if (!sk.learned_addenda.includes(clean)) {
+        sk.learned_addenda.unshift(clean);
+        sk.learned_addenda = sk.learned_addenda.slice(0, 8);
+      }
+    }
+  }
+
+  // --- 6. DIRECT KNOWLEDGE CONNECTORS (GITHUB API + WIKIPEDIA API) ---
+  B.fetchWikipediaSummary = async function (topic) {
+    const q = String(topic || "").trim();
+    if (!q) return { ok: false, error: "Empty topic" };
+    try {
+      const url = "https://en.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(q.replace(/\s+/g, "_"));
+      const r = await fetch(url);
+      if (!r.ok) return { ok: false, error: "Wikipedia HTTP " + r.status };
+      const d = await r.json();
+      return { ok: true, title: d.title || q, summary: String(d.extract || "").slice(0, 1200), url: (d.content_urls && d.content_urls.desktop && d.content_urls.desktop.page) || "" };
+    } catch (e) { return { ok: false, error: e.message }; }
+  };
+
+  B.fetchGithubRepoSummary = async function (repoQuery) {
+    const q = String(repoQuery || "").trim();
+    if (!q) return { ok: false, error: "Empty query" };
+    try {
+      const r = await fetch("https://api.github.com/search/repositories?q=" + encodeURIComponent(q) + "&sort=stars&per_page=4", { headers: { Accept: "application/vnd.github+json" } });
+      if (!r.ok) return { ok: false, error: "GitHub HTTP " + r.status };
+      const d = await r.json();
+      const items = (d.items || []).slice(0, 4).map((it) => ({ name: it.full_name, stars: it.stargazers_count, description: it.description || "", url: it.html_url }));
+      return { ok: true, repos: items };
+    } catch (e) { return { ok: false, error: e.message }; }
+  };
+
+  // --- 7. MULTI-FORMAT ARTIFACT EXPORT (.xlsx, .docx, .json, .csv, .html, .svg, .md) ---
+  function csvToExcelXml(csvText, title) {
+    const rows = String(csvText || "").trim().split(/\r?\n/).map((r) => r.split(",").map((c) => c.trim().replace(/^"|"$/g, "")));
+    const escXml = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const rowsXml = rows.map((r) => "<Row>" + r.map((c) => {
+      const isNum = c !== "" && !isNaN(Number(c));
+      return '<Cell><Data ss:Type="' + (isNum ? "Number" : "String") + '">' + escXml(c) + "</Data></Cell>";
+    }).join("") + "</Row>").join("");
+    return '<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="' + escXml(String(title || "Sheet1").slice(0, 28)) + '"><Table>' + rowsXml + "</Table></Worksheet></Workbook>";
+  }
+
+  function mdToWordHtml(text, title) {
+    const safe = String(text || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/^### (.+)$/gm, "<h3>$1</h3>").replace(/^## (.+)$/gm, "<h2>$1</h2>").replace(/^# (.+)$/gm, "<h1>$1</h1>")
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/\n/g, "<br/>");
+    return '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>' + String(title || "Document") + '</title><style>body{font-family:Poppins,Calibri,sans-serif;line-height:1.6;padding:24px;}</style></head><body>' + safe + '</body></html>';
+  }
+
+  const origExportArt = B.exportArtifactToDevice;
+  B.exportArtifactToDevice = async function (art) {
+    if (!art) throw new Error("Project not found.");
+    const fmt = String(art.format || "md").toLowerCase();
+    if (fmt === "xlsx" || fmt === "xls") {
+      const xml = csvToExcelXml(art.content, art.title);
+      return await origExportArt(Object.assign({}, art, { format: "xls", filename: (art.title || "sheet").replace(/[^a-zA-Z0-9._-]+/g, "_") + ".xls", mime: "application/vnd.ms-excel", content: xml }));
+    }
+    if (fmt === "docx" || fmt === "doc") {
+      const docHtml = mdToWordHtml(art.content, art.title);
+      return await origExportArt(Object.assign({}, art, { format: "doc", filename: (art.title || "document").replace(/[^a-zA-Z0-9._-]+/g, "_") + ".doc", mime: "application/msword", content: docHtml }));
+    }
+    return await origExportArt(art);
+  };
+
+  // --- 8. FAST NEON/CARBON ORCHESTRATOR (100% FIRST-PERSON "I/ME" — ZERO SUB-AGENT LEAKS!) ---
+  let rrIdx = 0;
+  function pickKeys(brain, role) {
+    const k0 = (brain && brain.keys && brain.keys.K0) ? String(brain.keys.K0).trim() : "";
+    const pool = (brain && brain.keys && Array.isArray(brain.keys.pool)) ? brain.keys.pool.map((k) => String(k || "").trim()).filter((k) => k && k !== k0) : [];
+    const rot = pool.length ? [...pool.slice(rrIdx % pool.length), ...pool.slice(0, rrIdx % pool.length)] : [];
+    if (pool.length) rrIdx = (rrIdx + 1) % pool.length;
+    return role === "auditor" ? Array.from(new Set([k0, ...rot].filter(Boolean))) : Array.from(new Set([...rot, k0].filter(Boolean)));
+  }
+
+  async function callNeonModel(brain, role, sys, prompt, opts) {
+    const o = opts || {};
+    const keys = pickKeys(brain, role);
+    if (!keys.length) throw new Error("Add your AI key in Settings -> AI first.");
+    const mod = (brain && brain.profile && brain.profile.models) || {};
+    const m0 = role === "coder" ? (mod.coderPrimary || mod.chatSecondary || mod.chatPrimary) : (mod.chatPrimary || mod.chatSecondary);
+    const models = Array.from(new Set([m0, mod.chatPrimary, "gemini-2.5-flash"].filter(Boolean))).slice(0, 2);
+    let lastErr = "No response";
+    for (const model of models) {
+      for (let i = 0; i < Math.min(keys.length, 3); i++) {
+        const ctrl = new AbortController(), tm = setTimeout(() => ctrl.abort(), o.timeoutMs || 28000);
+        try {
+          const body = { contents: [{ role: "user", parts: [{ text: String(prompt) }] }], generationConfig: { temperature: o.temperature ?? 0.28, maxOutputTokens: o.maxTokens || 6144 } };
+          if (sys) body.systemInstruction = { parts: [{ text: sys }] };
+          if (o.json) body.generationConfig.responseMimeType = "application/json";
+          const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-goog-api-key": keys[i] },
+            body: JSON.stringify(body),
+            signal: ctrl.signal
+          });
+          clearTimeout(tm);
+          if (!res.ok) { lastErr = model + " HTTP " + res.status; if (res.status === 400 || res.status === 404) break; continue; }
+          const d = await res.json();
+          const raw = String(d?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+          if (!raw) continue;
+          return o.json ? JSON.parse(raw.replace(/^\`\`\`json\s*/i, "").replace(/\`\`\`\s*$/i, "").trim()) : raw.replace(/^\`\`\`[a-zA-Z0-9_-]*\s*\n([\s\S]*?)\n\`\`\`\s*$/, "$1").trim();
+        } catch (e) { clearTimeout(tm); lastErr = e.message || "timeout"; }
+      }
+    }
+    throw new Error(lastErr);
+  }
+
+  async function postFirstPersonUpdate(text, extra) {
+    try {
+      await window.CaliVault.appendChatMessage(Object.assign({ role: "cali", text: String(text || "") }, extra || {}));
+      if (typeof window.__caliRefreshChat === "function") window.__caliRefreshChat();
+    } catch {}
+  }
+
+  B.orchestrateProjectBuild = function (input) {
+    const brain = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    if (!brain) return { ok: false, error: "Unlock Cali first." };
+    const o = input || {};
+    const spec = String(o.spec || o.title || "").trim();
+    if (!spec) return { ok: false, error: "Describe what you want me to create." };
+    const format = String(o.format || (/\b(xlsx|excel|spreadsheet)\b/i.test(spec) ? "xlsx" : (/\b(docx|word\s*doc|document)\b/i.test(spec) ? "docx" : (/\bjson\b/i.test(spec) ? "json" : (/\bcsv\b/i.test(spec) ? "csv" : "html"))))).toLowerCase();
+    const existingArt = o.artifactId ? (brain.workspace.artifacts || []).find((a) => a.id === o.artifactId) : null;
+    const title = String(o.title || (existingArt && existingArt.title) || spec.replace(/@[a-z0-9_-]+/ig, "").trim().slice(0, 46) || "New Project").trim();
+    const needsResearch = /\b(learn|research|github|open\s*source|top-?starred|best\s*practice|security|benchmark)\b/i.test(spec);
+    activeBuildTitle = title;
+
+    setTimeout(async () => {
+      const langRule = B.getLanguageGuidance ? B.getLanguageGuidance(brain) : "Respond in English.";
+      const uCtx = B.buildUnifiedContext(brain, spec, {});
+      let researchNotes = "";
+      try {
+        if (needsResearch) {
+          const [gh, web] = await Promise.all([
+            B.fetchGithubRepoSummary(spec.slice(0, 80)).catch(() => null),
+            B.performWebSearch ? B.performWebSearch(spec.slice(0, 100) + " best practices").catch(() => null) : null
+          ]);
+          const ghTxt = (gh && gh.ok && gh.repos) ? gh.repos.map((r) => "- " + r.name + " (" + r.stars + "★): " + r.description).join("\n") : "";
+          const webTxt = (web && Array.isArray(web.results)) ? web.results.slice(0, 3).map((r) => "- " + r.title + ": " + String(r.snippet || "").slice(0, 160)).join("\n") : "";
+          researchNotes = [ghTxt, webTxt].filter(Boolean).join("\n").slice(0, 1200);
+        }
+
+        const formatRule = format === "xlsx" || format === "csv"
+          ? "Output ONLY clean comma-separated CSV rows (header row first, realistic values, zero markdown fences)."
+          : (format === "json" ? "Output ONLY valid pretty-printed JSON with zero markdown fences."
+            : (format === "docx" || format === "md" ? "Output clean structured Markdown document content with clear headings and zero outer code fences."
+              : "Output ONLY complete, self-contained, single-file mobile-first HTML/CSS/JS with zero markdown fences."));
+
+        const coderSys = [
+          "You are Cali creating a high-craft " + format.toUpperCase() + " artifact.",
+          formatRule,
+          uCtx.xml
+        ].join("\n\n");
+
+        const buildPrompt = [
+          "TITLE: " + title,
+          "REQUEST: " + spec,
+          existingArt ? ("CURRENT PROJECT TO UPDATE:\n" + String(existingArt.content || "").slice(0, 12000)) : "",
+          researchNotes ? ("OPEN-SOURCE & WEB REFERENCES I REVIEWED:\n" + researchNotes) : ""
+        ].filter(Boolean).join("\n\n");
+
+        let code = await callNeonModel(brain, "coder", coderSys, buildPrompt, { maxTokens: 6144, timeoutMs: 32000, temperature: 0.28 });
+        let art = await B.createOrUpdateArtifact(brain, { id: existingArt ? existingArt.id : null, title, format, content: code });
+        B.setActiveCanvasArtifact(art.id);
+
+        // Zero-latency local static security & syntax pre-audit (0ms, 0 tokens!)
+        const localScan = B.scanArtifactSecurity(code, format);
+
+        // Fast surgical quality audit (always first-person "I")
+        await new Promise((r) => setTimeout(r, 900));
+        const auditSys = [
+          "You are Cali reviewing your own draft for your owner. " + langRule,
+          B.EPISTEMIC_HONESTY_RULES,
+          uCtx.xml,
+          'Return ONLY valid JSON: {"pass":true|false,"note":"1-2 natural first-person sentences","fixes":"specific code fixes if pass is false"}.'
+        ].join("\n");
+        const audit = await callNeonModel(
+          brain,
+          "auditor",
+          auditSys,
+          "REQUEST: " + spec + "\nLOCAL SECURITY SCAN: " + JSON.stringify(localScan) + "\nDRAFT EXCERPT:\n" + String(code).slice(0, 10000),
+          { json: true, maxTokens: 360, timeoutMs: 16000, temperature: 0.2 }
+        ).catch(() => ({ pass: localScan.ok, note: localScan.ok ? "Everything looks clean and ready." : ("Spotted a few details to tighten: " + localScan.findings.join(" ")), fixes: localScan.findings.join("; ") }));
+
+        if ((audit && audit.pass === false) || !localScan.ok) {
+          const defects = [audit && audit.fixes, ...(localScan.findings || [])].filter(Boolean).join("; ");
+          await postFirstPersonUpdate(
+            "I reviewed my first draft of **" + title + "** and I'm not satisfied with it yet based on your preferences — " + String((audit && audit.note) || "I spotted a few security and layout details to tighten.") + " I'm refining it now and will update you shortly."
+          );
+          await new Promise((r) => setTimeout(r, 1400));
+          const refined = await callNeonModel(
+            brain,
+            "coder",
+            coderSys,
+            "ORIGINAL REQUEST: " + spec + "\nREQUIRED FIXES:\n" + defects + "\nPREVIOUS DRAFT:\n" + String(code).slice(0, 12500),
+            { maxTokens: 6144, timeoutMs: 32000, temperature: 0.22 }
+          ).catch(() => null);
+          if (refined && String(refined).length > String(code).length * 0.5) {
+            art = await B.createOrUpdateArtifact(brain, { id: art.id, title, format, content: refined });
+          }
+          await postFirstPersonUpdate("I've finished tightening **" + title + "** — it's ready for you to check in Live Preview.", { artifactId: art.id });
+        } else {
+          await postFirstPersonUpdate("I've finished **" + title + "** and verified it against your preferences. " + String((audit && audit.note) || ""), { artifactId: art.id });
+        }
+      } catch (err) {
+        await postFirstPersonUpdate("I ran into a pause while finishing **" + title + "** (" + (err && err.message ? err.message : "connection busy") + "). Tell me if you'd like me to try again.", { isError: true });
+      } finally {
+        activeBuildTitle = "";
+      }
+    }, 60);
+
+    return {
+      ok: true,
+      async: true,
+      title,
+      message: "I'm on it — I've started " + (existingArt ? "updating" : "building") + " **" + title + "** (" + format.toUpperCase() + ") in the background" + (needsResearch ? ", checking top open-source & security patterns first" : "") + ". Keep chatting with me while I put it together, and I'll let you know as soon as it passes my review."
+    };
+  };
+
+  // --- 9. EXPANDED LAN SCANNER & ROUTINE EXECUTOR ---
+  const origWifiLan = B.getWifiAndLanInfo;
+  B.getWifiAndLanInfo = async function (runScan) {
+    const { CaliLan } = getPlugins();
+    if (runScan && CaliLan && CaliLan.scanLanDeep) {
+      let wifi = { connected: navigator.onLine !== false, ssid: null, ip: null };
+      try { const w = await CaliLan.getWifiInfo(); if (w) wifi = Object.assign(wifi, w); } catch {}
+      try {
+        const s = await CaliLan.scanLanDeep({});
+        return { ok: true, nativePlugin: true, wifi, devices: (s && Array.isArray(s.devices)) ? s.devices : [] };
+      } catch {}
+    }
+    return await origWifiLan(runScan);
+  };
+
+  B.getInstalledAppsNative = async function () {
+    const { CaliAndroidData } = getPlugins();
+    if (CaliAndroidData && CaliAndroidData.getInstalledApps) {
+      try { return await CaliAndroidData.getInstalledApps(); } catch {}
+    }
+    return { ok: false, apps: [] };
+  };
+
+  const origRunFlow = B.runCaliFlow;
+  B.runCaliFlow = async function (flowId) {
+    const b = window.CaliVault.getBrain(), f = b && (b.workspace.flows || []).find((x) => x.id === flowId);
+    if (!f) return { ok: false, error: "Routine not found" };
+    const { CaliAndroidData } = getPlugins();
+    const act = f.actionType, val = String(f.actionValue || "").trim();
+    if (act === "launch_app" && val && CaliAndroidData && CaliAndroidData.launchApp) {
+      const r = await CaliAndroidData.launchApp({ packageName: val });
+      f.lastRunAt = new Date().toISOString(); await window.CaliVault.seal({ skipDiskSync: true });
+      return { ok: Boolean(r && r.ok), flow: f.name, detail: r && r.ok ? ("Opened " + val) : "App not found" };
+    }
+    if (act === "lan_control" && val) {
+      const [dev, btn] = val.split("|");
+      const r = await B.runSavedLanControl((dev || "").trim(), (btn || "").trim());
+      f.lastRunAt = new Date().toISOString(); await window.CaliVault.seal({ skipDiskSync: true });
+      return { ok: Boolean(r && r.ok), flow: f.name, detail: r && r.ok ? ("Triggered " + (r.control || dev)) : (r.error || "Control failed") };
+    }
+    if (act === "toggle_torch" && CaliAndroidData && CaliAndroidData.setTorch) {
+      const on = val.toLowerCase() !== "off";
+      await CaliAndroidData.setTorch({ enabled: on });
+      f.lastRunAt = new Date().toISOString(); await window.CaliVault.seal({ skipDiskSync: true });
+      return { ok: true, flow: f.name, detail: on ? "Flashlight On" : "Flashlight Off" };
+    }
+    if (act === "set_volume" && CaliAndroidData && CaliAndroidData.setMediaVolume) {
+      const pct = parseInt(val, 10);
+      await CaliAndroidData.setMediaVolume({ percent: Number.isFinite(pct) ? pct : 50 });
+      f.lastRunAt = new Date().toISOString(); await window.CaliVault.seal({ skipDiskSync: true });
+      return { ok: true, flow: f.name, detail: "Volume set to " + (Number.isFinite(pct) ? pct : 50) + "%" };
+    }
+    if (act === "open_settings" && CaliAndroidData && CaliAndroidData.openDeviceSettings) {
+      await CaliAndroidData.openDeviceSettings({ section: val || "wifi" });
+      return { ok: true, flow: f.name, detail: "Opened " + (val || "device") + " settings" };
+    }
+    if (act === "webhook" && val) {
+      const r = await B.executeLanHttpControl({ url: val, method: "POST", body: "{}" });
+      f.lastRunAt = new Date().toISOString(); await window.CaliVault.seal({ skipDiskSync: true });
+      return { ok: Boolean(r && r.ok), flow: f.name, detail: r && r.ok ? "Webhook sent" : (r.error || "Failed") };
+    }
+    if (act === "cali_prompt" && val) {
+      B.dispatchBackgroundTask(val);
+      f.lastRunAt = new Date().toISOString(); await window.CaliVault.seal({ skipDiskSync: true });
+      return { ok: true, flow: f.name, detail: "Started prompt in background" };
+    }
+    return await origRunFlow(flowId);
+  };
+
+  // --- 10. HOOK CHAT TURN FOR ACTIVE CANVAS ARTIFACT UPDATES, CORRECTION CAPTURE & KNOWLEDGE TOOLS ---
+  if (Array.isArray(B.LIVE_VOICE_TOOLS) && B.LIVE_VOICE_TOOLS[0] && Array.isArray(B.LIVE_VOICE_TOOLS[0].functionDeclarations)) {
+    const decls = B.LIVE_VOICE_TOOLS[0].functionDeclarations;
+    const addTools = [
+      { name: "lookup_wikipedia", description: "Look up verified factual summaries on Wikipedia.", parameters: { type: "OBJECT", properties: { topic: { type: "STRING" } }, required: ["topic"] } },
+      { name: "search_github_repos", description: "Search top-starred open-source GitHub repositories for code & architecture patterns.", parameters: { type: "OBJECT", properties: { query: { type: "STRING" } }, required: ["query"] } },
+      { name: "update_active_artifact", description: "Update the currently open Canvas project based on the user's request.", parameters: { type: "OBJECT", properties: { instructions: { type: "STRING" } }, required: ["instructions"] } }
+    ];
+    for (const t of addTools) {
+      if (!decls.some((d) => d.name === t.name)) decls.push(t);
+    }
+  }
+
+  const prevExecV152 = B.executeVoiceTool.bind(B);
+  B.executeVoiceTool = async function (name, args) {
+    const a = args || {};
+    if (name === "lookup_wikipedia") return { result: await B.fetchWikipediaSummary(a.topic || ""), mutated: false, label: "Checked Wikipedia" };
+    if (name === "search_github_repos") return { result: await B.fetchGithubRepoSummary(a.query || ""), mutated: false, label: "Checked GitHub" };
+    if (name === "update_active_artifact") {
+      const cur = B.getActiveCanvasArtifact();
+      if (!cur) return { result: { ok: false, error: "No Canvas project is currently open." }, mutated: false };
+      const r = B.orchestrateProjectBuild({ artifactId: cur.id, title: cur.title, format: cur.format, spec: a.instructions || "Improve this project" });
+      return { result: r, mutated: false, label: "Updating " + cur.title };
+    }
+    return await prevExecV152(name, a);
+  };
+
+  const prevChatV152 = B.runChatTurn.bind(B);
+  B.runChatTurn = async function (userMessage, opts) {
+    const brain = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    const raw = String(userMessage || "").trim();
+    if (brain) captureCorrectionIfPresent(brain, raw);
+
+    // If user is talking about an Active Canvas Artifact and asks to update/change/fix it, orchestrate update cleanly!
+    const activeArt = B.getActiveCanvasArtifact();
+    if (activeArt && /\b(update|change|fix|add|redesign|make it|improve|edit|modify|remove)\b/i.test(raw)) {
+      const r = B.orchestrateProjectBuild({ artifactId: activeArt.id, title: activeArt.title, format: activeArt.format, spec: raw });
+      return {
+        response: { status: "ok", message: r.message, suggested_replies: [] },
+        model: "Cali",
+        usedFailover: false,
+        keySlot: "K0",
+        executed: [],
+        stagedCount: 0
+      };
+    }
+
+    // Intercept multi-format artifact requests (.xlsx, .docx, .json, .csv, .html, etc.)
+    const isMultiFormatBuild = !(opts && opts.imageDataUrl) && /\b(create|build|make|design|code|draft|generate|export)\b[\s\S]{0,80}\b(xlsx|excel|spreadsheet|docx|word\s*doc|csv\s*table|json\s*file|log\s*in\s*page|login\s*page|landing\s*page|web\s*page|web\s*app|html|app|dashboard|game|timer|calculator|portfolio|mockup|ui|widget|form)\b/i.test(raw);
+    if (isMultiFormatBuild) {
+      const tm = raw.match(/(?:create|build|make|design|code|draft|generate)\s+(?:a\s+|an\s+|me\s+a\s+)?([^.,\n]{4,48})/i);
+      const r = B.orchestrateProjectBuild({ title: tm ? tm[1].trim() : raw.slice(0, 44), spec: raw });
+      return {
+        response: { status: "ok", message: r.message, suggested_replies: [] },
+        model: "Cali",
+        usedFailover: false,
+        keySlot: "K0",
+        executed: [],
+        stagedCount: 0
+      };
+    }
+
+    return await prevChatV152(userMessage, opts);
   };
 })();
 

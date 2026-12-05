@@ -144,3 +144,19 @@ test('v1.5.1 Guardrails: K0 Orchestrator/Auditor, iOS PWA solid status bar & bot
   assert.equal(html.includes('content="black-translucent"'), false, 'iOS status bar must be solid black, not black-translucent');
   assert.match(verJson.android, /^\d+\.\d+\.\d+$/);
 });
+
+test('v1.5.2 Guardrails: Unified I/me persona, Anti-hallucination, Coding DNA, Electric Core, Gemini Canvas, Delete Artifacts & PWA Dimmer', () => {
+  const brain = fs.readFileSync(path.join(root, 'www', 'brain.js'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'www', 'app.js'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'www', 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'www', 'cali.css'), 'utf8');
+  const vault = fs.readFileSync(path.join(root, 'www', 'vault.js'), 'utf8');
+  assert.equal(brain.includes('EPISTEMIC_HONESTY_RULES'), true, 'Anti-hallucination constitution must be present');
+  assert.equal(brain.includes('scanArtifactSecurity'), true, 'Local static security scanner must be present');
+  assert.equal(vault.includes('DEFAULT_CODING_DNA'), true, 'Imported Gemini Coding DNA must be seeded');
+  assert.equal(app.includes('function drawElectricArc'), true, 'Electric jagged variable-thickness Core lines must be present');
+  assert.equal(app.includes('updateHomeOrganizerPartial'), true, 'Zero-flicker partial Home organizer update must be present');
+  assert.equal(html.includes('id="btn-cv-chat"'), true, 'Gemini-style Canvas Ask in Chat button must be present');
+  assert.equal(html.includes('id="pwa-dim-veil"'), true, 'Real PWA OLED Dimmer Veil must be present');
+  assert.equal(css.includes('body.ios-pwa'), true, 'iPhone 15 compact PWA density styles must be present');
+});

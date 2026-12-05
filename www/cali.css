@@ -964,3 +964,72 @@ html, body {
   flex-shrink: 0;
 }
 
+/* === Cali v1.5.2 iOS PWA Compact Density, Real Dimmer Veil & Data Tables === */
+/* 1. Real Screen Dimmer Veil for PWA (since Safari blocks hardware brightness control) */
+#pwa-dim-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  background: rgba(0, 0, 0, 0.58);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+body.pwa-dimmed #pwa-dim-veil {
+  opacity: 1;
+}
+
+/* 2. iPhone 15 Standalone PWA Compact Density (Fixes overly large appearance on iOS without changing Android) */
+body.ios-pwa {
+  font-size: 13px;
+}
+body.ios-pwa #app-header {
+  padding: calc(env(safe-area-inset-top, 0px) + 6px) 12px 7px;
+}
+body.ios-pwa .cali-wordmark { font-size: 17px; }
+body.ios-pwa .page-pad { padding: 9px 11px 14px; gap: 8px; }
+body.ios-pwa .card { padding: 10px 11px; border-radius: 16px; }
+body.ios-pwa .card-sm { padding: 8px 10px; border-radius: 13px; }
+body.ios-pwa .row-item { padding: 7px 9px; border-radius: 12px; }
+body.ios-pwa .btn { min-height: 36px; padding: 0 12px; font-size: 12px; }
+body.ios-pwa .btn-sm { min-height: 32px; padding: 0 10px; font-size: 11px; }
+body.ios-pwa .btn-icon { min-width: 36px; min-height: 36px; width: 36px; height: 36px; }
+body.ios-pwa .seg-btn { min-height: 32px; font-size: 11px; }
+body.ios-pwa .stage-box { height: 165px; }
+body.ios-pwa .home-wrap.horizon-mode .horizon-canvas-layer { height: 340px; }
+body.ios-pwa .home-wrap.horizon-mode .horizon-fade-overlay { height: 345px; }
+body.ios-pwa .home-wrap.horizon-mode .horizon-spacer { height: 145px; }
+body.ios-pwa .home-voice-text { font-size: 14px !important; }
+body.ios-pwa #bottom-nav { padding: 5px 6px max(10px, env(safe-area-inset-bottom, 0px)); }
+body.ios-pwa #btn-ask-cali { width: 44px; height: 44px; }
+body.ios-pwa .nav-btn { font-size: 9.5px; padding: 4px 2px; }
+body.ios-pwa .bubble { font-size: 13px; padding: 8px 11px; }
+
+/* 3. Active Canvas Banner inside Chat */
+.active-canvas-banner {
+  margin: 0 12px 6px;
+  padding: 7px 12px;
+  border-radius: 12px;
+  background: var(--pri-soft);
+  border: 1px solid color-mix(in srgb, var(--hi) 38%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.74rem;
+}
+
+/* 4. Clean CSV / XLSX Table Preview inside Canvas */
+.cv-table-wrap { padding: 12px; overflow: auto; }
+.cv-table { width: 100%; border-collapse: collapse; font-size: 0.76rem; }
+.cv-table th, .cv-table td {
+  padding: 7px 9px;
+  border: 1px solid var(--border-sub);
+  text-align: left;
+}
+.cv-table th {
+  background: var(--pri-soft);
+  color: var(--hi);
+  font-weight: 600;
+}
+

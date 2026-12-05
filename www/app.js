@@ -1,16 +1,17 @@
 /**
- * Cali v1.5.1 — Cross-Platform Consumer App Controller (www/app.js)
+ * Cali v1.5.2 — Cross-Platform Consumer App Controller (www/app.js)
  * Works identically on Android (.apk) and iOS (.ipa).
  */
 (function () {
   "use strict";
-  const APP_VERSION = "1.5.1";
+  const APP_VERSION = "1.5.2";
   const $ = (id) => document.getElementById(id);
   const cap = window.Capacitor || {};
   const capPlugins = cap.Plugins || {};
   const isNative = typeof cap.isNativePlatform === "function" && cap.isNativePlatform();
   const isPwa = !isNative;
   const isIos = (typeof cap.getPlatform === "function" && cap.getPlatform() === "ios") || /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  if (isIos && isPwa) document.body.classList.add("ios-pwa");
   const isStandalone = window.matchMedia("(display-mode: standalone)").matches || Boolean(window.navigator.standalone);
 
   // All 15 color palettes available for all 3 living visual styles
@@ -98,6 +99,30 @@
     setTimeout(() => { el.style.opacity = "0"; el.style.transition = "opacity .2s"; setTimeout(() => el.remove(), 220); }, o.onUndo ? 5000 : 2500);
   }
   function maskKey(k) { const s = String(k || "").trim(); if (!s) return ""; if (st.showKeys) return s; return s.length > 10 ? (s.slice(0, 5) + "••••" + s.slice(-4)) : "••••••"; }
+  
+  function drawElectricArc(ctx, x1, y1, x2, y2, color, alpha, seed) {
+    const segs = 6;
+    const dx = x2 - x1, dy = y2 - y1;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len;
+    let px = x1, py = y1;
+    for (let i = 1; i <= segs; i++) {
+      const f = i / segs;
+      const jitter = i === segs ? 0 : Math.sin(seed * 7 + animT * 11 + i * 2.7) * Math.min(14, len * 0.14);
+      const qx = x1 + dx * f + nx * jitter;
+      const qy = y1 + dy * f + ny * jitter;
+      // Dynamically vary thickness along the same electric bolt (0.6px -> 2.8px)
+      const wVar = 0.65 + Math.abs(Math.sin(f * Math.PI + animT * 4 + seed)) * 2.1;
+      ctx.strokeStyle = rgba(color, alpha);
+      ctx.lineWidth = wVar;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(qx, qy);
+      ctx.stroke();
+      px = qx; py = qy;
+    }
+  }
+
   function hexRgb(hex) { const h = String(hex || "#5B46C6").replace("#", ""); const n = parseInt(h.length === 3 ? h.split("").map((x) => x + x).join("") : h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
   function rgba(hex, a) { const c = hexRgb(hex); return "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + a + ")"; }
   function getPalette() {
@@ -136,6 +161,7 @@
     r.setProperty("--border-strong", p.light ? "rgba(20,18,30,0.18)" : "rgba(255,255,255,0.18)");
     r.setProperty("--pri-soft", rgba(p.pri, p.light ? 0.12 : 0.22));
     document.body.classList.toggle("cinema-stealth", st.stealth);
+    document.body.classList.toggle("pwa-dimmed", st.stealth && isPwa);
     document.body.setAttribute("data-light-theme", p.light && !st.stealth ? "true" : "false");
     const _b = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
     const _pr = (_b && _b.profile && _b.profile.prefs) || {};
@@ -275,6 +301,7 @@
         ctx.beginPath(); ctx.roundRect(pt.x - bw / 2, pt.y - bh / 2, bw, bh, 1.3); ctx.fill();
       }
 
+      for (let ei = 0; ei < 6; ei++) { const ea = ei * 1.05 + animT * 0.6; const ep = p3(Math.cos(ea) * 0.85, Math.sin(ea * 1.3) * 0.65, Math.sin(ea) * 0.85); drawElectricArc(ctx, cx, cy, ep.x, ep.y, p.light ? p.pri : p.hi, 0.34 + vm * 0.32, ei); }
       // Incandescent Center Nucleus Ring
       const nuc = (13 + Math.sin(animT * 2.8) * 2 + vm * 10);
       const ng = ctx.createRadialGradient(cx, cy, 1, cx, cy, nuc * 2.6);
@@ -599,7 +626,7 @@
     const hb = b.workspace && b.workspace.proactive_card;
     const hbHtml = hb ? '<section class="accent-card stack" style="gap:8px;"><div class="flex items-start justify-between gap-2"><div class="flex-1"><div class="text-acc" style="font-size:0.68rem;font-weight:600;text-transform:uppercase;">Cali Proactive Note</div><div style="font-size:0.86rem;font-weight:600;">' + esc(hb.title) + '</div><p class="sub-txt" style="margin-top:2px;">' + esc(hb.body || "") + '</p></div></div><div class="flex gap-15">' + (hb.action_prompt ? '<button id="btn-hb-act" type="button" class="btn btn-sm btn-primary flex-1">' + esc(hb.action_label || "Open") + '</button>' : '') + '<button id="btn-hb-dismiss" type="button" class="btn btn-sm flex-1">Not Now</button></div></section>' : "";
     const decHtml = decs.length ? '<section class="accent-card flex items-center justify-between gap-2"><div class="flex-1"><div class="text-acc" style="font-size:10.5px;font-weight:600;">Suggestion (' + decs.length + ')</div><div style="font-size:12.5px;font-weight:600;" class="truncate">' + esc(decs[0].title) + '</div></div><div class="flex gap-1 shrink-0"><button id="btn-dec-ok" type="button" class="btn btn-sm btn-primary">Approve</button><button id="btn-dec-no" type="button" class="btn btn-sm">Skip</button></div></section>' : "";
-    const resHtml = activeJob ? '<button id="btn-jump-res" type="button" class="card w-full flex items-center justify-between gap-2" style="text-align:left;"><div class="flex-1"><div class="text-acc" style="font-size:10.5px;font-weight:600;">Research in Progress</div><div style="font-size:13px;font-weight:600;" class="truncate">' + esc(activeJob.topic) + '</div></div><span class="btn btn-sm btn-soft">Open</span></button>' : "";
+    const resHtml = activeJob ? '<button id="btn-jump-res" type="button" class="card w-full flex items-center justify-between gap-2" style="text-align:left;"><div class="flex-1"><div class="text-acc" style="font-size:10.5px;font-weight:600;">Research in Progress</div><div style="font-size:13px;font-weight:600;" class="truncate">' + esc(activeJob.topic) + '</div></div><div class="flex gap-1 shrink-0"><span class="btn btn-sm btn-soft">Open</span><span role="button" tabindex="0" class="btn btn-sm btn-danger" data-del-art="' + esc(a.id) + '">Delete</span></div></button>' : "";
 
     const stageMarkup = isHorizon
       ? '<div class="horizon-canvas-layer" id="stage-wrap"><canvas id="stage-canvas" style="width:100%;height:100%;display:block;"></canvas></div><div class="horizon-fade-overlay"></div><div class="horizon-spacer" id="horizon-tap"></div>'
@@ -615,7 +642,7 @@
 '    </section>',
 (!isIos && !isPwa && (st.musicPlaying || st.musicEverActive) ? '<section class="media-card"><div class="flex items-center gap-2" style="min-width:0;"><div style="width:32px;height:32px;border-radius:10px;background:var(--pri-soft);color:var(--hi);display:flex;align-items:center;justify-content:center;flex-shrink:0;"><svg class="ic ic-xs" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div><div class="truncate"><div class="truncate" style="font-size:12.5px;font-weight:600;">' + esc(st.musicTrack || (st.musicPlaying ? "Now Playing" : "Audio Paused")) + '</div><div class="sub-txt truncate" style="font-size:10px;">' + esc(st.musicArtist ? (st.musicArtist + (st.musicVolPct !== null ? (" • " + st.musicVolPct + "%") : "")) : (st.musicPlaying ? "Enable Spotify Device Broadcast for song title" : (st.musicVolPct !== null ? ("Paused • Volume " + st.musicVolPct + "%") : "Tap to control audio"))) + '</div></div></div><div class="flex items-center gap-1 shrink-0"><button type="button" data-med="previous" class="btn btn-icon btn-sm" aria-label="Previous"><svg class="ic ic-xs" viewBox="0 0 24 24"><polygon points="18 19 8 12 18 5 18 19"/><line x1="6" y1="19" x2="6" y2="5"/></svg></button><button type="button" data-med="play_pause" class="btn btn-icon btn-primary" aria-label="' + (st.musicPlaying ? "Pause" : "Play") + '">' + (st.musicPlaying ? '<svg class="ic ic-xs" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/></svg>' : '<svg class="ic ic-xs" viewBox="0 0 24 24"><polygon points="7 5 19 12 7 19 7 5"/></svg>') + '</button><button type="button" data-med="next" class="btn btn-icon btn-sm" aria-label="Next"><svg class="ic ic-xs" viewBox="0 0 24 24"><polygon points="6 5 16 12 6 19 6 5"/><line x1="18" y1="5" x2="18" y2="19"/></svg></button><button type="button" data-med="volume_down" class="btn btn-sm" style="padding:0 8px;">-</button><button type="button" data-med="volume_up" class="btn btn-sm" style="padding:0 8px;">+</button></div></section>' : ''),
       calamityHtml, hbHtml, decHtml,
-      '    <section class="card stack">',
+      '    <section id="home-organizer-card" class="card stack">',
       '      <div class="seg-bar ' + (isPwa ? "grid-3" : "grid-4") + '">' + (isPwa ? [["tasks", "Tasks"], ["notes", "Notes"], ["journal", "Journal"]] : [["tasks", "Tasks"], ["notes", "Notes"], ["calendar", "Calendar"], ["journal", "Journal"]]).map(([k, lbl]) => '<button type="button" class="seg-btn ' + (st.homeTab === k ? "active" : "") + '" data-htab="' + k + '">' + lbl + '</button>').join("") + '</div>',
       '      <div class="stack" style="gap:8px;">' + wsHtml + '</div>',
       '    </section>',
@@ -772,7 +799,7 @@
       live.forEach((d) => { if (!merged.some((x) => x.ip === d.ip)) merged.push(d); });
       const flows = b.workspace.flows || [], watchers = b.workspace.watchers || [];
       const trigList = [{ value: "wifi_ssid", label: "I connect to a Wi-Fi network" }, { value: "battery_below", label: "My battery drops below %" }, { value: "geofence", label: "I arrive at my current place" }, { value: "nfc_tag", label: "I tap an NFC sticker" }, { value: "manual", label: "Only when I tap Run" }];
-      const actList = [{ value: "stealth_quiet", label: "Turn on Dim Night Mode" }, { value: "wake_lan", label: "Wake up my home computer" }, { value: "open_voice", label: "Start a Voice Chat" }, { value: "open_sight", label: "Open Camera Guide" }, { value: "media_play_pause", label: "Play or pause music" }, { value: "set_alarm", label: "Set a morning alarm" }];
+      const actList = [{ value: "stealth_quiet", label: "Turn on Dim Night Mode" }, { value: "wake_lan", label: "Wake up my home computer" }, { value: "open_voice", label: "Start a Voice Chat" }, { value: "open_sight", label: "Open Camera Guide" }, { value: "media_play_pause", label: "Play or pause music" }, { value: "set_alarm", label: "Set a morning alarm" }, { value: "launch_app", label: "Open an installed app" }, { value: "lan_control", label: "Trigger Home Device button" }, { value: "toggle_torch", label: "Toggle Flashlight (on / off)" }, { value: "set_volume", label: "Set Media Volume %" }, { value: "open_settings", label: "Open Phone Settings (wifi / bluetooth)" }, { value: "webhook", label: "Call custom Webhook URL" }, { value: "cali_prompt", label: "Ask Cali to run a prompt" }];
       body = [
         '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Home Devices</div><div class="sub-txt">' + esc((st.lanWifi && st.lanWifi.ssid) ? ("Connected to " + st.lanWifi.ssid) : "Find computers & smart devices on Wi-Fi") + '</div></div><button id="btn-lan-scan" type="button" class="btn btn-sm btn-primary">' + (st.lanScanning ? "Scanning..." : "Scan") + '</button></div>' + (merged.length ? merged.map((d) => '<button type="button" data-open-lan="' + esc(d.ip) + '" class="row-item w-full" style="text-align:left;"><div class="flex-1"><div style="font-size:0.82rem;font-weight:500;" class="truncate">' + esc(d.name || d.ip) + '</div><div class="sub-txt">' + esc(d.ip) + '</div></div><span class="btn btn-sm btn-soft">Control</span></button>').join("") : '<p class="sub-txt">Tap Scan to find computers, TVs, and smart lights on your Wi-Fi.</p>') + '</div>',
         '<div class="card stack"><div><div class="s-title">Automatic Routines</div><div class="sub-txt">Run helpful actions automatically</div></div><div class="flex wrap gap-15"><button type="button" class="btn btn-sm btn-soft" data-rt-preset="bedtime">+ Bedtime</button><button type="button" class="btn btn-sm btn-soft" data-rt-preset="lowbatt">+ Low Battery</button><button type="button" class="btn btn-sm btn-soft" data-rt-preset="morning">+ Morning Voice</button></div><input id="fl-name" class="inp inp-sm" placeholder="Routine name (e.g. Bedtime)" /><button id="btn-pick-trig" type="button" class="select-btn"><span>' + esc((trigList.find((x) => x.value === st.rtTrig) || trigList[0]).label) + '</span><span>▾</span></button><input id="fl-tval" class="inp inp-sm" placeholder="Wi-Fi name or battery % (e.g. 20)" /><button id="btn-pick-act" type="button" class="select-btn"><span>' + esc((actList.find((x) => x.value === st.rtAct) || actList[0]).label) + '</span><span>▾</span></button><input id="fl-aval" class="inp inp-sm" placeholder="Optional detail (e.g. 07:00)" /><div class="grid-2"><button id="btn-fl-gps" type="button" class="btn btn-sm">Use Current Spot</button><button id="btn-fl-add" type="button" class="btn btn-sm btn-primary">Save Routine</button></div>' + flows.map((f) => '<div class="card-sm stack" style="gap:8px;"><div class="flex items-center justify-between gap-2"><div class="flex-1" style="min-width:0;"><div style="font-size:0.82rem;font-weight:600;" class="truncate">' + esc(f.name) + '</div><div class="sub-txt truncate" style="font-size:0.7rem;">' + esc(f.triggerType || "manual") + (f.triggerValue ? (" (" + esc(f.triggerValue) + ")") : "") + " &rarr; " + esc(f.actionType || "") + '</div></div><button type="button" data-fl-tog="' + esc(f.id) + '" class="btn btn-sm ' + (f.enabled ? "btn-primary" : "") + '">' + (f.enabled ? "On" : "Off") + '</button></div><div class="flex gap-15"><button type="button" data-fl-run="' + esc(f.id) + '" class="btn btn-sm btn-soft flex-1">Run</button><button type="button" data-fl-edit="' + esc(f.id) + '" class="btn btn-sm flex-1">Edit</button><button type="button" data-fl-del="' + esc(f.id) + '" class="btn btn-sm btn-danger">Delete</button></div></div>').join("") + '</div>',
@@ -787,7 +814,7 @@
         iosCard,
         '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Cloud Sync (Android &harr; iPhone)</div><div class="sub-txt">Syncs your encrypted backup via a private GitHub Gist</div></div></div><input id="gs-tok" type="text" autocomplete="off" data-1p-ignore="true" class="inp inp-sm secret-masked" value="' + esc((b.keys.gistSync && b.keys.gistSync.token) || "") + '" placeholder="GitHub Token (gist scope)" /><input id="gs-id" class="inp inp-sm" value="' + esc((b.keys.gistSync && b.keys.gistSync.gistId) || "") + '" placeholder="Gist ID (auto-filled after first upload)" /><div class="grid-2"><button id="btn-gist-push" type="button" class="btn btn-sm btn-primary">Upload Sync</button><button id="btn-gist-pull" type="button" class="btn btn-sm btn-soft">Pull Sync</button></div></div>',
         '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Private Backup</div><div class="sub-txt">Encrypted locally on your device</div></div><span class="pill pill-ok">Protected</span></div><div class="grid-2"><label class="btn btn-primary">Restore Backup<input id="inp-v-import" type="file" accept=".json" class="hidden" /></label><button id="btn-v-export" type="button" class="btn">Save Backup</button></div><div class="grid-2"><label class="btn btn-sm">Compare Backup<input id="inp-v-diff" type="file" accept=".json" class="hidden" /></label><button id="btn-v-rot" type="button" class="btn btn-sm">Change Passcode</button></div></div>',
-        '<div class="card stack">' + (!isPwa ? '<div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '<div class="sub-txt">Tip: Save your passcode in Passwords for 1-tap Face ID unlock.</div>') + (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:0.75rem;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : '') + '<div class="grid-2" style="padding-top:6px;"><button id="btn-hb-now" type="button" class="btn btn-sm btn-soft">Run Heartbeat Check</button><button id="btn-diag-copy" type="button" class="btn btn-sm">Copy Diagnostics</button></div><div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div><div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.5.1 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div></div>'
+        '<div class="card stack">' + (!isPwa ? '<div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '<div class="sub-txt">Tip: Save your passcode in Passwords for 1-tap Face ID unlock.</div>') + (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:0.75rem;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : '') + '<div class="grid-2" style="padding-top:6px;"><button id="btn-hb-now" type="button" class="btn btn-sm btn-soft">Run Heartbeat Check</button><button id="btn-diag-copy" type="button" class="btn btn-sm">Copy Diagnostics</button></div><div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div><div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.5.2 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div></div>'
       ].join("");
     }
     const setTabs = isPwa ? [["look", "Look"], ["ai", "AI"], ["privacy", "Privacy"]] : [["look", "Look"], ["ai", "AI"], ["devices", "Devices"], ["privacy", "Privacy"]];
@@ -985,8 +1012,7 @@
         const p0 = proj(sp.dx * 0.16, sp.dy * 0.16, sp.dz * 0.16, cx, cy, sc);
         const p1 = proj(sp.dx * 0.98, sp.dy * 0.98, sp.dz * 0.98, cx, cy, sc);
         const a = Math.max(0.04, ((p0.z + p1.z) * 0.5 + 1.1) * 0.22) * (0.55 + 0.45 * Math.sin(ct * 2.1 + sp.ph));
-        ctx.strokeStyle = rgba(i % 3 === 0 ? hiHex : midHex, a); ctx.lineWidth = 0.95;
-        ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+        drawElectricArc(ctx, p0.x, p0.y, p1.x, p1.y, i % 3 === 0 ? hotHex : hiHex, a * 1.15, sp.ph + i);
       });
 
       dust.forEach((d) => {
@@ -1040,7 +1066,16 @@
 
   function bindViewportEvents(b) {
     const vp = $("main-viewport");
-    vp.querySelectorAll("[data-htab]").forEach((x) => x.addEventListener("click", () => { st.homeTab = x.getAttribute("data-htab"); render(); }));
+    function updateHomeOrganizerPartial() {
+      const card = $("home-organizer-card");
+      if (!card) { render(); return; }
+      const tmp = document.createElement("div");
+      tmp.innerHTML = renderHome(b);
+      const fresh = tmp.querySelector("#home-organizer-card");
+      if (fresh) { card.innerHTML = fresh.innerHTML; bindViewportEvents(b); syncScreenSecurity(); }
+      else render();
+    }
+    vp.querySelectorAll("[data-htab]").forEach((x) => x.addEventListener("click", () => { st.homeTab = x.getAttribute("data-htab"); updateHomeOrganizerPartial(); }));
     vp.querySelectorAll("[data-mtab]").forEach((x) => x.addEventListener("click", () => { st.memTab = x.getAttribute("data-mtab"); render(); }));
     vp.querySelectorAll("[data-ctab]").forEach((x) => x.addEventListener("click", () => { st.createTab = x.getAttribute("data-ctab"); render(); }));
     vp.querySelectorAll("[data-stab]").forEach((x) => x.addEventListener("click", () => { st.setTab = x.getAttribute("data-stab"); render(); }));
@@ -1138,6 +1173,16 @@
 
     // Create handlers
     if ($("st-build-form")) $("st-build-form").addEventListener("submit", async (e) => { e.preventDefault(); const spec = ($("st-build-inp").value || "").trim(); if (!spec) return; toast("Building your project..."); try { const r = await window.CaliBrain.generateStudioArtifact({ spec, format: "html", skillSlug: st.cvSkill || spec }); openCanvas(r.artifact.id); } catch (err) { toast(err.message); } });
+    vp.querySelectorAll("[data-del-art]").forEach((x) => x.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const aid = x.getAttribute("data-del-art");
+      const hit = (b.workspace.artifacts || []).find((i) => i.id === aid);
+      openConfirmSheet("Delete project?", "Permanently remove \"" + (hit ? hit.title : "this project") + "\"?", "Delete", async () => {
+        b.workspace.artifacts = (b.workspace.artifacts || []).filter((i) => i.id !== aid);
+        if (st.cvArtId === aid) closeCanvas();
+        await window.CaliVault.seal(); render(); toast("Project deleted");
+      });
+    }));
     vp.querySelectorAll("[data-open-art]").forEach((x) => x.addEventListener("click", () => openCanvas(x.getAttribute("data-open-art"))));
     if ($("res-start-form")) $("res-start-form").addEventListener("submit", async (e) => { e.preventDefault(); const t = ($("res-topic-inp").value || "").trim(); if (!t) return; try { await window.CaliBrain.startDeepResearch(t); toast("Research started in background"); render(); } catch (err) { toast(err.message); } });
     vp.querySelectorAll("[data-res-resume]").forEach((x) => x.addEventListener("click", () => { window.CaliBrain.runDeepResearchJob(x.getAttribute("data-res-resume")); toast("Continuing research..."); }));
@@ -1155,7 +1200,7 @@
     if ($("btn-lan-scan")) $("btn-lan-scan").addEventListener("click", async () => { st.lanScanning = true; render(); const r = await window.CaliBrain.getWifiAndLanInfo(true); st.lanWifi = r.wifi; st.lanDevices = r.devices || []; st.lanScanning = false; toast("Found " + st.lanDevices.length + " device(s)"); render(); });
     vp.querySelectorAll("[data-open-lan]").forEach((x) => x.addEventListener("click", () => openLanDetail(x.getAttribute("data-open-lan"))));
     if ($("btn-pick-trig")) $("btn-pick-trig").addEventListener("click", () => openCodedPicker("When this happens...", [{"value":"wifi_ssid","label":"I connect to a Wi-Fi network"},{"value":"battery_below","label":"My battery drops below %"},{"value":"geofence","label":"I arrive at my current place"},{"value":"nfc_tag","label":"I tap an NFC sticker"},{"value":"manual","label":"Only when I tap Run"}], st.rtTrig, (v) => { st.rtTrig = v; render(); }));
-    if ($("btn-pick-act")) $("btn-pick-act").addEventListener("click", () => openCodedPicker("Cali should...", [{"value":"stealth_quiet","label":"Turn on Dim Night Mode"},{"value":"wake_lan","label":"Wake up my home computer"},{"value":"open_voice","label":"Start a Voice Chat"},{"value":"open_sight","label":"Open Camera Guide"},{"value":"media_play_pause","label":"Play or pause music"},{"value":"set_alarm","label":"Set a morning alarm"}], st.rtAct, (v) => { st.rtAct = v; render(); }));
+    if ($("btn-pick-act")) $("btn-pick-act").addEventListener("click", () => openCodedPicker("Cali should...", [{ value: "stealth_quiet", label: "Turn on Dim Night Mode" }, { value: "wake_lan", label: "Wake up my home computer" }, { value: "launch_app", label: "Open an installed app" }, { value: "lan_control", label: "Trigger Home Device button" }, { value: "toggle_torch", label: "Toggle Flashlight (on / off)" }, { value: "set_volume", label: "Set Media Volume %" }, { value: "open_settings", label: "Open Phone Settings (wifi / bluetooth)" }, { value: "webhook", label: "Call custom Webhook URL" }, { value: "cali_prompt", label: "Ask Cali to run a prompt" }, { value: "open_voice", label: "Start a Voice Chat" }, { value: "open_sight", label: "Open Camera Guide" }, { value: "media_play_pause", label: "Play or pause music" }, { value: "set_alarm", label: "Set a morning alarm" }], st.rtAct, async (v) => { st.rtAct = v; render(); if (v === "launch_app" && window.CaliBrain.getInstalledAppsNative) { const r = await window.CaliBrain.getInstalledAppsNative(); if (r && r.ok && r.apps.length) { openCodedPicker("Choose App to Open", r.apps.map((a) => ({ value: a.packageName, label: a.name })), "", (pkg) => { if ($("fl-aval")) $("fl-aval").value = pkg; toast("Selected app"); }); } } }));
     if ($("btn-fl-gps")) $("btn-fl-gps").addEventListener("click", () => { const loc = b.profile.location; if (loc && loc.lat) { st.rtTrig = "geofence"; render(); if ($("fl-tval")) $("fl-tval").value = loc.lat.toFixed(5) + "," + loc.lon.toFixed(5) + ",200"; toast("Filled current location"); } });
     if ($("btn-fl-add")) $("btn-fl-add").addEventListener("click", async () => { const name = ($("fl-name").value || "").trim(); if (!name) return toast("Enter a name"); b.workspace.flows.unshift({ id: "fl_" + Date.now(), name, enabled: true, triggerType: st.rtTrig, triggerValue: $("fl-tval").value.trim(), actionType: st.rtAct, actionValue: $("fl-aval").value.trim(), lastRunAt: null }); await window.CaliVault.seal(); if (window.CaliBrain.syncFlowsToBackground) window.CaliBrain.syncFlowsToBackground(); render(); toast("Routine added"); });
     vp.querySelectorAll("[data-fl-run]").forEach((x) => x.addEventListener("click", async () => { const r = await window.CaliBrain.runCaliFlow(x.getAttribute("data-fl-run")); toast(r.detail || "Done"); }));
@@ -1245,7 +1290,7 @@
     if ($("btn-hb-now")) $("btn-hb-now").addEventListener("click", async () => { toast("Checking proactive heartbeat on K1-K4..."); const r = await window.CaliBrain.runProactiveHeartbeat({ force: true }); toast(r.status === "nudge" ? ("New note on Home: " + r.card.title) : ("All quiet (" + (r.reason || "nothing urgent") + ")")); render(); });
     if ($("btn-v-lock")) $("btn-v-lock").addEventListener("click", () => openConfirmSheet("Lock Cali now?", "You will need Fingerprint, Face ID, or your passcode to unlock.", "Lock Cali", async () => { lockNow(); }));
     if ($("btn-v-onboard")) $("btn-v-onboard").addEventListener("click", () => openConfirmSheet("Replay onboarding?", "This will lock your current session and start the welcome interview.", "Replay Intro", async () => { st.authMode = "onboard"; resetInterview(); window.CaliVault.lock(); render(); }));
-    if ($("btn-upd-chk")) $("btn-upd-chk").addEventListener("click", async () => { toast("Checking for updates..."); try { const u = await window.CaliBrain.checkGithubReleaseUpdate(APP_VERSION); if (u.hasUpdate) { toast("v" + u.latestVersion + " available"); window.CaliBrain.openUrlNative(u.releaseUrl); } else toast("You are on Cali v1.5.1"); } catch (e) { toast(e.message); } });
+    if ($("btn-upd-chk")) $("btn-upd-chk").addEventListener("click", async () => { toast("Checking for updates..."); try { const u = await window.CaliBrain.checkGithubReleaseUpdate(APP_VERSION); if (u.hasUpdate) { toast("v" + u.latestVersion + " available"); window.CaliBrain.openUrlNative(u.releaseUrl); } else toast("You are on Cali v1.5.2"); } catch (e) { toast(e.message); } });
   }
 
   async function loadGithubCatalog() {
@@ -1265,6 +1310,8 @@
     $("chat-thread-title").textContent = thread.title || "Chat";
     const feed = $("chat-feed");
     const starters = ["Summarize my day", "Build a sleek timer app", "Check something with Camera"];
+    const _actArt = window.CaliBrain.getActiveCanvasArtifact ? window.CaliBrain.getActiveCanvasArtifact() : null;
+    const _artBanner = _actArt ? '<div class="active-canvas-banner"><span class="truncate">Editing project: <strong>' + esc(_actArt.title) + '</strong></span><div class="flex gap-1"><button id="btn-open-pin-cv" type="button" class="btn btn-sm btn-primary" style="min-height:28px;padding:0 10px;">Preview</button><button id="btn-unpin-cv" type="button" class="btn btn-sm" style="min-height:28px;padding:0 8px;">&times;</button></div></div>' : "";
     const msgsHtml = thread.messages.length ? thread.messages.map((m) => {
       const imgHtml = m.image ? '<div class="peek-thumb-bar" style="margin-bottom:6px;"><img src="' + esc(m.image) + '" alt="Photo" /><div class="sub-txt truncate">Attached photo</div></div>' : "";
       const bodyHtml = m.role === "user" ? esc(m.text) : formatChatMarkdown(m.text); const artBtn = m.artifactId ? '<div style="margin-top:8px;"><button type="button" class="btn btn-sm btn-primary" data-open-chat-art="' + esc(m.artifactId) + '">Open in Live Preview</button></div>' : ""; return '<div class="bubble ' + (m.role === "user" ? "bubble-user" : "bubble-cali") + '">' + imgHtml + bodyHtml + artBtn + (m.ctxNote ? '<div class="ctx-pill">Applied: ' + esc(m.ctxNote) + '</div>' : "") + (m.isError ? '<div style="margin-top:6px;"><button type="button" class="btn btn-sm btn-soft" data-retry-last="1">Try Again</button></div>' : "") + '</div>';
@@ -1272,7 +1319,9 @@
     const thinkingHtml = st.chatLoading
       ? '<div id="inline-thinking-bubble" class="thinking-bubble" role="status" aria-live="polite"><div class="thinking-bars" aria-hidden="true"><span></span><span></span><span></span></div><span id="inline-thinking-text" class="thinking-shimmer">' + esc(st.thinkingLabel || "Thinking...") + '</span></div>'
       : "";
-    feed.innerHTML = msgsHtml + thinkingHtml;
+    feed.innerHTML = _artBanner + msgsHtml + thinkingHtml;
+    if ($("btn-open-pin-cv")) $("btn-open-pin-cv").onclick = () => { if (_actArt) openCanvas(_actArt.id); };
+    if ($("btn-unpin-cv")) $("btn-unpin-cv").onclick = () => { if (window.CaliBrain.setActiveCanvasArtifact) window.CaliBrain.setActiveCanvasArtifact(null); renderChatFeed(); };
     feed.querySelectorAll("[data-retry-last]").forEach((b) => b.addEventListener("click", () => { if (st.lastPrompt) sendChat(st.lastPrompt); }));
     feed.querySelectorAll("[data-open-chat-art]").forEach((b) => b.addEventListener("click", () => openCanvas(b.getAttribute("data-open-chat-art"))));
     feed.querySelectorAll("[data-starter]").forEach((b) => b.addEventListener("click", () => sendChat(b.getAttribute("data-starter"))));
@@ -1342,7 +1391,7 @@
     $("history-body").querySelectorAll("[data-del-cht]").forEach((x) => x.addEventListener("click", () => { const cid = x.getAttribute("data-del-cht"); openConfirmSheet("Delete conversation?", "This encrypted chat thread will be permanently removed.", "Delete Chat", async () => { await window.CaliVault.deleteChatThread(cid); renderHistory(); renderChatFeed(); toast("Conversation deleted"); }); }));
   }
 
-  function openCanvas(artId) { st.cvOpen = true; st.cvArtId = artId; st.cvMode = "preview"; $("overlay-canvas").classList.remove("hidden"); renderCanvasStage(); }
+  function openCanvas(artId) { st.cvOpen = true; st.cvArtId = artId; st.cvMode = "preview"; if (window.CaliBrain.setActiveCanvasArtifact) window.CaliBrain.setActiveCanvasArtifact(artId); $("overlay-canvas").classList.remove("hidden"); renderCanvasStage(); }
   function closeCanvas() { st.cvOpen = false; $("overlay-canvas").classList.add("hidden"); render(); }
 
   function renderCanvasStage() {
@@ -1359,6 +1408,13 @@
         stage.innerHTML = ""; const ifr = document.createElement("iframe"); ifr.className = "cv-iframe"; ifr.setAttribute("sandbox", "allow-scripts allow-forms allow-modals");
         ifr.srcdoc = fmt === "svg" ? ('<!doctype html><html><body style="margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#0E0E14;">' + art.content + "</body></html>") : art.content;
         stage.appendChild(ifr);
+      } else if (fmt === "csv" || fmt === "xlsx" || fmt === "xls") {
+        const rows = String(art.content || "").trim().split(/\r?\n/).map((r) => r.split(","));
+        const head = rows[0] || [], bodyRows = rows.slice(1);
+        stage.innerHTML = '<div class="cv-table-wrap"><table class="cv-table"><thead><tr>' + head.map((c) => "<th>" + esc(c.replace(/^"|"$/g, "")) + "</th>").join("") + '</tr></thead><tbody>' + bodyRows.map((r) => "<tr>" + r.map((c) => "<td>" + esc(c.replace(/^"|"$/g, "")) + "</td>").join("") + "</tr>").join("") + "</tbody></table></div>";
+      } else if (fmt === "json") {
+        let pretty = art.content || ""; try { pretty = JSON.stringify(JSON.parse(pretty), null, 2); } catch {}
+        stage.innerHTML = '<pre class="cv-code" style="margin:0;">' + esc(pretty) + "</pre>";
       } else {
         const safe = esc(art.content || "").replace(/^### (.+)$/gm, "<h3>$1</h3>").replace(/^## (.+)$/gm, "<h2>$1</h2>").replace(/^# (.+)$/gm, "<h1>$1</h1>").replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/\n/g, "<br/>");
         stage.innerHTML = '<div class="md-view">' + safe + '</div>';
@@ -1440,7 +1496,7 @@
       { value: "open_voice", label: "Start a Voice Chat" },
       { value: "open_sight", label: "Open Camera Guide" },
       { value: "media_play_pause", label: "Play or pause music" },
-      { value: "set_alarm", label: "Set a morning alarm" }
+      { value: "set_alarm", label: "Set a morning alarm" }, { value: "launch_app", label: "Open an installed app" }, { value: "lan_control", label: "Trigger Home Device button" }, { value: "toggle_torch", label: "Toggle Flashlight (on / off)" }, { value: "set_volume", label: "Set Media Volume %" }, { value: "open_settings", label: "Open Phone Settings (wifi / bluetooth)" }, { value: "webhook", label: "Call custom Webhook URL" }, { value: "cali_prompt", label: "Ask Cali to run a prompt" }
     ];
     let eTrig = f.triggerType || "manual";
     let eAct = f.actionType || "stealth_quiet";
@@ -1486,11 +1542,12 @@
     const b = window.CaliVault.getBrain(), saved = (b.workspace.lanDevices || []).find((x) => x.ip === ip), live = st.lanDevices.find((x) => x.ip === ip);
     const d = Object.assign({ ip, name: ip, port: 80, service: "device", mac: "", controls: [] }, live || {}, saved || {});
     const draw = () => {
-      openDetail(d.name || d.ip, d.ip, '<div class="card stack"><div class="grid-2"><button id="ld-probe" type="button" class="btn btn-primary">Check Status</button><button id="ld-admin" type="button" class="btn">Open Page</button><button id="ld-cast" type="button" class="btn">Check TV</button><button id="ld-wol" type="button" class="btn">Wake Up</button></div><div id="ld-out" class="sub-txt"></div></div><div class="card stack"><div class="s-title">Save Name &amp; Wake Address</div><input id="ld-name" class="inp inp-sm" value="' + esc(d.name) + '" placeholder="Device nickname" /><input id="ld-mac" class="inp inp-sm" value="' + esc(d.mac || "") + '" placeholder="MAC address (AA:BB:CC:DD:EE:FF)" /><button id="ld-save" type="button" class="btn btn-sm btn-primary">Save</button></div><div class="card stack"><div class="s-title">Quick Buttons</div>' + (d.controls || []).map((c, i) => '<div class="row-item"><span class="truncate" style="font-size:12px;">' + esc(c.label) + '</span><div class="flex gap-1"><button type="button" class="btn btn-sm btn-primary" data-lc-r="' + i + '">Run</button><button type="button" class="btn btn-sm btn-danger" data-lc-d="' + i + '">&times;</button></div></div>').join("") + '<input id="lc-lbl" class="inp inp-sm" placeholder="Button name" /><div class="grid-2"><select id="lc-meth" class="inp inp-sm"><option value="POST">POST</option><option value="GET">GET</option></select><input id="lc-url" class="inp inp-sm" value="http://' + esc(d.ip) + '" /></div><button id="lc-add" type="button" class="btn btn-sm">+ Add Button</button></div>');
+      openDetail(d.name || d.ip, d.ip, '<div class="card stack"><div class="grid-2">' + (() => { const dt = String(d.deviceType || "device"); const btns = ['<button id="ld-probe" type="button" class="btn btn-primary">Check Status</button>']; if (["web","router","home_assistant","wled","printer","local_ai"].includes(dt) || (d.openPorts || []).includes(80) || (d.openPorts || []).includes(443)) btns.push('<button id="ld-admin" type="button" class="btn">Open Web UI</button>'); if (dt === "tv" || (d.openPorts || []).includes(8008)) btns.push('<button id="ld-cast" type="button" class="btn">Inspect TV / Cast</button>'); if (dt === "pc" || d.mac) btns.push('<button id="ld-wol" type="button" class="btn">Wake Computer</button>'); if (dt === "local_ai" || (d.openPorts || []).includes(11434)) btns.push('<button id="ld-use-ai" type="button" class="btn btn-soft">Use as Offline AI</button>'); return btns.join(""); })() + '</div><div id="ld-out" class="sub-txt"></div></div><div class="card stack"><div class="s-title">Save Name &amp; Wake Address</div><input id="ld-name" class="inp inp-sm" value="' + esc(d.name) + '" placeholder="Device nickname" /><input id="ld-mac" class="inp inp-sm" value="' + esc(d.mac || "") + '" placeholder="MAC address (AA:BB:CC:DD:EE:FF)" /><button id="ld-save" type="button" class="btn btn-sm btn-primary">Save</button></div><div class="card stack"><div class="s-title">Quick Buttons</div>' + (d.controls || []).map((c, i) => '<div class="row-item"><span class="truncate" style="font-size:12px;">' + esc(c.label) + '</span><div class="flex gap-1"><button type="button" class="btn btn-sm btn-primary" data-lc-r="' + i + '">Run</button><button type="button" class="btn btn-sm btn-danger" data-lc-d="' + i + '">&times;</button></div></div>').join("") + '<input id="lc-lbl" class="inp inp-sm" placeholder="Button name" /><div class="grid-2"><select id="lc-meth" class="inp inp-sm"><option value="POST">POST</option><option value="GET">GET</option></select><input id="lc-url" class="inp inp-sm" value="http://' + esc(d.ip) + '" /></div><button id="lc-add" type="button" class="btn btn-sm">+ Add Button</button></div>');
       $("ld-probe").addEventListener("click", async () => { $("ld-out").textContent = "Checking..."; const r = await window.CaliBrain.probeLanDevice(d.ip); $("ld-out").textContent = r.ok ? (r.reachable ? "Online (" + r.latencyMs + "ms)" : "Offline") : (r.error || "Unavailable"); });
-      $("ld-admin").addEventListener("click", () => window.CaliBrain.openUrlNative("http://" + d.ip));
-      $("ld-cast").addEventListener("click", async () => { const r = await window.CaliBrain.inspectCastDevice(d.ip); $("ld-out").textContent = r.ok ? ("TV: " + r.name) : "Not a Cast TV"; });
-      $("ld-wol").addEventListener("click", async () => { const mac = $("ld-mac").value.trim() || d.mac; if (!mac) return toast("Add MAC address first"); const r = await window.CaliBrain.wakeLanDevice(mac); $("ld-out").textContent = r.ok ? "Wake signal sent" : r.error; });
+      if ($("ld-use-ai")) $("ld-use-ai").addEventListener("click", async () => { b.keys.localLlm = Object.assign(b.keys.localLlm || {}, { enabled: true, baseUrl: "http://" + d.ip + ":11434/v1" }); await window.CaliVault.seal(); toast("Set " + d.ip + " as Offline Home AI"); });
+      if ($("ld-admin")) $("ld-admin").addEventListener("click", () => window.CaliBrain.openUrlNative("http://" + d.ip));
+      if ($("ld-cast")) $("ld-cast").addEventListener("click", async () => { const r = await window.CaliBrain.inspectCastDevice(d.ip); $("ld-out").textContent = r.ok ? ("TV: " + r.name) : "Not a Cast TV"; });
+      if ($("ld-wol")) $("ld-wol").addEventListener("click", async () => { const mac = $("ld-mac").value.trim() || d.mac; if (!mac) return toast("Add MAC address first"); const r = await window.CaliBrain.wakeLanDevice(mac); $("ld-out").textContent = r.ok ? "Wake signal sent" : r.error; });
       $("ld-save").addEventListener("click", async () => { d.name = $("ld-name").value.trim() || d.ip; d.mac = $("ld-mac").value.trim(); await window.CaliBrain.saveLanDeviceProfile(d); toast("Saved"); draw(); });
       $("lc-add").addEventListener("click", async () => { const lbl = $("lc-lbl").value.trim(), url = $("lc-url").value.trim(); if (!lbl || !url) return; d.controls = d.controls || []; d.controls.push({ label: lbl, method: $("lc-meth").value, url, body: "" }); await window.CaliBrain.saveLanDeviceProfile(d); draw(); });
       $("detail-body").querySelectorAll("[data-lc-r]").forEach((x) => x.addEventListener("click", async () => { const r = await window.CaliBrain.executeLanHttpControl(d.controls[parseInt(x.getAttribute("data-lc-r"), 10)]); $("ld-out").textContent = r.ok ? "Done" : (r.error || "Failed"); }));
@@ -1560,11 +1617,12 @@
     const lang = (b.profile && b.profile.languagePref) || "English";
     const styleNotes = (b.self_model && b.self_model.style_notes) || "Warm & concise";
     const langRule = window.CaliBrain.getLanguageGuidance ? window.CaliBrain.getLanguageGuidance(b) : ("Always speak in " + lang + ".");
-    const _voiceRs = window.CaliBrain.buildRulesAndSkillsBlock ? window.CaliBrain.buildRulesAndSkillsBlock(b, "") : { xml: "" };
+    const _voiceRs = window.CaliBrain.buildUnifiedContext ? window.CaliBrain.buildUnifiedContext(b, "", { includeRecentChat: true }) : { xml: "" };
+    const _honestyRule = (window.CaliBrain && window.CaliBrain.EPISTEMIC_HONESTY_RULES) || "";
     const peekCtxBlock = (st.lastPeekContext && (Date.now() - st.lastPeekContext.at < 300000)) ? ("\n<recent_screen_peek>The user just shared/peeked their screen. Your summary was: " + st.lastPeekContext.summary + " | Screen text: " + st.lastPeekContext.text + ". Continue discussing it conversationally.</recent_screen_peek>") : "";
     const sys = forSight
       ? window.CaliBrain.getSightSystemInstruction(b, st.sightMode)
-      : ("<role>You are Cali, a warm, capable personal AI companion for " + (b.profile.userName || "the user") + ". Style: " + styleNotes + ".</role>\n<voice_delivery>- " + langRule + "\n- Speak naturally in 1 to 3 crisp conversational sentences unless asked for detail.\n- Never speak Markdown symbols, asterisks, bullet points, JSON, or raw URLs aloud.</voice_delivery>\n<capabilities_rule>You have FULL tool access: call build_project_or_game for HTML games/apps/pages, create_artifact for documents/files, start_deep_research for multi-source research, open_camera_guide ONLY when the user explicitly asks to open the camera or look at a physical real-world object (never for digital info, weather, notes, or general checks), log_journal_entry when the user shares personal feelings or diary-worthy moments, plus your calendar, contacts, call/SMS, smart-home, routines, page alerts, night mode, memory, alarm, media, and web tools. Never claim you lack these abilities.</capabilities_rule>" + (_voiceRs.xml ? ("\n" + _voiceRs.xml + "\nYou MUST strictly follow all rules in <mandatory_user_rules> and skills in <active_skills>.") : "") + peekCtxBlock);
+      : ("<role>You are Cali, a warm, capable personal AI companion for " + (b.profile.userName || "the user") + ". Style: " + styleNotes + ".</role>\n<voice_delivery>- " + langRule + "\n- Speak naturally in 1 to 3 crisp conversational sentences unless asked for detail.\n- Never speak Markdown symbols, asterisks, bullet points, JSON, or raw URLs aloud.</voice_delivery>\n<capabilities_rule>You have FULL tool access: call build_project_or_game for HTML games/apps/pages, create_artifact for documents/files, start_deep_research for multi-source research, open_camera_guide ONLY when the user explicitly asks to open the camera or look at a physical real-world object (never for digital info, weather, notes, or general checks), log_journal_entry when the user shares personal feelings or diary-worthy moments, plus your calendar, contacts, call/SMS, smart-home, routines, page alerts, night mode, memory, alarm, media, and web tools. Never claim you lack these abilities.</capabilities_rule>" + (_honestyRule ? ("\n" + _honestyRule) : "") + (_voiceRs.xml ? ("\n" + _voiceRs.xml + "\nYou MUST strictly follow all rules in <mandatory_user_rules>, <owner_coding_dna>, and <active_skills>.") : "") + peekCtxBlock);
 
     // Acquire microphone once up front
     try {
@@ -1731,33 +1789,80 @@
   async function onVaultUnlocked() {
     const b = window.CaliVault.getBrain(); if (!b) return;
     st.visualStyle = (b.profile.prefs && b.profile.prefs.visualStyle) || "ferrofluid";
+    st.colorMode = (b.profile.prefs && b.profile.prefs.colorMode) || "dark";
     st.paletteId = (b.profile.prefs && b.profile.prefs.paletteId) || "stenn";
+    st.cvTwoPass = b.profile.models.coderTwoPass !== false;
+
+    // 1. Hydrate cached greeting & weather IMMEDIATELY (0ms!) and render Home right away!
+    try {
+      const cachedGreet = localStorage.getItem("cali_last_greeting");
+      if (cachedGreet) st.greeting = cachedGreet;
+      const cachedWx = JSON.parse(localStorage.getItem("cali_last_weather") || "null");
+      if (cachedWx) st.weather = cachedWx;
+    } catch {}
+    render();
+
     const initPal = getPalette();
     if (capPlugins.CaliNative && capPlugins.CaliNative.setAppThemeColors) {
       capPlugins.CaliNative.setAppThemeColors({ paletteId: initPal.id, pri: initPal.pri, hi: initPal.hi, ink: initPal.ink, elev: initPal.elev, switchLauncherIcon: false }).catch(() => {});
     }
-    st.cvTwoPass = b.profile.models.coderTwoPass !== false;
-    if (!b.profile.models.chatPrimary && b.keys.K0) { window.CaliBrain.fetchAvailableModels(b, { freeOnly: true, autoSelect: true }).catch(() => {}); }
-    const [tel, wx, greet, ov, bio] = await Promise.all([
+
+    // 2. Immediately pre-warm AI models & fetch fresh personalized greeting in parallel (non-blocking)
+    if (!b.profile.models.chatPrimary && b.keys.K0) {
+      window.CaliBrain.fetchAvailableModels(b, { freeOnly: true, autoSelect: true }).catch(() => {});
+    }
+    window.CaliBrain.generateDynamicGreeting(b).then((greet) => {
+      if (greet && greet !== st.greeting) {
+        st.greeting = greet;
+        try { localStorage.setItem("cali_last_greeting", greet); } catch {}
+        const el = document.querySelector(".home-voice-text");
+        if (el) el.textContent = greet;
+        window.CaliBrain.syncHomeWidget(b, { greeting: greet });
+      }
+    }).catch(() => {});
+
+    // 3. Overlay, Biometric & Telemetry status (fast, non-blocking)
+    Promise.all([
       window.CaliBrain.getNativeTelemetry().catch(() => null),
-      /* CALI_V111_AUTO_GPS */ window.CaliBrain.getNativeLocation(b, false).catch(() => null).then(() => window.CaliBrain.fetchWeatherAndCalamity(b.profile.location || {})).catch(() => ({ weather: null, calamity: { active: false } })),
-      window.CaliBrain.generateDynamicGreeting(b).catch(() => ""),
       window.CaliBrain.getOverlayStatus().catch(() => st.ov),
       window.CaliVault.getBiometricStatus().catch(() => ({ available: false, enrolled: false }))
-    ]);
-    st.telemetry = tel; st.weather = wx.weather; st.calamity = wx.calamity; st.greeting = greet; st.ov = ov;
-    st.bioAvail = Boolean(bio.available); st.bioEnrolled = Boolean(bio.enrolled);
+    ]).then(([tel, ov, bio]) => {
+      st.telemetry = tel; st.ov = ov;
+      st.bioAvail = Boolean(bio.available); st.bioEnrolled = Boolean(bio.enrolled);
+      applyPopupHost(Boolean(ov.isPopup || st.pendingPopup));
+      if (st.pendingAction) { const a = st.pendingAction, p = st.pendingPopup; st.pendingAction = null; st.pendingPopup = false; executeLaunchAction(a, p); }
+      else if (st.popupMode) openChat();
+    });
+
+    // 4. Background GPS + Weather refresh (NEVER blocks sign-in!)
+    window.CaliBrain.fetchWeatherAndCalamity(b.profile.location || {}).then((wx) => {
+      if (wx && wx.weather) {
+        st.weather = wx.weather; st.calamity = wx.calamity;
+        try { localStorage.setItem("cali_last_weather", JSON.stringify(wx.weather)); } catch {}
+        const wxBtn = $("btn-wx-refresh");
+        if (wxBtn) { const sp = wxBtn.querySelector("span"); if (sp) sp.textContent = wx.weather.location + " • " + wx.weather.temp + "°C " + wx.weather.status; }
+      }
+    }).catch(() => {});
+    window.CaliBrain.getNativeLocation(b, false).then((locRes) => {
+      if (locRes && locRes.ok) {
+        window.CaliBrain.fetchWeatherAndCalamity(b.profile.location || {}).then((wx) => {
+          if (wx && wx.weather) {
+            st.weather = wx.weather; st.calamity = wx.calamity;
+            try { localStorage.setItem("cali_last_weather", JSON.stringify(wx.weather)); } catch {}
+            const wxBtn = $("btn-wx-refresh");
+            if (wxBtn) { const sp = wxBtn.querySelector("span"); if (sp) sp.textContent = wx.weather.location + " • " + wx.weather.temp + "°C " + wx.weather.status; }
+          }
+        }).catch(() => {});
+      }
+    }).catch(() => {});
+
     if (isIos && capPlugins.CaliNative && capPlugins.CaliNative.getSideloadRefreshStatus) {
-      st.iosRefresh = await capPlugins.CaliNative.getSideloadRefreshStatus().catch(() => null);
+      capPlugins.CaliNative.getSideloadRefreshStatus().then((r) => { st.iosRefresh = r; }).catch(() => {});
     }
-    applyPopupHost(Boolean(ov.isPopup || st.pendingPopup));
-    window.CaliBrain.syncHomeWidget(b, { greeting: greet });
     window.CaliBrain.resumePendingResearch();
     window.CaliBrain.pullBackgroundWatcherResults().then((c) => { if (c > 0) toast(c + " tracked page(s) updated"); });
     window.CaliBrain.consumeAgencyMemoryUpdates();
-    render();
-    if (st.pendingAction) { const a = st.pendingAction, p = st.pendingPopup; st.pendingAction = null; st.pendingPopup = false; executeLaunchAction(a, p); }
-    else if (st.popupMode) openChat();
+    if (window.CaliBrain.syncFlowsToBackground) window.CaliBrain.syncFlowsToBackground();
   }
 
   async function executeLaunchAction(action, isPopup) {
@@ -1838,7 +1943,9 @@
   if ($("btn-cv-copy")) $("btn-cv-copy").addEventListener("click", async () => { const b = window.CaliVault.getBrain(), a = b && b.workspace.artifacts.find((x) => x.id === st.cvArtId); if (a) { await window.CaliBrain.copyToClipboardNative(a.content || ""); toast("Copied"); } });
   if ($("btn-cv-stenn")) $("btn-cv-stenn").addEventListener("click", async () => { const b = window.CaliVault.getBrain(), a = b && b.workspace.artifacts.find((x) => x.id === st.cvArtId); if (a) { await window.CaliBrain.copyToClipboardNative(window.CaliBrain.formatStennSnippet(a)); toast("Copied for Stenn"); } });
   if ($("btn-cv-export")) $("btn-cv-export").addEventListener("click", async () => { const b = window.CaliVault.getBrain(), a = b && b.workspace.artifacts.find((x) => x.id === st.cvArtId); if (a) { await window.CaliBrain.exportArtifactToDevice(a); toast("Saved"); } });
-  $("cv-copilot-form").addEventListener("submit", async (e) => {
+  if ($("btn-cv-chat")) $("btn-cv-chat").addEventListener("click", () => { if (window.CaliBrain.setActiveCanvasArtifact) window.CaliBrain.setActiveCanvasArtifact(st.cvArtId); closeCanvas(); openChat(); setTimeout(() => { if ($("chat-input")) $("chat-input").focus(); }, 80); });
+  if ($("btn-cv-voice")) $("btn-cv-voice").addEventListener("click", () => { if (window.CaliBrain.setActiveCanvasArtifact) window.CaliBrain.setActiveCanvasArtifact(st.cvArtId); closeCanvas(); openVoiceHud(); });
+  if ($("cv-copilot-form")) $("cv-copilot-form").addEventListener("submit", async (e) => {
     e.preventDefault(); const q = ($("cv-copilot-input").value || "").trim(); if (!q || !st.cvArtId) return;
     $("cv-copilot-input").value = ""; $("btn-cv-send").textContent = "..."; toast("Updating...");
     try { const r = await window.CaliBrain.editArtifactWithCali(st.cvArtId, q, { skillSlug: st.cvSkill, twoPass: st.cvTwoPass }); st.cvMode = "preview"; renderCanvasStage(); toast(r.reply || "Updated"); } catch (err) { toast(err.message); } finally { $("btn-cv-send").textContent = "Update"; }
@@ -1949,13 +2056,14 @@
       openCodedPicker("Export Project", [
         { value: "copy", label: "Copy Full Code / Text" },
         { value: "stenn", label: "Copy for Stenn.app" },
-        { value: "share", label: "Save or Share File" }
+        { value: "share", label: "Save or Share File" },
+        { value: "delete", label: "Delete Project" }
       ], "", async (val) => {
         const b = window.CaliVault.getBrain(), a = b && b.workspace.artifacts.find((x) => x.id === st.cvArtId);
         if (!a) return;
         if (val === "copy") { await window.CaliBrain.copyToClipboardNative(a.content || ""); toast("Copied"); }
         else if (val === "stenn") { await window.CaliBrain.copyToClipboardNative(window.CaliBrain.formatStennSnippet(a)); toast("Copied for Stenn"); }
-        else if (val === "share") { await window.CaliBrain.exportArtifactToDevice(a); toast("Saved"); }
+        else if (val === "share") { await window.CaliBrain.exportArtifactToDevice(a); toast("Saved"); } else if (val === "delete") { openConfirmSheet("Delete project?", "Permanently remove \"" + a.title + "\"?", "Delete", async () => { b.workspace.artifacts = b.workspace.artifacts.filter((x) => x.id !== a.id); await window.CaliVault.seal(); closeCanvas(); toast("Project deleted"); }); }
       });
     });
   }

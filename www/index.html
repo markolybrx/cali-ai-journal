@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="./cali.css" />
 </head>
 <body>
+  <div id="pwa-dim-veil" aria-hidden="true"></div>
   <div id="toast-root" role="status" aria-live="polite" aria-atomic="false"></div>
   <div id="app-shell">
     <!-- CLEAN TOP HEADER -->
@@ -169,10 +170,10 @@
       </div>
       <div id="cv-stage" style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;"></div>
       <div id="cv-skill-strip" class="flex items-center gap-15 no-scroll" style="padding:6px 12px;border-top:1px solid var(--border-sub);overflow-x:auto;flex-shrink:0;"></div>
-      <form id="cv-copilot-form" class="composer">
-        <input id="cv-copilot-input" type="text" class="inp inp-sm" style="border-radius:999px;" placeholder="Ask Cali to change anything here..." />
-        <button id="btn-cv-send" type="submit" class="btn btn-sm btn-primary shrink-0">Update</button>
-      </form>
+      <div id="cv-gemini-bar" class="composer" style="gap:10px;">
+        <button id="btn-cv-chat" type="button" class="btn btn-primary flex-1"><svg class="ic ic-xs" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H8l-4 3V6a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z"/></svg><span>Ask in Chat</span></button>
+        <button id="btn-cv-voice" type="button" class="btn btn-soft flex-1"><svg class="ic ic-xs" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Talk (Voice)</span></button>
+      </div>
     </div>
 
     <!-- OVERLAY 6: DETAIL SHEET (DEVICE / MEMORY / BACKUP DIFF / PASSCODE) -->

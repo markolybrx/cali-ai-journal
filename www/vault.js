@@ -654,8 +654,8 @@
       await idbPut(RECORD_KEY, reSealed);
       lastEnvelopeUpdatedAt = reSealed.updated_at;
       broadcastSyncPing(reSealed.updated_at);
-      if (ramBrain.profile.prefs.autoBackup !== false) await scheduleDebouncedDiskSync(reSealed, true);
-      await pushNativeSharedBridge(ramBrain);
+      if (ramBrain.profile.prefs.autoBackup !== false) scheduleDebouncedDiskSync(reSealed, false);
+      pushNativeSharedBridge(ramBrain).catch(() => {});
       return ramBrain;
     },
 
@@ -974,5 +974,45 @@
     if (b) ensureV150Schema(b);
     return await prevSeal(opts);
   };
+})();
+
+/* CALI_V152_CODING_DNA_VAULT */
+(function () {
+  "use strict";
+  const V = window.CaliVault;
+  if (!V) return;
+
+  const DEFAULT_CODING_DNA = [
+    "Typography: Use clean Poppins / system-sans hierarchy with generous spacing and zero clutter.",
+    "Icons: ZERO emojis anywhere in UI, headers, or code — always use uniform minimalist inline geometric SVGs (1.65px stroke, 24x24 viewBox).",
+    "Theme Discipline: Strictly separate Dark and Light color tokens; never hardcode dark slabs in light mode and avoid generic purple-blue AI-slop gradients.",
+    "Mobile-First Craft: Design for 360px-430px vertical mobile screens first (stacked cards, sticky headers/bars, >=44px tap targets, zero horizontal overflow, zero squished desktop sidebars), scaling cleanly to desktop.",
+    "Real Interactivity: Always ship complete, working JavaScript interactivity with realistic sample data — never static placeholder dots, empty boxes, or TODO stubs.",
+    "UX Safety & Security: Clear confirmation modals for destructive actions (zero alert/confirm), escape untrusted text (no raw XSS/eval sinks), zero broken external CDNs, and plain everyday consumer labels."
+  ];
+
+  function ensureV152(brain) {
+    if (!brain || typeof brain !== "object") return brain;
+    brain.self_model = brain.self_model || {};
+    if (!Array.isArray(brain.self_model.coding_dna) || !brain.self_model.coding_dna.length) {
+      brain.self_model.coding_dna = DEFAULT_CODING_DNA.slice();
+    }
+    brain.workspace = brain.workspace || {};
+    if (Array.isArray(brain.workspace.skills)) {
+      for (const sk of brain.workspace.skills) {
+        if (!sk) continue;
+        if (!Array.isArray(sk.learned_addenda)) sk.learned_addenda = [];
+        if (typeof sk.distilled !== "string") sk.distilled = "";
+      }
+    }
+    return brain;
+  }
+
+  const prevInit = V.initialize.bind(V);
+  const prevUnlock = V.unlock.bind(V);
+  const prevSeal = V.seal.bind(V);
+  V.initialize = async function (pass, seed) { return ensureV152(await prevInit(pass, seed)); };
+  V.unlock = async function (pass, env) { return ensureV152(await prevUnlock(pass, env)); };
+  V.seal = async function (opts) { const b = V.getBrain(); if (b) ensureV152(b); return await prevSeal(opts); };
 })();
 
