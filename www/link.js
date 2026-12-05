@@ -14,6 +14,12 @@
   let linkListeners = [];
   let pollTimer = null;
   let disconnectNotifiedForTs = 0;
+  /* CALI_V163_FAST_LINK */
+  function stripEmojis(str) {
+    return String(str || "").replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, "").replace(/\s{2,}/g, " ").trim();
+  }
+  let notifiedPacketIds = new Set();
+  let lastSeenCreatedAt = "";
 
   function getPlugins() {
     return (window.Capacitor && window.Capacitor.Plugins) ? window.Capacitor.Plugins : {};
@@ -160,7 +166,7 @@
           id: pktId,
           from: String(data.from || cfg.partnerName || "Partner"),
           fromId: row.sender_id || "",
-          text: String(data.text || ""),
+          text: stripEmojis(data.text || ""),
           kind: row.kind,
           urgency: row.kind === "sos" ? "emergency" : (data.urgency || "normal"),
           createReminder: Boolean(data.createReminder),
@@ -173,6 +179,7 @@
           at: row.created_at || new Date(data.ts || Date.now()).toISOString()
         });
         cfg.messages = cfg.messages.slice(0, 50);
+        if (row.sender_id !== cfg.myId && !notifiedPacketIds.has(pktId)) { notifiedPacketIds.add(pktId); emitLinkChange({ type: "incoming_alert", kind: row.kind, from: String(data.from || cfg.partnerName || "Partner"), text: stripEmojis(data.text || "") }); }
         if (row.kind === "sos" && data.exact_address) {
           cfg.partnerPresence = Object.assign({}, cfg.partnerPresence || {}, {
             from: data.from || cfg.partnerName || "Partner",
@@ -358,7 +365,7 @@
     async sendMessage(text, opts) {
       const o = opts || {}, cfg = getCfg(), b = window.CaliVault.getBrain();
       if (!isReady(cfg)) throw new Error("Cali Link is not paired yet.");
-      const clean = String(text || "").trim();
+      const clean = stripEmojis(text);
       if (!clean) throw new Error("Enter a message to send.");
       const payload = {
         id: uid("lmsg"),
@@ -436,12 +443,14 @@
       const cfg = getCfg();
       if (!isReady(cfg) || navigator.onLine === false) return 0;
       const base = String(cfg.supabaseUrl).replace(/\/+$/, "");
-      const res = await fetch(base + "/rest/v1/cali_link_packets?channel_id=eq." + encodeURIComponent(cfg.channelId) + "&order=created_at.desc&limit=30", {
+      const sinceQ = lastSeenCreatedAt ? ("&created_at=gt." + encodeURIComponent(lastSeenCreatedAt)) : "";
+      const res = await fetch(base + "/rest/v1/cali_link_packets?channel_id=eq." + encodeURIComponent(cfg.channelId) + sinceQ + "&order=created_at.desc&limit=20", {
         headers: { "apikey": cfg.supabaseKey.trim(), "Authorization": "Bearer " + cfg.supabaseKey.trim() }
       });
       if (!res.ok) return 0;
       const rows = await res.json();
       let updates = 0;
+      if (Array.isArray(rows) && rows.length && rows[0] && rows[0].created_at) lastSeenCreatedAt = rows[0].created_at;
       for (const row of (Array.isArray(rows) ? rows.reverse() : [])) {
         if (await ingestPacketRow(row, cfg)) updates++;
       }
@@ -535,7 +544,7 @@
         };
       } catch {}
 
-      // Gentle 45s poll backup + disconnect check
+      // 2-second live auto-refresh + disconnect check
       pollTimer = setInterval(() => {
         if (document.hidden || !isReady(getCfg())) return;
         this.pullUpdates().catch(() => {});
@@ -545,7 +554,7 @@
           disconnectNotifiedForTs = curTs;
           emitLinkChange({ type: "disconnected_alert", status: st });
         }
-      }, 45000);
+      }, 2000);
     },
 
     disconnectRealtime() {

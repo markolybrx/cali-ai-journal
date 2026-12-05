@@ -232,3 +232,20 @@ test('v1.6.2 Guardrails: Hybrid In-App Web OTA (SHA-256), Authenticated Native A
   assert.equal(ipaWf.includes('softprops/action-gh-release'), true, 'build-ipa.yml must attach .ipa to GitHub Releases');
   assert.equal(brain.includes('checkHybridUpdate'), true, 'Hybrid updater must be wired in brain.js');
 });
+
+test('v1.6.3 Guardrails: Logo 06 notification icon, Verbatim Emoji-Free Cali Link (2s refresh), Lock Option #01 & Transparent Voice Overlay', () => {
+  const patchAndroid = fs.readFileSync(path.join(root, 'scripts', 'patch-android.mjs'), 'utf8');
+  const patchIos = fs.readFileSync(path.join(root, 'scripts', 'patch-ios.mjs'), 'utf8');
+  const linkJs = fs.readFileSync(path.join(root, 'www', 'link.js'), 'utf8');
+  const brain = fs.readFileSync(path.join(root, 'www', 'brain.js'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'www', 'app.js'), 'utf8');
+  assert.equal(patchAndroid.includes('ic_cali_notif.xml'), true, 'Monochrome Logo 06 notification vector must be generated');
+  assert.equal(patchAndroid.includes('CaliVoiceOverlayActivity'), true, 'Translucent Voice Overlay Activity must be registered');
+  assert.equal(patchAndroid.includes('CaliLockWidgetProvider'), true, 'Lock Screen Option #01 widget must be registered');
+  assert.equal(patchIos.includes('UNUserNotificationCenterDelegate'), true, 'iOS foreground notification delegate must be present');
+  assert.equal(linkJs.includes('stripEmojis'), true, 'Cali Link must hard-strip all emojis');
+  assert.equal(linkJs.includes('}, 2000);'), true, 'Cali Link must auto-refresh every 2 seconds');
+  assert.equal(brain.includes('STRICT VERBATIM RULE'), true, 'Cali Link tool must enforce verbatim message relay');
+  assert.equal(app.includes('drawVoiceOverlayCustom'), true, 'Voice Overlay must support Floating Bars & Edge Halo');
+  assert.equal(app.includes('btn-pick-wstyle'), true, 'All 11 theme-adaptive Home Widget styles must be selectable');
+});

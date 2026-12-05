@@ -1083,3 +1083,18 @@ body.ios-compact:not(.ios-pwa) .inp-sm {
   min-height: 36px;
 }
 
+/* === Cali v1.6.3 Transparent Voice Overlay Host === */
+body.voice-overlay-host,
+body.voice-overlay-host html,
+body.voice-overlay-host #app-shell {
+  background: transparent !important;
+}
+body.voice-overlay-host #app-header,
+body.voice-overlay-host #main-viewport,
+body.voice-overlay-host #bottom-nav {
+  display: none !important;
+}
+body.voice-overlay-host #overlay-voice {
+  background: rgba(4, 4, 8, 0.28) !important;
+}
+

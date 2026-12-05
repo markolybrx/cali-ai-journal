@@ -1,10 +1,10 @@
 /**
- * Cali v1.6.2 — Cross-Platform Consumer App Controller (www/app.js)
+ * Cali v1.6.3 — Cross-Platform Consumer App Controller (www/app.js)
  * Works identically on Android (.apk) and iOS (.ipa).
  */
 (function () {
   "use strict";
-  const APP_VERSION = "1.6.2";
+  const APP_VERSION = "1.6.3";
   const $ = (id) => document.getElementById(id);
   const cap = window.Capacitor || {};
   const capPlugins = cap.Plugins || {};
@@ -40,6 +40,7 @@
     ],
     pillar: "home", homeTab: "tasks", memTab: "core", createTab: "projects", setTab: "look",
     colorMode: (() => { try { return JSON.parse(localStorage.getItem("cali_ui_appearance") || "{}").colorMode || "dark"; } catch { return "dark"; } })(),
+    voiceOverlayStyle: "living", widgetStyle: "unified", voiceOverlayHost: false,
     visualStyle: (() => { try { return JSON.parse(localStorage.getItem("cali_ui_appearance") || "{}").visualStyle || "ferrofluid"; } catch { return "ferrofluid"; } })(), paletteId: (() => { try { return JSON.parse(localStorage.getItem("cali_ui_appearance") || "{}").paletteId || "stenn"; } catch { return "stenn"; } })(), helperQuery: "", liveMicLevel: 0, caliSpeakLevel: 0, rtTrig: "wifi_ssid", rtAct: "stealth_quiet",
     privacy: "private", stealth: false, popupMode: false, hudWakeLock: null,
     ov: { overlayGranted: false, orbRunning: false, isPopup: false, ringerSilent: false, dndActive: false },
@@ -163,6 +164,42 @@
       text: isLight ? "#14131C" : "#FFFFFF",
       sec: isLight ? "#525066" : "#A5A3B8"
     };
+  }
+
+  
+  function syncWidgetThemeAndAlerts(b) {
+    if (!b || isPwa) return;
+    const p = getPalette();
+    if (capPlugins.CaliNative && capPlugins.CaliNative.setAppThemeColors) {
+      capPlugins.CaliNative.setAppThemeColors({ paletteId: p.id, colorMode: st.colorMode || "dark", pri: p.pri, hi: p.hi, ink: p.ink, elev: p.elev, switchLauncherIcon: false }).catch(() => {});
+    }
+    let alertTitle = st.greeting || "Cali Standing By", alertSub = "All clear", alertBadge = "Ready";
+    const lc = b.workspace && b.workspace.cali_link;
+    const unread = lc && Array.isArray(lc.messages) ? lc.messages.find((m) => !m.read && m.fromId !== lc.myId) : null;
+    const recentJob = (b.workspace.research_jobs || []).find((j) => j.status === "COMPLETED");
+    const recentArt = (b.workspace.artifacts || [])[0];
+    if (unread) {
+      alertTitle = "From " + unread.from;
+      alertSub = String(unread.text || "").slice(0, 60);
+      alertBadge = "Cali Link";
+    } else if (recentJob && (Date.now() - new Date(recentJob.updated_at || 0).getTime() < 7200000)) {
+      alertTitle = recentJob.topic || "Research Ready";
+      alertSub = "Verified report ready";
+      alertBadge = "Research";
+    } else if (recentArt && (Date.now() - new Date(recentArt.updated_at || 0).getTime() < 3600000)) {
+      alertTitle = recentArt.title || "Project Ready";
+      alertSub = "Tap to open preview";
+      alertBadge = "Artifact";
+    }
+    if (capPlugins.CaliNative && capPlugins.CaliNative.updateHomeWidget) {
+      capPlugins.CaliNative.updateHomeWidget({
+        greeting: st.greeting || "Cali Standing By",
+        alertTitle,
+        alertSub,
+        alertBadge,
+        widgetStyle: st.widgetStyle || "unified"
+      }).catch(() => {});
+    }
   }
 
   function applyThemeTokens() {
@@ -369,6 +406,55 @@
     return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
   let lastAnimTs = 0;
+  
+  function drawVoiceOverlayCustom(cvs, styleName) {
+    if (!cvs) return;
+    const rect = cvs.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.round(rect.width), h = Math.round(rect.height);
+    if (cvs.width !== Math.round(w * dpr) || cvs.height !== Math.round(h * dpr)) {
+      cvs.width = Math.round(w * dpr); cvs.height = Math.round(h * dpr);
+    }
+    const ctx = cvs.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const p = getPalette();
+    const vm = Math.min(1.3, (st.caliSpeakLevel || 0) * 3.8 + 0.12);
+
+    ctx.save();
+    ctx.globalCompositeOperation = p.light ? "source-over" : "lighter";
+    if (styleName === "halo") {
+      // Screen-Edge Ambient Halo (100% transparent center)
+      const pad = 6;
+      ctx.strokeStyle = rgba(p.hi, 0.58 + vm * 0.35);
+      ctx.lineWidth = 5 + vm * 13;
+      ctx.shadowColor = p.pri;
+      ctx.shadowBlur = 22 + vm * 24;
+      ctx.beginPath();
+      ctx.roundRect(pad, pad, w - pad * 2, h - pad * 2, 32);
+      ctx.stroke();
+      ctx.strokeStyle = rgba(p.light ? p.pri : "#FFFFFF", 0.55 + vm * 0.3);
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    } else {
+      // Whisper Cadence Floating Bars (15 sculptural pillars)
+      const count = 15, gap = Math.min(16, (w - 40) / count), bw = 5;
+      const cx = w * 0.5, cy = h * 0.55;
+      const sx = cx - ((count - 1) * gap) / 2;
+      for (let i = 0; i < count; i++) {
+        const dist = Math.abs(i - 7) / 7;
+        const env = Math.cos(dist * Math.PI * 0.5);
+        const bh = (18 + env * 86) * (0.55 + 0.45 * Math.sin(animT * 4.5 + i * 0.6)) * (0.65 + vm * 1.15);
+        ctx.fillStyle = rgba(i === 7 ? (p.light ? p.pri : "#FFFFFF") : p.hi, 0.48 + env * 0.52);
+        ctx.beginPath();
+        ctx.roundRect(sx + i * gap - bw / 2, cy - bh / 2, bw, bh, 2.5);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
   function startAnimationLoop() {
     const tick = (ts) => {
       const activeAnim = st.voiceOpen || st.ptr.active || st.chatLoading;
@@ -391,7 +477,7 @@
         const obCvs = $("ob-stage-canvas");
         if (obCvs) drawLivingCanvas(obCvs, false);
         const vCvs = $("voice-stage-canvas");
-        if (vCvs && st.voiceOpen) drawLivingCanvas(vCvs, false);
+        if (vCvs && st.voiceOpen) { if (st.voiceOverlayStyle === "cadence" || st.voiceOverlayStyle === "halo") drawVoiceOverlayCustom(vCvs, st.voiceOverlayStyle); else drawLivingCanvas(vCvs, false); }
       }
       requestAnimationFrame(tick);
     };
@@ -788,6 +874,8 @@
         '  <div class="stack" style="gap:4px;"><span class="sub-txt">Theme Mode</span><div class="seg-bar grid-2">' + [["dark", "Dark Mode"], ["light", "Light Mode"]].map(([k, lbl]) => '<button type="button" class="seg-btn ' + (st.colorMode === k ? "active" : "") + '" data-cmode="' + k + '">' + lbl + '</button>').join("") + '</div></div>',
         '  <div class="stack" style="gap:4px;"><span class="sub-txt">Accent Color (' + esc(getPalette().name) + ')</span><div class="flex gap-2 wrap" style="padding:4px 2px;">' + ACCENT_PALETTES.map((pal) => { const sw = st.colorMode === "light" ? pal.light.pri : pal.dark.pri; return '<button type="button" class="swatch-btn ' + (st.paletteId === pal.id ? "active" : "") + '" data-pal="' + pal.id + '" aria-label="' + esc(pal.name) + '" title="' + esc(pal.name) + '" style="background:' + sw + ';"></button>'; }).join("") + '</div></div>',
         '  <div class="stack" style="gap:4px;"><span class="sub-txt">Living Animation</span><div class="seg-bar grid-4">' + [["ferrofluid", "Ferrofluid"], ["chladni", "Wave"], ["horizon", "Horizon"], ["calicore", "Cali Core"]].map(([k, lbl]) => '<button type="button" class="seg-btn ' + (st.visualStyle === k ? "active" : "") + '" data-vstyle="' + k + '">' + lbl + '</button>').join("") + '</div></div>',
+'  <div class="stack" style="gap:4px;"><span class="sub-txt">Voice Overlay Style (Lock &amp; Home Widget)</span><div class="seg-bar grid-3">' + [["living", "Living Style"], ["cadence", "Floating Bars"], ["halo", "Edge Halo"]].map(([k, lbl]) => '<button type="button" class="seg-btn ' + (st.voiceOverlayStyle === k ? "active" : "") + '" data-vov-style="' + k + '">' + lbl + '</button>').join("") + '</div></div>',
+(!isPwa ? '<div class="stack" style="gap:4px;"><span class="sub-txt">Home Screen Widget Style (Theme-Adaptive)</span><button id="btn-pick-wstyle" type="button" class="select-btn"><span>' + esc(([{"value":"unified","label":"Unified Command Deck (Alerts + 2-Tap SOS)"},{"value":"h1_command","label":"01. Cali Command Bar (4x2)"},{"value":"h2_link_hub","label":"02. Cali Link Partner & Shared Hub"},{"value":"h3_core_2x2","label":"03. Living Core Compact (2x2)"},{"value":"h4_slim_dock","label":"04. Ultra-Slim Command Dock (4x1)"},{"value":"h5_brief","label":"05. Executive Daily Brief"},{"value":"h6_split_core","label":"06. Split Core + Action Grid"},{"value":"h7_home_ctrl","label":"07. Home Devices & Routines Deck"},{"value":"h8_shared_list","label":"08. Interactive Shared List Card"},{"value":"h9_hologram","label":"09. Whisper Core Hologram Tile"},{"value":"h10_glass","label":"10. Pure Glass Transparent Widget"}].find((x) => x.value === st.widgetStyle) || { label: "Unified Command Deck" }).label) + '</span><span>&#9662;</span></button></div>' : ''),
         '</div>',
         '<div class="card stack">',
         '  <div><div class="s-title">Accessibility</div><div class="sub-txt">Comfort &amp; readability across your phone</div></div>',
@@ -851,7 +939,7 @@
         '<div class="card stack"><div class="flex justify-between items-center gap-2"><div><div class="s-title">Cali Link (Paired Partner)</div><div class="sub-txt">' + (window.CaliLink && window.CaliLink.isPaired() ? ("Connected with " + esc((b.workspace.cali_link && b.workspace.cali_link.partnerName) || "Partner") + " • E2EE") : "Encrypted Cali-to-Cali messaging, live presence &amp; shared list") + '</div></div><button id="btn-open-cali-link" type="button" class="btn btn-sm btn-primary shrink-0">' + (window.CaliLink && window.CaliLink.isPaired() ? "Open" : "Set Up") + '</button></div></div>',
         '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Cloud Sync (Android &harr; iPhone)</div><div class="sub-txt">Syncs your encrypted backup via a private GitHub Gist</div></div></div><input id="gs-tok" type="text" autocomplete="off" data-1p-ignore="true" class="inp inp-sm secret-masked" value="' + esc((b.keys.gistSync && b.keys.gistSync.token) || "") + '" placeholder="GitHub Token (gist scope)" /><input id="gs-id" class="inp inp-sm" value="' + esc((b.keys.gistSync && b.keys.gistSync.gistId) || "") + '" placeholder="Gist ID (auto-filled after first upload)" /><div class="grid-2"><button id="btn-gist-push" type="button" class="btn btn-sm btn-primary">Upload Sync</button><button id="btn-gist-pull" type="button" class="btn btn-sm btn-soft">Pull Sync</button></div></div>',
         '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Private Backup</div><div class="sub-txt">Encrypted locally on your device</div></div><span class="pill pill-ok">Protected</span></div><div class="grid-2"><label class="btn btn-primary">Restore Backup<input id="inp-v-import" type="file" accept=".json" class="hidden" /></label><button id="btn-v-export" type="button" class="btn">Save Backup</button></div><div class="grid-2"><label class="btn btn-sm">Compare Backup<input id="inp-v-diff" type="file" accept=".json" class="hidden" /></label><button id="btn-v-rot" type="button" class="btn btn-sm">Change Passcode</button></div></div>',
-        '<div class="card stack">' + (!isPwa ? '<div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '<div class="sub-txt">Tip: Save your passcode in Passwords for 1-tap Face ID unlock.</div>') + (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:0.75rem;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : '') + '<div class="grid-2" style="padding-top:6px;"><button id="btn-hb-now" type="button" class="btn btn-sm btn-soft">Run Heartbeat Check</button><button id="btn-diag-copy" type="button" class="btn btn-sm">Copy Diagnostics</button></div><div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div>' + (!isPwa ? '<div class="stack" style="gap:4px;padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">In-App Update URL (Vercel)</span><div class="flex gap-15"><input id="inp-ota-url" class="inp inp-sm flex-1" value="' + esc((p.otaBaseUrl) || "https://cali-ai-journal.vercel.app") + '" placeholder="https://your-cali.vercel.app" /><button id="btn-save-ota-url" type="button" class="btn btn-sm shrink-0">Save</button></div></div>' : '') + '<div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.6.2 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div></div>'
+        '<div class="card stack">' + (!isPwa ? '<div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '<div class="sub-txt">Tip: Save your passcode in Passwords for 1-tap Face ID unlock.</div>') + (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:0.75rem;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : '') + '<div class="grid-2" style="padding-top:6px;"><button id="btn-hb-now" type="button" class="btn btn-sm btn-soft">Run Heartbeat Check</button><button id="btn-diag-copy" type="button" class="btn btn-sm">Copy Diagnostics</button></div><div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div>' + (!isPwa ? '<div class="stack" style="gap:4px;padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">In-App Update URL (Vercel)</span><div class="flex gap-15"><input id="inp-ota-url" class="inp inp-sm flex-1" value="' + esc((p.otaBaseUrl) || "https://cali-ai-journal.vercel.app") + '" placeholder="https://your-cali.vercel.app" /><button id="btn-save-ota-url" type="button" class="btn btn-sm shrink-0">Save</button></div></div>' : '') + '<div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.6.3 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div></div>'
       ].join("");
     }
     const setTabs = isPwa ? [["look", "Look"], ["ai", "AI"], ["privacy", "Privacy"]] : [["look", "Look"], ["ai", "AI"], ["devices", "Devices"], ["privacy", "Privacy"]];
@@ -1281,7 +1369,9 @@
     if ($("btn-test-loc")) $("btn-test-loc").addEventListener("click", async () => { toast("Checking Offline Home AI..."); try { const r = await window.CaliBrain.testLocalLlmConnection(); toast("Connected: " + r.model); } catch (e) { toast(e.message); } });
 
     // Privacy, Appearance & iOS 7-Day Refresh handlers
-    vp.querySelectorAll("[data-cmode]").forEach((x) => x.addEventListener("click", async () => { st.colorMode = x.getAttribute("data-cmode"); b.profile.prefs.colorMode = st.colorMode; try { localStorage.setItem("cali_ui_appearance", JSON.stringify({ colorMode: st.colorMode, visualStyle: st.visualStyle, paletteId: st.paletteId })); } catch {} await window.CaliVault.seal(); render(); toast(st.colorMode === "light" ? "Switched to Light Mode" : "Switched to Dark Mode"); }));
+    vp.querySelectorAll("[data-cmode]").forEach((x) => x.addEventListener("click", async () => { st.colorMode = x.getAttribute("data-cmode"); b.profile.prefs.colorMode = st.colorMode; try { localStorage.setItem("cali_ui_appearance", JSON.stringify({ colorMode: st.colorMode, visualStyle: st.visualStyle, paletteId: st.paletteId })); } catch {} await window.CaliVault.seal(); render(); syncWidgetThemeAndAlerts(b); toast(st.colorMode === "light" ? "Switched to Light Mode" : "Switched to Dark Mode"); }));
+    vp.querySelectorAll("[data-vov-style]").forEach((x) => x.addEventListener("click", async () => { st.voiceOverlayStyle = x.getAttribute("data-vov-style"); b.profile.prefs.voiceOverlayStyle = st.voiceOverlayStyle; await window.CaliVault.seal({ skipDiskSync: true }); render(); toast("Voice Overlay updated"); }));
+    if ($("btn-pick-wstyle")) $("btn-pick-wstyle").addEventListener("click", () => openCodedPicker("Home Screen Widget Style", [{"value":"unified","label":"Unified Command Deck (Alerts + 2-Tap SOS)"},{"value":"h1_command","label":"01. Cali Command Bar (4x2)"},{"value":"h2_link_hub","label":"02. Cali Link Partner & Shared Hub"},{"value":"h3_core_2x2","label":"03. Living Core Compact (2x2)"},{"value":"h4_slim_dock","label":"04. Ultra-Slim Command Dock (4x1)"},{"value":"h5_brief","label":"05. Executive Daily Brief"},{"value":"h6_split_core","label":"06. Split Core + Action Grid"},{"value":"h7_home_ctrl","label":"07. Home Devices & Routines Deck"},{"value":"h8_shared_list","label":"08. Interactive Shared List Card"},{"value":"h9_hologram","label":"09. Whisper Core Hologram Tile"},{"value":"h10_glass","label":"10. Pure Glass Transparent Widget"}], st.widgetStyle, async (v) => { st.widgetStyle = v; b.profile.prefs.widgetStyle = v; await window.CaliVault.seal({ skipDiskSync: true }); syncWidgetThemeAndAlerts(b); render(); toast("Widget style updated"); }));
     vp.querySelectorAll("[data-vstyle]").forEach((x) => x.addEventListener("click", async () => { st.visualStyle = x.getAttribute("data-vstyle"); b.profile.prefs.visualStyle = st.visualStyle; try { localStorage.setItem("cali_ui_appearance", JSON.stringify({ colorMode: st.colorMode, visualStyle: st.visualStyle, paletteId: st.paletteId })); } catch {} await window.CaliVault.seal(); render(); toast("Style set to " + st.visualStyle); }));
     function syncNativeThemeColors(switchIcon) {
       const p = getPalette();
@@ -1296,7 +1386,7 @@
       render();
       try { localStorage.setItem("cali_ui_appearance", JSON.stringify({ visualStyle: st.visualStyle, paletteId: st.paletteId })); } catch {}
       await window.CaliVault.seal();
-      syncNativeThemeColors(false);
+      syncNativeThemeColors(false); syncWidgetThemeAndAlerts(b);
       toast("Theme changed to " + getPalette().name);
     }));
     if ($("btn-ios-refresh")) $("btn-ios-refresh").addEventListener("click", async () => {
@@ -1933,7 +2023,7 @@
     $("overlay-voice").classList.remove("hidden");
     startLiveSession(false).catch((e) => { $("voice-status").textContent = "Tap mic to retry"; toast(e.message); });
   }
-  function closeVoiceHud() { const log = (st.voiceLog || []).filter(Boolean).join(" ").trim(); st.voiceLog = []; st.voiceOpen = false; st.voiceMicOn = false; stopAudioStreams(); $("overlay-voice").classList.add("hidden"); if (log && window.CaliVault && window.CaliVault.isUnlocked()) { window.CaliVault.appendChatMessage({ role: "cali", text: "Voice Session Summary:\n" + log.slice(0, 900), ctxNote: "Voice Transcript" }).catch(() => {}); } }
+  function closeVoiceHud() { if (st.voiceOverlayHost) { st.voiceOverlayHost = false; document.body.classList.remove("voice-overlay-host"); if ($("btn-voice-full-app")) $("btn-voice-full-app").classList.add("hidden"); } const log = (st.voiceLog || []).filter(Boolean).join(" ").trim(); st.voiceLog = []; st.voiceOpen = false; st.voiceMicOn = false; stopAudioStreams(); $("overlay-voice").classList.add("hidden"); if (log && window.CaliVault && window.CaliVault.isUnlocked()) { window.CaliVault.appendChatMessage({ role: "cali", text: "Voice Session Summary:\n" + log.slice(0, 900), ctxNote: "Voice Transcript" }).catch(() => {}); } }
 
   function captureSightFrame(maxDim, q) {
     const v = $("sight-video"), c = $("sight-canvas"); if (!v || !v.videoWidth) return null;
@@ -1981,6 +2071,8 @@
   async function onVaultUnlocked() {
     const b = window.CaliVault.getBrain(); if (!b) return;
     st.visualStyle = (b.profile.prefs && b.profile.prefs.visualStyle) || "ferrofluid";
+    st.voiceOverlayStyle = (b.profile.prefs && b.profile.prefs.voiceOverlayStyle) || "living";
+    st.widgetStyle = (b.profile.prefs && b.profile.prefs.widgetStyle) || "unified";
     st.colorMode = (b.profile.prefs && b.profile.prefs.colorMode) || "dark";
     st.paletteId = (b.profile.prefs && b.profile.prefs.paletteId) || "stenn";
     st.cvTwoPass = b.profile.models.coderTwoPass !== false;
@@ -2075,7 +2167,10 @@
     applyPopupHost(Boolean(isPopup || st.ov.isPopup || action === "popup_chat" || action === "screen_peek"));
     if (action === "screen_peek") { const ran = await handlePendingScreenPeek(); if (!ran) openChat(); }
     else if (action === "popup_chat" || action === "chat") { openChat(); setTimeout(() => { if ($("chat-input")) $("chat-input").focus(); }, 80); }
+    else if (action === "voice_overlay") { st.voiceOverlayHost = true; document.body.classList.add("voice-overlay-host"); if ($("btn-voice-full-app")) $("btn-voice-full-app").classList.remove("hidden"); openVoiceHud(); }
     else if (action === "voice") { applyPopupHost(false); openVoiceHud(); }
+    else if (action === "cali_link") { applyPopupHost(false); openCaliLinkSheet("overview"); }
+    else if (action === "sos_trigger") { applyPopupHost(false); openConfirmSheet("Confirm Emergency SOS", "Send your exact street address, closest landmarks & battery via Cali Link?", "Send SOS", async () => { try { await window.CaliLink.sendEmergencySos(""); toast("Emergency SOS sent!"); } catch (e) { toast(e.message); } }); }
     else if (action === "sight") { applyPopupHost(false); openSight("guide"); }
     else if (action === "research" || action === "resume_research") { applyPopupHost(false); st.pillar = "create"; st.createTab = "research"; window.CaliBrain.resumePendingResearch(); render(); }
     else if (action === "watchers") { applyPopupHost(false); st.pillar = "settings"; st.setTab = "routines"; render(); }
@@ -2195,6 +2290,10 @@
     } else if (ev && ev.kind === "sos") {
       toast("EMERGENCY SOS received!");
       if (window.CaliBrain.showLocalNotification) window.CaliBrain.showLocalNotification({ title: "EMERGENCY SOS", body: "Tap to view exact location and landmarks.", urgent: true });
+    } else if (ev && ev.type === "incoming_alert") {
+      toast(ev.kind === "sos" ? "EMERGENCY SOS received!" : ("From " + ev.from + ": " + ev.text));
+      if (window.CaliBrain.showLocalNotification) window.CaliBrain.showLocalNotification({ title: ev.kind === "sos" ? ("EMERGENCY SOS from " + ev.from) : ("Message from " + ev.from + "'s Cali"), body: ev.text, urgent: ev.kind === "sos" });
+      const bNow = window.CaliVault.getBrain(); if (bNow) syncWidgetThemeAndAlerts(bNow);
     } else if (ev && ev.kind === "message") {
       toast("New message via Cali Link");
       const b0 = window.CaliVault.getBrain();
@@ -2217,7 +2316,7 @@
     capPlugins.App.addListener("appStateChange", ({ isActive }) => { if (isActive) onAppVisible(); });
     capPlugins.App.addListener("appUrlOpen", ({ url }) => {
       const u = String(url || "").toLowerCase();
-      const act = u.includes("voice") ? "voice" : (u.includes("sight") || u.includes("camera") ? "sight" : (u.includes("chat") ? "chat" : ""));
+      const act = u.includes("voice-overlay") ? "voice_overlay" : (u.includes("voice") ? "voice" : (u.includes("link") ? "cali_link" : (u.includes("sos") ? "sos_trigger" : (u.includes("sight") || u.includes("camera") ? "sight" : (u.includes("chat") ? "chat" : "")))));
       if (!act) return;
       if (window.CaliVault.isUnlocked()) executeLaunchAction(act, false);
       else st.pendingAction = act;

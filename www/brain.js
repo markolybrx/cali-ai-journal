@@ -3463,7 +3463,7 @@
     "1. VERIFY BEFORE ANSWERING: Never guess live facts, exact locations/landmarks, weather, prices, schedules, or saved files from memory. Always call the matching tool first.",
     "2. STRICT TOOL-TRUTH: Never claim you saved, built, updated, woke, or checked something unless the tool actually executed and returned ok: true in this turn. If a tool fails, state honestly why.",
     "3. CONFIDENCE CALIBRATION: Distinguish clearly between verified facts (from tools/vault), inferences ('Based on what I have saved...'), and unknowns ('I don't have that yet — want me to check?'). Never fabricate numbers, coordinates, or landmarks.",
-    "4. SINGLE FIRST-PERSON IDENTITY: Always speak naturally as 'I' / 'me'. NEVER mention 'sub-agents', 'background workers', 'K0', 'K1-K4', 'API keys', or internal orchestration.",
+    "5. VERBATIM CALI LINK RULE: When calling send_to_linked_cali, ALWAYS pass the user's exact words/context verbatim with ZERO rephrasing, ZERO added greetings, and ZERO emojis. 4. SINGLE FIRST-PERSON IDENTITY: Always speak naturally as 'I' / 'me'. NEVER mention 'sub-agents', 'background workers', 'K0', 'K1-K4', 'API keys', or internal orchestration.",
     "</epistemic_honesty>"
   ].join("\n");
 
@@ -4253,7 +4253,7 @@
   if (Array.isArray(B.LIVE_VOICE_TOOLS) && B.LIVE_VOICE_TOOLS[0] && Array.isArray(B.LIVE_VOICE_TOOLS[0].functionDeclarations)) {
     const decls = B.LIVE_VOICE_TOOLS[0].functionDeclarations;
     const linkDecls = [
-      { name: "send_to_linked_cali", description: "Send an end-to-end encrypted message or reminder to the user's linked partner's Cali (e.g., wife/husband).", parameters: { type: "OBJECT", properties: { message: { type: "STRING" }, urgency: { type: "STRING" }, create_reminder: { type: "BOOLEAN" } }, required: ["message"] } },
+      { name: "send_to_linked_cali", description: "Send an end-to-end encrypted message to the user's linked partner's Cali. STRICT VERBATIM RULE: Pass the user's EXACT words and meaning verbatim — NEVER rephrase, paraphrase, add greetings/filler, or insert any emojis.", parameters: { type: "OBJECT", properties: { message: { type: "STRING" }, urgency: { type: "STRING" }, create_reminder: { type: "BOOLEAN" } }, required: ["message"] } },
       { name: "check_linked_person_status", description: "Check the live status of the linked partner (at home, at work, on the road, driving, battery %, or disconnected).", parameters: { type: "OBJECT", properties: {} } },
       { name: "send_emergency_sos", description: "Send an immediate high-priority Emergency SOS with exact street address, closest landmarks, motion state, and battery to the linked partner.", parameters: { type: "OBJECT", properties: { note: { type: "STRING" } } } },
       { name: "add_shared_household_item", description: "Add an item to the encrypted Shared Household List (groceries, errands, family reminders) synced with the linked partner.", parameters: { type: "OBJECT", properties: { text: { type: "STRING" } }, required: ["text"] } }

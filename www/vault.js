@@ -351,7 +351,9 @@
           heartbeatEnabled: pref.heartbeatEnabled !== false,
           heartbeatStartHr: Number.isFinite(Number(pref.heartbeatStartHr)) ? Number(pref.heartbeatStartHr) : 7,
           heartbeatEndHr: Number.isFinite(Number(pref.heartbeatEndHr)) ? Number(pref.heartbeatEndHr) : 22,
-          otaBaseUrl: typeof pref.otaBaseUrl === "string" && pref.otaBaseUrl.trim() ? pref.otaBaseUrl.trim() : "https://cali-ai-journal.vercel.app"
+          otaBaseUrl: typeof pref.otaBaseUrl === "string" && pref.otaBaseUrl.trim() ? pref.otaBaseUrl.trim() : "https://cali-ai-journal.vercel.app",
+          voiceOverlayStyle: ["living", "cadence", "halo"].includes(pref.voiceOverlayStyle) ? pref.voiceOverlayStyle : "living",
+          widgetStyle: typeof pref.widgetStyle === "string" && pref.widgetStyle.trim() ? pref.widgetStyle.trim() : "unified"
         }
       },
       self_model: {

@@ -1,37 +1,37 @@
 {
-  "version": "1.6.2",
-  "nativeVersion": "1.6.2",
-  "updatedAt": "2026-12-05T19:49:37.311Z",
+  "version": "1.6.3",
+  "nativeVersion": "1.6.3",
+  "updatedAt": "2026-12-05T20:31:22.361Z",
   "files": [
     {
       "path": "index.html",
-      "sha256": "f872f520a0ab1b9f0dc7e8c3bfcd9ee5b8a15f0ef60ac452afff78b4fa5c28d2",
-      "size": 18096
+      "sha256": "c784d4a1705358f2ad4836c922108959c29fa97239bc7b0c7c23548487173100",
+      "size": 18238
     },
     {
       "path": "cali.css",
-      "sha256": "624536ad8ce4e6034e3e2aeac5e7bd3b17b839d6db63a91cd52c961edc2df735",
-      "size": 37442
+      "sha256": "87da25b77be1e9ba8f7aa1ea45ec3e111ef23f8b5cac7e207e594b76b34a3261",
+      "size": 37866
     },
     {
       "path": "vault.js",
-      "sha256": "634fc5a157dfc8757abe604a34fba7eeacb67d00cc64664ca67c6aa7095f922a",
-      "size": 49577
+      "sha256": "30dcb53eced5682a0d9897a0011112ee3294a6a981f4fd05b586a31593469476",
+      "size": 49832
     },
     {
       "path": "link.js",
-      "sha256": "ef32f593e8591bff8bd3be7b2738e9c9d08fd12cef88064837ef91b5d02cb01a",
-      "size": 23609
+      "sha256": "0ccf372a6e841b57e4bcada470fabf587e93608bf3f8c6d4778dfdc02d5908e0",
+      "size": 24351
     },
     {
       "path": "brain.js",
-      "sha256": "3c3f50d35e2deb4ea9772e964fef3a3686e9c10d9fca09184c6f39e8ffeea672",
-      "size": 284038
+      "sha256": "c262878f0a53e7247885e02e26dcc746b2b50d59a9b47fafb20e56302aabda87",
+      "size": 284327
     },
     {
       "path": "app.js",
-      "sha256": "5f89ba364a1f5332793c0db89f3d65550b9ab62a24088cf370004c0ab5c118d0",
-      "size": 222575
+      "sha256": "dd52ee8e9fd6a93fa895fa64eba6068ac573228b201f13c4312ce2125c152fee",
+      "size": 231051
     },
     {
       "path": "pcm-worklet.js",
@@ -45,7 +45,7 @@
     },
     {
       "path": "version.json",
-      "sha256": "423d43dff0e42d157698a8203a191ad2374fa712d032a3f1ce4b66ac591397a9",
+      "sha256": "29b08a1b65c2be60c0dc7f403ffe423206feecab7a942b28e37c0207e1ac56e3",
       "size": 167
     },
     {
