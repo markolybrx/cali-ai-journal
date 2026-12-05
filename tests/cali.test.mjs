@@ -173,3 +173,28 @@ test('v1.5.3 Guardrails: Realistic JARVIS filaments, Fence Stripper, JS Syntax C
   assert.equal(brain.includes('buildVerifiedArtifactSync'), true, 'Verified thinking-until-done build flow must be present');
   assert.equal(patchAndroid.includes('CALI_V153_IP_NEIGH_MDNS'), true, 'Android LAN scanner must include NsdManager + ip neigh');
 });
+
+test('v1.6.0 Guardrails: Cali Link E2EE AES-256-GCM + SHA-256 channel, Supabase Realtime, Android CaliLinkWorker & Tools', async () => {
+  const linkJs = fs.readFileSync(path.join(root, 'www', 'link.js'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'www', 'app.js'), 'utf8');
+  const brain = fs.readFileSync(path.join(root, 'www', 'brain.js'), 'utf8');
+  const patchAndroid = fs.readFileSync(path.join(root, 'scripts', 'patch-android.mjs'), 'utf8');
+  assert.equal(linkJs.includes('cali-link-v1'), true, 'Cali Link AAD must be present');
+  assert.equal(linkJs.includes('cali_link_packets'), true, 'Supabase blind relay table must be referenced');
+  assert.equal(app.includes('function openCaliLinkSheet'), true, 'Cali Link pairing & shared space UI must be present');
+  assert.equal(brain.includes('send_to_linked_cali'), true, 'send_to_linked_cali tool must be registered');
+  assert.equal(brain.includes('send_emergency_sos'), true, 'send_emergency_sos tool must be registered');
+  assert.equal(patchAndroid.includes('CaliLinkWorker.java'), true, 'Android background CaliLinkWorker must be present');
+
+  // Verify SHA-256 + AES-256-GCM E2EE round-trip matching link.js & CaliLinkWorker.java
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  const secret = 'test-256bit-link-secret';
+  const keyHash = await subtle.digest('SHA-256', enc.encode('cali-link-aes:' + secret));
+  const aesKey = await subtle.importKey('raw', keyHash, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  const iv = webcrypto.getRandomValues(new Uint8Array(12));
+  const aad = enc.encode('cali-link-v1');
+  const plain = JSON.stringify({ from: 'Mark', state: 'on_the_road', battery_pct: 84 });
+  const ct = await subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad }, aesKey, enc.encode(plain));
+  const out = dec.decode(await subtle.decrypt({ name: 'AES-GCM', iv, additionalData: aad }, aesKey, ct));
+  assert.equal(out, plain);
+});

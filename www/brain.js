@@ -4243,3 +4243,66 @@
   };
 })();
 
+/* CALI_V160_LINK_TOOLS */
+(function () {
+  "use strict";
+  const B = window.CaliBrain;
+  if (!B) return;
+
+  // Register 4 Cali Link tools across both Chat & Live Voice
+  if (Array.isArray(B.LIVE_VOICE_TOOLS) && B.LIVE_VOICE_TOOLS[0] && Array.isArray(B.LIVE_VOICE_TOOLS[0].functionDeclarations)) {
+    const decls = B.LIVE_VOICE_TOOLS[0].functionDeclarations;
+    const linkDecls = [
+      { name: "send_to_linked_cali", description: "Send an end-to-end encrypted message or reminder to the user's linked partner's Cali (e.g., wife/husband).", parameters: { type: "OBJECT", properties: { message: { type: "STRING" }, urgency: { type: "STRING" }, create_reminder: { type: "BOOLEAN" } }, required: ["message"] } },
+      { name: "check_linked_person_status", description: "Check the live status of the linked partner (at home, at work, on the road, driving, battery %, or disconnected).", parameters: { type: "OBJECT", properties: {} } },
+      { name: "send_emergency_sos", description: "Send an immediate high-priority Emergency SOS with exact street address, closest landmarks, motion state, and battery to the linked partner.", parameters: { type: "OBJECT", properties: { note: { type: "STRING" } } } },
+      { name: "add_shared_household_item", description: "Add an item to the encrypted Shared Household List (groceries, errands, family reminders) synced with the linked partner.", parameters: { type: "OBJECT", properties: { text: { type: "STRING" } }, required: ["text"] } }
+    ];
+    for (const d of linkDecls) {
+      if (!decls.some((x) => x.name === d.name)) decls.push(d);
+    }
+  }
+
+  const prevExecV160 = B.executeVoiceTool.bind(B);
+  B.executeVoiceTool = async function (name, args) {
+    const a = args || {};
+    const L = window.CaliLink;
+    if (name === "send_to_linked_cali" && L) {
+      try {
+        const r = await L.sendMessage(a.message || "", { urgency: a.urgency || "normal", createReminder: Boolean(a.create_reminder) });
+        return { result: r, mutated: true, label: "Sent via Cali Link" };
+      } catch (e) { return { result: { ok: false, error: e.message }, mutated: false }; }
+    }
+    if (name === "check_linked_person_status" && L) {
+      await L.pullUpdates().catch(() => {});
+      return { result: L.getPartnerStatusSummary(), mutated: false, label: "Checked Cali Link" };
+    }
+    if (name === "send_emergency_sos" && L) {
+      try {
+        const r = await L.sendEmergencySos(a.note || "");
+        return { result: r, mutated: false, label: "Emergency SOS Sent" };
+      } catch (e) { return { result: { ok: false, error: e.message }, mutated: false }; }
+    }
+    if (name === "add_shared_household_item" && L) {
+      const r = await L.updateSharedItem("add", a.text || "");
+      return { result: r, mutated: true, label: "Added to Shared List" };
+    }
+    return await prevExecV160(name, a);
+  };
+
+  // Inject <cali_link_status> into buildUnifiedContext so Chat & Voice know partner status naturally
+  const origBuildCtx = B.buildUnifiedContext;
+  if (typeof origBuildCtx === "function") {
+    B.buildUnifiedContext = function (brain, queryText, opts) {
+      const base = origBuildCtx(brain, queryText, opts);
+      if (window.CaliLink && window.CaliLink.isPaired()) {
+        const st = window.CaliLink.getPartnerStatusSummary();
+        const cfg = brain && brain.workspace && brain.workspace.cali_link;
+        const shared = cfg && Array.isArray(cfg.sharedItems) ? cfg.sharedItems.filter((x) => !x.deleted && !x.done).slice(0, 6).map((x) => x.text) : [];
+        base.xml = (base.xml ? (base.xml + "\n") : "") + "<cali_link_status>" + JSON.stringify({ partner: st, open_shared_list: shared }) + "</cali_link_status>";
+      }
+      return base;
+    };
+  }
+})();
+

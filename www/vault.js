@@ -1016,3 +1016,44 @@
   V.seal = async function (opts) { const b = V.getBrain(); if (b) ensureV152(b); return await prevSeal(opts); };
 })();
 
+/* CALI_V160_LINK_VAULT */
+(function () {
+  "use strict";
+  const V = window.CaliVault;
+  if (!V) return;
+
+  function ensureLinkSchema(brain) {
+    if (!brain || typeof brain !== "object") return brain;
+    brain.workspace = brain.workspace || {};
+    const cur = (brain.workspace.cali_link && typeof brain.workspace.cali_link === "object") ? brain.workspace.cali_link : {};
+    brain.workspace.cali_link = Object.assign({
+      enabled: false,
+      supabaseUrl: "",
+      supabaseKey: "",
+      linkSecretB64: "",
+      channelId: "",
+      myId: "",
+      myName: (brain.profile && brain.profile.userName) || "",
+      partnerName: "",
+      disconnectThresholdMin: 30,
+      paused: false,
+      sharePresence: true,
+      shareExactAddress: false,
+      homeGeofence: "",
+      workGeofence: "",
+      lastPresenceSentAt: null,
+      partnerPresence: null,
+      messages: [],
+      sharedItems: []
+    }, cur);
+    return brain;
+  }
+
+  const prevInit = V.initialize.bind(V);
+  const prevUnlock = V.unlock.bind(V);
+  const prevSeal = V.seal.bind(V);
+  V.initialize = async function (pass, seed) { return ensureLinkSchema(await prevInit(pass, seed)); };
+  V.unlock = async function (pass, env) { return ensureLinkSchema(await prevUnlock(pass, env)); };
+  V.seal = async function (opts) { const b = V.getBrain(); if (b) ensureLinkSchema(b); return await prevSeal(opts); };
+})();
+

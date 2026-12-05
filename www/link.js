@@ -1,0 +1,559 @@
+/**
+ * Cali v1.6.0 — Cali Link (Zero-Knowledge E2EE Cali-to-Cali Messaging, Presence & Shared Space)
+ * Crypto: Anonymous SHA-256 channel_id + AES-256-GCM (AAD: "cali-link-v1") with dedicated 256-bit Link Key.
+ * Transport: Supabase Blind Ciphertext Relay (REST + Realtime WebSocket).
+ */
+(function () {
+  "use strict";
+
+  const AAD_TEXT = "cali-link-v1";
+  let rtWs = null;
+  let rtHbTimer = null;
+  let rtReconnectTimer = null;
+  let rtRef = 1;
+  let linkListeners = [];
+  let pollTimer = null;
+  let disconnectNotifiedForTs = 0;
+
+  function getPlugins() {
+    return (window.Capacitor && window.Capacitor.Plugins) ? window.Capacitor.Plugins : {};
+  }
+
+  function emitLinkChange(evt) {
+    for (const fn of linkListeners) {
+      try { fn(evt || {}); } catch {}
+    }
+  }
+
+  function toB64(bytes) {
+    let bin = "";
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+
+  function fromB64(str) {
+    const bin = atob(str);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  function toHex(buf) {
+    const arr = new Uint8Array(buf);
+    let out = "";
+    for (let i = 0; i < arr.length; i++) out += arr[i].toString(16).padStart(2, "0");
+    return out;
+  }
+
+  function uid(prefix) {
+    return prefix + "_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+  }
+
+  async function sha256Hex(str) {
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+    return toHex(hash);
+  }
+
+  async function deriveLinkAesKey(secretB64) {
+    const raw = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("cali-link-aes:" + String(secretB64 || "")));
+    return crypto.subtle.importKey("raw", raw, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  }
+
+  async function encryptPayload(secretB64, obj) {
+    const key = await deriveLinkAesKey(secretB64);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const enc = new TextEncoder();
+    const ct = await crypto.subtle.encrypt(
+      { name: "AES-GCM", iv, additionalData: enc.encode(AAD_TEXT) },
+      key,
+      enc.encode(JSON.stringify(obj))
+    );
+    return { iv_b64: toB64(iv), ciphertext_b64: toB64(new Uint8Array(ct)) };
+  }
+
+  async function decryptPayload(secretB64, ivB64, ctB64) {
+    try {
+      const key = await deriveLinkAesKey(secretB64);
+      const dec = await crypto.subtle.decrypt(
+        { name: "AES-GCM", iv: fromB64(ivB64), additionalData: new TextEncoder().encode(AAD_TEXT) },
+        key,
+        fromB64(ctB64)
+      );
+      return JSON.parse(new TextDecoder().decode(dec));
+    } catch {
+      return null;
+    }
+  }
+
+  function haversineM(lat1, lon1, lat2, lon2) {
+    const R = 6371000, rad = Math.PI / 180;
+    const dLat = (lat2 - lat1) * rad, dLon = (lon2 - lon1) * rad;
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function inGeofence(lat, lon, geoStr) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || !geoStr) return false;
+    const p = String(geoStr).split(",").map((x) => parseFloat(x.trim()));
+    if (p.length < 2 || !Number.isFinite(p[0]) || !Number.isFinite(p[1])) return false;
+    const rad = Number.isFinite(p[2]) ? Math.max(80, p[2]) : 220;
+    return haversineM(lat, lon, p[0], p[1]) <= rad;
+  }
+
+  function getCfg() {
+    const b = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    if (!b || !b.workspace || !b.workspace.cali_link) return null;
+    return b.workspace.cali_link;
+  }
+
+  function isReady(cfg) {
+    return Boolean(cfg && cfg.enabled && cfg.supabaseUrl && cfg.supabaseKey && cfg.channelId && cfg.channelId.length === 64 && cfg.linkSecretB64);
+  }
+
+  async function postPacket(kind, payloadObj) {
+    const cfg = getCfg();
+    if (!isReady(cfg)) throw new Error("Cali Link is not paired yet.");
+    const enc = await encryptPayload(cfg.linkSecretB64, payloadObj);
+    const base = String(cfg.supabaseUrl).replace(/\/+$/, "");
+    const res = await fetch(base + "/rest/v1/cali_link_packets", {
+      method: "POST",
+      headers: {
+        "apikey": cfg.supabaseKey.trim(),
+        "Authorization": "Bearer " + cfg.supabaseKey.trim(),
+        "Content-Type": "application/json",
+        "Prefer": "return=representation"
+      },
+      body: JSON.stringify({
+        channel_id: cfg.channelId,
+        sender_id: cfg.myId,
+        kind,
+        iv_b64: enc.iv_b64,
+        ciphertext_b64: enc.ciphertext_b64
+      })
+    });
+    if (!res.ok) {
+      const t = await res.text().catch(() => "");
+      throw new Error("Supabase relay HTTP " + res.status + (t ? ": " + t.slice(0, 80) : ""));
+    }
+    const rows = await res.json().catch(() => []);
+    return Array.isArray(rows) ? rows[0] : rows;
+  }
+
+  async function ingestPacketRow(row, cfg) {
+    if (!row || !row.ciphertext_b64 || !row.iv_b64) return false;
+    if (row.sender_id === cfg.myId && row.kind !== "shared_list") return false;
+    const data = await decryptPayload(cfg.linkSecretB64, row.iv_b64, row.ciphertext_b64);
+    if (!data) return false;
+
+    let changed = false;
+    if (row.kind === "presence") {
+      if (!cfg.partnerPresence || (data.ts || 0) >= (cfg.partnerPresence.ts || 0)) {
+        cfg.partnerPresence = data;
+        if (data.from && !cfg.partnerName) cfg.partnerName = String(data.from);
+        changed = true;
+      }
+    } else if (row.kind === "message" || row.kind === "sos") {
+      cfg.messages = Array.isArray(cfg.messages) ? cfg.messages : [];
+      const pktId = row.id || data.id || uid("lmsg");
+      if (!cfg.messages.some((m) => m.id === pktId)) {
+        cfg.messages.unshift({
+          id: pktId,
+          from: String(data.from || cfg.partnerName || "Partner"),
+          fromId: row.sender_id || "",
+          text: String(data.text || ""),
+          kind: row.kind,
+          urgency: row.kind === "sos" ? "emergency" : (data.urgency || "normal"),
+          createReminder: Boolean(data.createReminder),
+          exact_address: data.exact_address || "",
+          landmarks: Array.isArray(data.landmarks) ? data.landmarks : [],
+          battery_pct: data.battery_pct ?? null,
+          motion: data.motion || "",
+          approved: false,
+          read: false,
+          at: row.created_at || new Date(data.ts || Date.now()).toISOString()
+        });
+        cfg.messages = cfg.messages.slice(0, 50);
+        if (row.kind === "sos" && data.exact_address) {
+          cfg.partnerPresence = Object.assign({}, cfg.partnerPresence || {}, {
+            from: data.from || cfg.partnerName || "Partner",
+            state: "sos",
+            place: "EMERGENCY SOS",
+            exact_address: data.exact_address,
+            landmarks: data.landmarks || [],
+            battery_pct: data.battery_pct ?? null,
+            motion: data.motion || "",
+            ts: data.ts || Date.now()
+          });
+        }
+        changed = true;
+      }
+    } else if (row.kind === "shared_list" && Array.isArray(data.items)) {
+      // Conflict-free LWW (Last-Write-Wins per item id) CRDT merge
+      cfg.sharedItems = Array.isArray(cfg.sharedItems) ? cfg.sharedItems : [];
+      const byId = new Map(cfg.sharedItems.map((it) => [it.id, it]));
+      for (const inc of data.items) {
+        if (!inc || !inc.id) continue;
+        const cur = byId.get(inc.id);
+        if (!cur || (inc.updatedAt || 0) > (cur.updatedAt || 0)) {
+          byId.set(inc.id, inc);
+          changed = true;
+        }
+      }
+      cfg.sharedItems = Array.from(byId.values())
+        .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
+        .slice(0, 80);
+    }
+    return changed;
+  }
+
+  window.CaliLink = {
+    onChange(fn) { if (typeof fn === "function") linkListeners.push(fn); },
+
+    // Expose crypto primitives for automated tests & pairing
+    sha256Hex,
+    encryptPayload,
+    decryptPayload,
+
+    isPaired() { return isReady(getCfg()); },
+
+    async syncNativeBackgroundWorker() {
+      const cfg = getCfg();
+      const { CaliNative } = getPlugins();
+      if (!CaliNative || !CaliNative.syncCaliLinkBackground) return { ok: false };
+      if (!isReady(cfg)) {
+        return await CaliNative.syncCaliLinkBackground({ enabled: false, configJson: "{}" }).catch(() => ({ ok: false }));
+      }
+      const payload = {
+        enabled: true,
+        paused: Boolean(cfg.paused),
+        supabaseUrl: cfg.supabaseUrl,
+        supabaseKey: cfg.supabaseKey,
+        channelId: cfg.channelId,
+        linkSecretB64: cfg.linkSecretB64,
+        senderId: cfg.myId,
+        myName: cfg.myName || "Mark",
+        sharePresence: cfg.sharePresence !== false,
+        homeGeofence: cfg.homeGeofence || "",
+        workGeofence: cfg.workGeofence || ""
+      };
+      return await CaliNative.syncCaliLinkBackground({ enabled: !cfg.paused, configJson: JSON.stringify(payload) }).catch(() => ({ ok: false }));
+    },
+
+    async configureAndCreatePairCode(opts) {
+      const b = window.CaliVault.getBrain(); if (!b) throw new Error("Unlock Cali first.");
+      const cfg = b.workspace.cali_link;
+      const url = String((opts && opts.supabaseUrl) || cfg.supabaseUrl || "").trim().replace(/\/+$/, "");
+      const key = String((opts && opts.supabaseKey) || cfg.supabaseKey || "").trim();
+      const myName = String((opts && opts.myName) || cfg.myName || b.profile.userName || "Me").trim();
+      if (!/^https:\/\/[a-z0-9.-]+\.supabase\.co/i.test(url)) {
+        throw new Error("Enter a valid Supabase Project URL (https://....supabase.co).");
+      }
+      if (key.length < 20) throw new Error("Enter your Supabase Anon / Publishable Key.");
+
+      const secretBytes = crypto.getRandomValues(new Uint8Array(32));
+      const secretB64 = toB64(secretBytes);
+      const channelId = await sha256Hex("cali-link:" + secretB64);
+
+      cfg.supabaseUrl = url;
+      cfg.supabaseKey = key;
+      cfg.linkSecretB64 = secretB64;
+      cfg.channelId = channelId;
+      cfg.myId = cfg.myId || uid("dev");
+      cfg.myName = myName;
+      cfg.enabled = true;
+      cfg.paused = false;
+      await window.CaliVault.seal();
+      await this.syncNativeBackgroundWorker();
+      this.connectRealtime();
+      this.publishPresence().catch(() => {});
+
+      const bundle = { v: 1, u: url, k: key, s: secretB64, n: myName };
+      return "CALILINK1:" + btoa(unescape(encodeURIComponent(JSON.stringify(bundle))));
+    },
+
+    async joinPairCode(rawCode, myNameOverride) {
+      const b = window.CaliVault.getBrain(); if (!b) throw new Error("Unlock Cali first.");
+      const clean = String(rawCode || "").trim();
+      if (!clean.startsWith("CALILINK1:")) throw new Error("Invalid Cali Link Pair Code.");
+      let bundle = null;
+      try {
+        bundle = JSON.parse(decodeURIComponent(escape(atob(clean.slice(10).trim()))));
+      } catch {
+        throw new Error("Could not decode Pair Code. Make sure the full code was copied.");
+      }
+      if (!bundle || !bundle.u || !bundle.k || !bundle.s) throw new Error("Incomplete Pair Code.");
+
+      const cfg = b.workspace.cali_link;
+      cfg.supabaseUrl = String(bundle.u).trim().replace(/\/+$/, "");
+      cfg.supabaseKey = String(bundle.k).trim();
+      cfg.linkSecretB64 = String(bundle.s).trim();
+      cfg.channelId = await sha256Hex("cali-link:" + cfg.linkSecretB64);
+      cfg.myId = cfg.myId || uid("dev");
+      cfg.myName = String(myNameOverride || cfg.myName || b.profile.userName || "Partner").trim();
+      cfg.partnerName = String(bundle.n || cfg.partnerName || "Partner").trim();
+      cfg.enabled = true;
+      cfg.paused = false;
+      await window.CaliVault.seal();
+      await this.syncNativeBackgroundWorker();
+      this.connectRealtime();
+      await this.publishPresence().catch(() => {});
+      await this.pullUpdates().catch(() => {});
+      emitLinkChange({ type: "paired" });
+      return { ok: true, partnerName: cfg.partnerName };
+    },
+
+    async revokeLink() {
+      const b = window.CaliVault.getBrain(); if (!b) return;
+      this.disconnectRealtime();
+      const cfg = b.workspace.cali_link;
+      cfg.enabled = false;
+      cfg.linkSecretB64 = "";
+      cfg.channelId = "";
+      cfg.partnerPresence = null;
+      await window.CaliVault.seal();
+      await this.syncNativeBackgroundWorker();
+      emitLinkChange({ type: "revoked" });
+    },
+
+    async publishPresence(overrideState) {
+      const b = window.CaliVault.getBrain(), cfg = getCfg();
+      if (!isReady(cfg) || cfg.paused || cfg.sharePresence === false) return { ok: false, skipped: true };
+      const loc = (b && b.profile && b.profile.location) || {};
+      const tel = window.CaliBrain && window.CaliBrain.getNativeTelemetry
+        ? await window.CaliBrain.getNativeTelemetry().catch(() => ({})) : {};
+
+      const lat = Number(loc.lat), lon = Number(loc.lon);
+      const motion = String(loc.motion_state || "stationary");
+      const batt = typeof tel.batteryPct === "number" ? tel.batteryPct : null;
+      const charging = Boolean(tel.isCharging);
+
+      let stateStr = overrideState || "away";
+      let place = loc.label || "Online";
+      if (!overrideState) {
+        if (inGeofence(lat, lon, cfg.homeGeofence)) { stateStr = "home"; place = "At Home"; }
+        else if (inGeofence(lat, lon, cfg.workGeofence)) { stateStr = "work"; place = "At Work"; }
+        else if (motion === "driving" || motion === "in_transit_slow") { stateStr = "on_the_road"; place = "On the Road" + (loc.label ? (" (" + loc.label + ")") : ""); }
+        else if (batt !== null && batt <= 10 && !charging) { stateStr = "low_battery"; place = "Low Battery (" + batt + "%)"; }
+        else { stateStr = "away"; place = loc.label || "Out & About"; }
+      }
+
+      const payload = {
+        from: cfg.myName || (b.profile && b.profile.userName) || "Partner",
+        state: stateStr,
+        place,
+        motion,
+        speed_kmh: loc.speed_kmh ?? 0,
+        battery_pct: batt,
+        charging,
+        exact_address: cfg.shareExactAddress ? (loc.exact_address || loc.label || "") : "",
+        landmarks: cfg.shareExactAddress ? (loc.closest_landmarks || []).slice(0, 3) : [],
+        ts: Date.now()
+      };
+      await postPacket("presence", payload);
+      cfg.lastPresenceSentAt = new Date().toISOString();
+      await window.CaliVault.seal({ skipDiskSync: true });
+      return { ok: true, state: stateStr, place };
+    },
+
+    async sendMessage(text, opts) {
+      const o = opts || {}, cfg = getCfg(), b = window.CaliVault.getBrain();
+      if (!isReady(cfg)) throw new Error("Cali Link is not paired yet.");
+      const clean = String(text || "").trim();
+      if (!clean) throw new Error("Enter a message to send.");
+      const payload = {
+        id: uid("lmsg"),
+        from: cfg.myName || (b && b.profile && b.profile.userName) || "Partner",
+        text: clean,
+        urgency: o.urgency || "normal",
+        createReminder: Boolean(o.createReminder),
+        ts: Date.now()
+      };
+      await postPacket("message", payload);
+      cfg.messages = Array.isArray(cfg.messages) ? cfg.messages : [];
+      cfg.messages.unshift({ id: payload.id, from: "You", fromId: cfg.myId, text: clean, kind: "message", urgency: payload.urgency, createReminder: payload.createReminder, approved: true, read: true, at: new Date().toISOString() });
+      cfg.messages = cfg.messages.slice(0, 50);
+      await window.CaliVault.seal({ skipDiskSync: true });
+      emitLinkChange({ type: "sent" });
+      return { ok: true, id: payload.id };
+    },
+
+    async sendEmergencySos(note) {
+      const b = window.CaliVault.getBrain(), cfg = getCfg();
+      if (!isReady(cfg)) throw new Error("Pair Cali Link first before sending Emergency SOS.");
+      if (window.CaliBrain && window.CaliBrain.getNativeLocation) {
+        await window.CaliBrain.getNativeLocation(b, true).catch(() => {});
+      }
+      const loc = (b && b.profile && b.profile.location) || {};
+      const tel = window.CaliBrain && window.CaliBrain.getNativeTelemetry
+        ? await window.CaliBrain.getNativeTelemetry().catch(() => ({})) : {};
+      const lms = Array.isArray(loc.closest_landmarks) ? loc.closest_landmarks.slice(0, 3) : [];
+      const lmStr = lms.length ? (" Near: " + lms.map((l) => l.name + " (" + l.distance_m + "m " + l.direction + ")").join(", ")) : "";
+      const summary = (note ? (String(note).trim() + " — ") : "EMERGENCY SOS — ") +
+        "Location: " + (loc.exact_address || loc.label || "GPS unavailable") +
+        (Number.isFinite(loc.lat) ? (" (" + loc.lat + ", " + loc.lon + ")") : "") +
+        lmStr + " | Motion: " + (loc.motion_state || "unknown") +
+        (typeof tel.batteryPct === "number" ? (" | Battery: " + tel.batteryPct + "%") : "");
+
+      await postPacket("sos", {
+        id: uid("sos"),
+        from: cfg.myName || (b && b.profile && b.profile.userName) || "Partner",
+        text: summary,
+        exact_address: loc.exact_address || loc.label || "",
+        landmarks: lms,
+        battery_pct: tel.batteryPct ?? null,
+        motion: loc.motion_state || "unknown",
+        ts: Date.now()
+      });
+      emitLinkChange({ type: "sos_sent" });
+      return { ok: true, summary };
+    },
+
+    async updateSharedItem(action, itemOrId) {
+      const b = window.CaliVault.getBrain(), cfg = getCfg();
+      if (!cfg) return { ok: false };
+      cfg.sharedItems = Array.isArray(cfg.sharedItems) ? cfg.sharedItems : [];
+      const now = Date.now();
+      if (action === "add") {
+        const txt = String(itemOrId || "").trim();
+        if (!txt) return { ok: false };
+        cfg.sharedItems.unshift({ id: uid("sh"), text: txt, done: false, deleted: false, author: cfg.myName || "You", updatedAt: now });
+      } else if (action === "toggle") {
+        const it = cfg.sharedItems.find((x) => x.id === itemOrId);
+        if (it) { it.done = !it.done; it.updatedAt = now; }
+      } else if (action === "delete") {
+        const it = cfg.sharedItems.find((x) => x.id === itemOrId);
+        if (it) { it.deleted = true; it.updatedAt = now; }
+      }
+      await window.CaliVault.seal({ skipDiskSync: true });
+      if (isReady(cfg)) {
+        await postPacket("shared_list", { items: cfg.sharedItems.slice(0, 60), ts: now }).catch(() => {});
+      }
+      emitLinkChange({ type: "shared_list" });
+      return { ok: true };
+    },
+
+    async pullUpdates() {
+      const cfg = getCfg();
+      if (!isReady(cfg) || navigator.onLine === false) return 0;
+      const base = String(cfg.supabaseUrl).replace(/\/+$/, "");
+      const res = await fetch(base + "/rest/v1/cali_link_packets?channel_id=eq." + encodeURIComponent(cfg.channelId) + "&order=created_at.desc&limit=30", {
+        headers: { "apikey": cfg.supabaseKey.trim(), "Authorization": "Bearer " + cfg.supabaseKey.trim() }
+      });
+      if (!res.ok) return 0;
+      const rows = await res.json();
+      let updates = 0;
+      for (const row of (Array.isArray(rows) ? rows.reverse() : [])) {
+        if (await ingestPacketRow(row, cfg)) updates++;
+      }
+      if (updates > 0) {
+        await window.CaliVault.seal({ skipDiskSync: true });
+        emitLinkChange({ type: "pull", count: updates });
+      }
+      return updates;
+    },
+
+    getPartnerStatusSummary() {
+      const cfg = getCfg();
+      if (!isReady(cfg)) return { paired: false };
+      const p = cfg.partnerPresence;
+      const name = (p && p.from) || cfg.partnerName || "Partner";
+      const threshMin = Number(cfg.disconnectThresholdMin) || 30;
+      if (!p || !p.ts) {
+        return { paired: true, partnerName: name, status: "waiting", label: "Waiting for check-in", disconnected: false, unreadCount: (cfg.messages || []).filter((m) => !m.read && m.fromId !== cfg.myId).length };
+      }
+      const minsAgo = Math.max(0, Math.round((Date.now() - p.ts) / 60000));
+      const disconnected = minsAgo >= threshMin;
+      const stateLabels = {
+        home: "At Home",
+        work: "At Work",
+        on_the_road: "On the Road",
+        low_battery: "Low Battery",
+        sos: "EMERGENCY SOS",
+        away: "Out & About"
+      };
+      const baseLbl = stateLabels[p.state] || p.place || "Active";
+      return {
+        paired: true,
+        partnerName: name,
+        state: disconnected && p.state !== "sos" ? "disconnected" : p.state,
+        label: disconnected && p.state !== "sos" ? ("Disconnected (" + minsAgo + "m)") : baseLbl,
+        place: p.place || baseLbl,
+        motion: p.motion || "stationary",
+        speed_kmh: p.speed_kmh ?? 0,
+        battery_pct: p.battery_pct ?? null,
+        charging: Boolean(p.charging),
+        exact_address: p.exact_address || "",
+        landmarks: p.landmarks || [],
+        minsAgo,
+        disconnected,
+        unreadCount: (cfg.messages || []).filter((m) => !m.read && m.fromId !== cfg.myId).length
+      };
+    },
+
+    connectRealtime() {
+      const cfg = getCfg();
+      if (!isReady(cfg) || navigator.onLine === false) return;
+      this.disconnectRealtime();
+      try {
+        const wsBase = String(cfg.supabaseUrl).replace(/^https:/i, "wss:").replace(/^http:/i, "ws:").replace(/\/+$/, "");
+        const wsUrl = wsBase + "/realtime/v1/websocket?apikey=" + encodeURIComponent(cfg.supabaseKey.trim()) + "&vsn=1.0.0";
+        const ws = new WebSocket(wsUrl);
+        rtWs = ws;
+        ws.onopen = () => {
+          ws.send(JSON.stringify({
+            topic: "realtime:public:cali_link_packets",
+            event: "phx_join",
+            payload: {
+              config: {
+                postgres_changes: [{ event: "INSERT", schema: "public", table: "cali_link_packets", filter: "channel_id=eq." + cfg.channelId }]
+              }
+            },
+            ref: String(rtRef++)
+          }));
+          rtHbTimer = setInterval(() => {
+            if (ws.readyState === 1) ws.send(JSON.stringify({ topic: "phoenix", event: "heartbeat", payload: {}, ref: String(rtRef++) }));
+          }, 28000);
+        };
+        ws.onmessage = async (ev) => {
+          try {
+            const msg = JSON.parse(String(ev.data || "{}"));
+            const rec = msg && msg.payload && msg.payload.data && msg.payload.data.record;
+            if (rec && rec.channel_id === cfg.channelId) {
+              const changed = await ingestPacketRow(rec, cfg);
+              if (changed) {
+                await window.CaliVault.seal({ skipDiskSync: true });
+                emitLinkChange({ type: "realtime", kind: rec.kind });
+              }
+            }
+          } catch {}
+        };
+        ws.onclose = () => {
+          clearInterval(rtHbTimer); rtHbTimer = null;
+          if (isReady(getCfg())) {
+            rtReconnectTimer = setTimeout(() => { if (!document.hidden) this.connectRealtime(); }, 8000);
+          }
+        };
+      } catch {}
+
+      // Gentle 45s poll backup + disconnect check
+      pollTimer = setInterval(() => {
+        if (document.hidden || !isReady(getCfg())) return;
+        this.pullUpdates().catch(() => {});
+        const st = this.getPartnerStatusSummary();
+        const curTs = (getCfg() && getCfg().partnerPresence && getCfg().partnerPresence.ts) || 0;
+        if (st.disconnected && curTs && disconnectNotifiedForTs !== curTs) {
+          disconnectNotifiedForTs = curTs;
+          emitLinkChange({ type: "disconnected_alert", status: st });
+        }
+      }, 45000);
+    },
+
+    disconnectRealtime() {
+      clearInterval(rtHbTimer); rtHbTimer = null;
+      clearTimeout(rtReconnectTimer); rtReconnectTimer = null;
+      clearInterval(pollTimer); pollTimer = null;
+      try { if (rtWs) rtWs.close(); } catch {}
+      rtWs = null;
+    }
+  };
+})();
