@@ -1,10 +1,10 @@
 /**
- * Cali v1.6.7 — Cross-Platform Consumer App Controller (www/app.js)
+ * Cali v1.6.8 — Cross-Platform Consumer App Controller (www/app.js)
  * Works identically on Android (.apk) and iOS (.ipa).
  */
 (function () {
   "use strict";
-  const APP_VERSION = "1.6.7";
+  const APP_VERSION = "1.6.8";
   window.CALI_APP_VERSION = APP_VERSION;
   const $ = (id) => document.getElementById(id);
   const cap = window.Capacitor || {};
@@ -179,6 +179,7 @@
     const unread = lc && Array.isArray(lc.messages) ? lc.messages.find((m) => !m.read && m.fromId !== lc.myId) : null;
     const recentJob = (b.workspace.research_jobs || []).find((j) => j.status === "COMPLETED");
     const recentArt = (b.workspace.artifacts || [])[0];
+    const partnerSt = window.CaliLink && window.CaliLink.isPaired() ? window.CaliLink.getPartnerStatusSummary() : null;
     if (unread) {
       alertTitle = "From " + unread.from;
       alertSub = String(unread.text || "").slice(0, 60);
@@ -187,7 +188,7 @@
       alertTitle = recentJob.topic || "Research Ready";
       alertSub = "Verified report ready";
       alertBadge = "Research";
-    } else if (recentArt && (Date.now() - new Date(recentArt.updated_at || 0).getTime() < 3600000)) {
+    } else if (partnerSt && partnerSt.paired) { alertTitle = partnerSt.partnerName + " • " + partnerSt.label; alertSub = (partnerSt.place || "Linked") + (partnerSt.battery_pct !== null ? (" • " + partnerSt.battery_pct + "%") : ""); alertBadge = partnerSt.state === "sos" ? "SOS" : "Cali Link"; } else if (recentArt && (Date.now() - new Date(recentArt.updated_at || 0).getTime() < 3600000)) {
       alertTitle = recentArt.title || "Project Ready";
       alertSub = "Tap to open preview";
       alertBadge = "Artifact";
@@ -745,7 +746,7 @@
       '    <button id="btn-link-open" type="button" class="btn btn-sm btn-soft shrink-0">Cali Link</button>',
       '  </div>',
       (_linkCfg && _linkCfg.sosActive ? '<div class="card-sm flex items-center justify-between gap-2" style="border-color:var(--danger);background:rgba(251,113,133,0.16);"><span style="font-size:0.78rem;font-weight:600;color:var(--danger);">Emergency SOS Active</span><button id="btn-link-stop-sos" type="button" class="btn btn-sm btn-danger shrink-0">Stop SOS</button></div>' : '') + (_unreadMsg ? '<div class="card-sm stack" style="gap:6px;"><div class="text-acc" style="font-size:0.7rem;font-weight:600;">From ' + esc(_unreadMsg.from) + '\'s Cali</div><div style="font-size:0.82rem;">' + esc(_unreadMsg.text) + '</div><div class="flex gap-15"><button id="btn-lmsg-task" type="button" class="btn btn-sm btn-primary flex-1">Add to Tasks</button><button id="btn-lmsg-ok" type="button" class="btn btn-sm flex-1">Got It</button></div></div>' : ''),
-      '  <div class="flex gap-15"><button id="btn-link-ping" type="button" class="btn btn-sm flex-1">Check In</button><button id="btn-link-sh" type="button" class="btn btn-sm btn-soft flex-1">Shared List (' + ((_linkCfg && Array.isArray(_linkCfg.sharedItems)) ? _linkCfg.sharedItems.filter((x) => !x.deleted && !x.done).length : 0) + ')</button><button id="btn-link-sos" type="button" class="btn btn-sm btn-danger">SOS</button></div>',
+      '  <div class="flex gap-15"><button id="btn-link-ping" type="button" class="btn btn-sm flex-1">Check In</button><button id="btn-link-sh" type="button" class="btn btn-sm btn-soft flex-1">Shared List (' + ((_linkCfg && Array.isArray(_linkCfg.sharedItems)) ? _linkCfg.sharedItems.filter((x) => !x.deleted && !x.done).length : 0) + ')</button><button id="btn-link-sos" type="button" class="btn btn-sm btn-danger">' + ((_linkCfg && _linkCfg.sosActive) ? "End SOS" : "SOS") + '</button></div>',
       '</section>'
     ].join("") : "";
     const decHtml = decs.length ? '<section class="accent-card flex items-center justify-between gap-2"><div class="flex-1"><div class="text-acc" style="font-size:10.5px;font-weight:600;">Suggestion (' + decs.length + ')</div><div style="font-size:12.5px;font-weight:600;" class="truncate">' + esc(decs[0].title) + '</div></div><div class="flex gap-1 shrink-0"><button id="btn-dec-ok" type="button" class="btn btn-sm btn-primary">Approve</button><button id="btn-dec-no" type="button" class="btn btn-sm">Skip</button></div></section>' : "";
@@ -941,7 +942,7 @@
         '<div class="card stack"><div class="flex justify-between items-center gap-2"><div><div class="s-title">Cali Link (Paired Partner)</div><div class="sub-txt">' + (window.CaliLink && window.CaliLink.isPaired() ? ("Connected with " + esc((b.workspace.cali_link && b.workspace.cali_link.partnerName) || "Partner") + " • E2EE") : "Encrypted Cali-to-Cali messaging, live presence &amp; shared list") + '</div></div><button id="btn-open-cali-link" type="button" class="btn btn-sm btn-primary shrink-0">' + (window.CaliLink && window.CaliLink.isPaired() ? "Open" : "Set Up") + '</button></div></div>',
         '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Cloud Sync (Android &harr; iPhone)</div><div class="sub-txt">Syncs your encrypted backup via a private GitHub Gist</div></div></div><input id="gs-tok" type="text" autocomplete="off" data-1p-ignore="true" class="inp inp-sm secret-masked" value="' + esc((b.keys.gistSync && b.keys.gistSync.token) || "") + '" placeholder="GitHub Token (gist scope)" /><input id="gs-id" class="inp inp-sm" value="' + esc((b.keys.gistSync && b.keys.gistSync.gistId) || "") + '" placeholder="Gist ID (auto-filled after first upload)" /><div class="grid-2"><button id="btn-gist-push" type="button" class="btn btn-sm btn-primary">Upload Sync</button><button id="btn-gist-pull" type="button" class="btn btn-sm btn-soft">Pull Sync</button></div></div>',
         '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Private Backup</div><div class="sub-txt">Encrypted locally on your device</div></div><span class="pill pill-ok">Protected</span></div><div class="grid-2"><label class="btn btn-primary">Restore Backup<input id="inp-v-import" type="file" accept=".json" class="hidden" /></label><button id="btn-v-export" type="button" class="btn">Save Backup</button></div><div class="grid-2"><label class="btn btn-sm">Compare Backup<input id="inp-v-diff" type="file" accept=".json" class="hidden" /></label><button id="btn-v-rot" type="button" class="btn btn-sm">Change Passcode</button></div></div>',
-        '<div class="card stack">' + (!isPwa ? '<div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '<div class="sub-txt">Tip: Save your passcode in Passwords for 1-tap Face ID unlock.</div>') + (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:0.75rem;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : '') + '<div class="grid-2" style="padding-top:6px;"><button id="btn-hb-now" type="button" class="btn btn-sm btn-soft">Run Heartbeat Check</button><button id="btn-diag-copy" type="button" class="btn btn-sm">Copy Diagnostics</button></div><div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div>' + (!isPwa ? '<div class="stack" style="gap:4px;padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">In-App Update URL (Vercel)</span><div class="flex gap-15"><input id="inp-ota-url" class="inp inp-sm flex-1" value="' + esc((p.otaBaseUrl) || "https://cali-ai-journal.vercel.app") + '" placeholder="https://your-cali.vercel.app" /><button id="btn-save-ota-url" type="button" class="btn btn-sm shrink-0">Save</button></div></div>' : '') + '<div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.6.7 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div></div>'
+        '<div class="card stack">' + (!isPwa ? '<div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '<div class="sub-txt">Tip: Save your passcode in Passwords for 1-tap Face ID unlock.</div>') + (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:0.75rem;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : '') + '<div class="grid-2" style="padding-top:6px;"><button id="btn-hb-now" type="button" class="btn btn-sm btn-soft">Run Heartbeat Check</button><button id="btn-diag-copy" type="button" class="btn btn-sm">Copy Diagnostics</button></div><div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div>' + (!isPwa ? '<div class="stack" style="gap:4px;padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">In-App Update URL (Vercel)</span><div class="flex gap-15"><input id="inp-ota-url" class="inp inp-sm flex-1" value="' + esc((p.otaBaseUrl) || "https://cali-ai-journal.vercel.app") + '" placeholder="https://your-cali.vercel.app" /><button id="btn-save-ota-url" type="button" class="btn btn-sm shrink-0">Save</button></div></div>' : '') + '<div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.6.8 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div></div>'
       ].join("");
     }
     const setTabs = isPwa ? [["look", "Look"], ["ai", "AI"], ["privacy", "Privacy"]] : [["look", "Look"], ["ai", "AI"], ["devices", "Devices"], ["privacy", "Privacy"]];
@@ -1288,7 +1289,7 @@
     if ($("btn-link-sh")) $("btn-link-sh").addEventListener("click", () => openCaliLinkSheet("shared"));
     if ($("btn-link-msg")) $("btn-link-msg").addEventListener("click", () => openCaliLinkSheet("overview"));
     if ($("btn-link-stop-sos")) $("btn-link-stop-sos").addEventListener("click", async () => { await window.CaliLink.stopEmergencySos(); render(); toast("Emergency SOS stopped — partner notified"); });
-    if ($("btn-link-sos")) $("btn-link-sos").addEventListener("click", () => openConfirmSheet("Send Emergency SOS?", "Immediately send your exact street address, closest landmarks, motion state & battery to " + ((b.workspace.cali_link && b.workspace.cali_link.partnerName) || "your partner") + "?", "Send SOS", async () => { try { await window.CaliLink.sendEmergencySos(""); toast("Emergency SOS sent!"); } catch (e) { toast(e.message); } }));
+    if ($("btn-link-sos")) $("btn-link-sos").addEventListener("click", async () => { if (b.workspace.cali_link && b.workspace.cali_link.sosActive) { await window.CaliLink.stopEmergencySos(); render(); toast("Emergency SOS ended — partner notified"); return; } openConfirmSheet("Send Emergency SOS?", "Immediately send your exact street address, closest landmarks, motion state & battery to " + ((b.workspace.cali_link && b.workspace.cali_link.partnerName) || "your partner") + "?", "Send SOS", async () => { try { await window.CaliLink.sendEmergencySos(""); toast("Emergency SOS sent!"); } catch (e) { toast(e.message); } }); });
     if ($("btn-lmsg-task")) $("btn-lmsg-task").addEventListener("click", async () => { const lc = b.workspace.cali_link; const m = lc && (lc.messages || []).find((x) => !x.read && x.fromId !== lc.myId); if (m) { m.read = true; m.approved = true; b.workspace.tasks.unshift({ id: "tsk_" + Date.now(), kind: "reminder", text: m.from + ": " + m.text, due_at: null, done: false, created_at: new Date().toISOString() }); await window.CaliVault.seal(); render(); toast("Added to Tasks"); } });
     if ($("btn-lmsg-ok")) $("btn-lmsg-ok").addEventListener("click", async () => { const lc = b.workspace.cali_link; const m = lc && (lc.messages || []).find((x) => !x.read && x.fromId !== lc.myId); if (m) { m.read = true; await window.CaliVault.seal({ skipDiskSync: true }); render(); } });
     if ($("btn-dec-ok")) $("btn-dec-ok").addEventListener("click", async () => { const d = b.workspace.pending_decisions.shift(); if (d && d.capability === "update_memory" && d.params) window.CaliBrain.upsertMemoryInBrain(b, { key: d.params.key, value: d.params.after_value, details: d.params.details, category: d.params.category }); await window.CaliVault.seal(); toast("Approved"); render(); });
@@ -1789,6 +1790,7 @@
             '  <div class="grid-2"><button id="cl-set-home" type="button" class="btn btn-sm">Set Home Here</button><button id="cl-set-work" type="button" class="btn btn-sm">Set Work Here</button></div>',
             '  <div class="sub-txt">Home: ' + (cfg.homeGeofence ? "Saved" : "Not set") + ' &bull; Work: ' + (cfg.workGeofence ? "Saved" : "Not set") + ' &bull; Offline alert: ' + (cfg.disconnectThresholdMin || 30) + 'm</div>',
             '  <label class="flex items-center gap-15 sub-txt"><input id="cl-exact-addr" type="checkbox" ' + (cfg.shareExactAddress ? "checked" : "") + ' /><span>Always share exact street address (otherwise SOS only)</span></label>',
+            '  <button id="cl-safe-clear" type="button" class="btn btn-sm btn-soft w-full">End Active SOS / Send "I\'m Safe"</button>',
             '  <div class="grid-2"><button id="cl-copy-code" type="button" class="btn btn-sm btn-soft">Copy Pair Code</button><button id="cl-revoke" type="button" class="btn btn-sm btn-danger">Revoke Link</button></div>',
             '</div>'
           ].join("");
@@ -1797,7 +1799,7 @@
             '<div class="card stack">',
             '  <div class="flex items-center justify-between gap-2"><div><div class="s-title">' + esc(stInfo.partnerName) + '</div><div class="sub-txt">' + esc(stInfo.place || "Paired") + (stInfo.battery_pct !== null ? (" &bull; " + stInfo.battery_pct + "%" + (stInfo.charging ? boltSvg : "")) : "") + '</div></div><span class="pill ' + (stInfo.disconnected ? "pill-warn" : "pill-ok") + '">' + esc(stInfo.label) + '</span></div>',
             (stInfo.exact_address ? '<div class="sub-txt">Address: ' + esc(stInfo.exact_address) + '</div>' : ''),
-            '  <form id="cl-msg-form" class="flex gap-15"><input id="cl-msg-inp" class="inp inp-sm flex-1" placeholder="Send encrypted note to ' + esc(stInfo.partnerName) + '..." /><button type="submit" class="btn btn-sm btn-primary shrink-0">Send</button></form>',
+            (cfg.sosActive ? '<div class="card-sm flex items-center justify-between gap-2" style="border-color:var(--danger);background:rgba(251,113,133,0.18);"><span style="font-size:0.8rem;font-weight:600;color:var(--danger);">Emergency SOS Active</span><button id="cl-end-sos-top" type="button" class="btn btn-sm btn-danger shrink-0">End SOS</button></div>' : '') + (stInfo && stInfo.state === "sos" ? '<div class="card-sm flex items-center justify-between gap-2" style="border-color:var(--danger);"><span style="font-size:0.78rem;font-weight:600;color:var(--danger);">Partner SOS Alert Active</span><button id="cl-clr-partner-sos" type="button" class="btn btn-sm shrink-0">Clear Alert</button></div>' : '') + '  <form id="cl-msg-form" class="flex gap-15"><input id="cl-msg-inp" class="inp inp-sm flex-1" placeholder="Send encrypted note to ' + esc(stInfo.partnerName) + '..." /><button type="submit" class="btn btn-sm btn-primary shrink-0">Send</button></form>',
             '  <div class="grid-3"><button id="cl-sync-now" type="button" class="btn btn-sm btn-soft">Check In</button><button id="cl-pause" type="button" class="btn btn-sm">' + (cfg.paused ? "Resume" : "Pause") + '</button><button id="cl-sos-btn" type="button" class="btn btn-sm btn-danger">' + (cfg.sosActive ? "Stop SOS" : "SOS") + '</button></div>',
             (msgs.length ? '<div class="stack" style="gap:6px;padding-top:6px;border-top:1px solid var(--border-sub);">' + msgs.map((m) => '<div class="row-item"><div class="flex-1"><div style="font-size:0.78rem;font-weight:600;">' + esc(m.from) + '</div><div class="sub-txt">' + esc(m.text) + '</div></div></div>').join("") + '</div>' : '<p class="sub-txt">No messages yet. Send a quick note above.</p>'),
             '</div>'
@@ -1839,6 +1841,9 @@
       if ($("cl-set-home")) $("cl-set-home").onclick = async () => { const loc = await window.CaliBrain.getNativeLocation(b, true); if (loc && loc.ok && loc.location) { cfg.homeGeofence = loc.location.lat + "," + loc.location.lon + ",220"; await window.CaliVault.seal(); await window.CaliLink.syncNativeBackgroundWorker(); toast("Home spot saved"); draw(); } else toast("Enable GPS to save Home"); };
       if ($("cl-set-work")) $("cl-set-work").onclick = async () => { const loc = await window.CaliBrain.getNativeLocation(b, true); if (loc && loc.ok && loc.location) { cfg.workGeofence = loc.location.lat + "," + loc.location.lon + ",220"; await window.CaliVault.seal(); await window.CaliLink.syncNativeBackgroundWorker(); toast("Work spot saved"); draw(); } else toast("Enable GPS to save Work"); };
       if ($("cl-exact-addr")) $("cl-exact-addr").onchange = async () => { cfg.shareExactAddress = $("cl-exact-addr").checked; await window.CaliVault.seal(); toast("Updated"); };
+      if ($("cl-end-sos-top")) $("cl-end-sos-top").onclick = async () => { await window.CaliLink.stopEmergencySos(); toast("Emergency SOS ended — partner notified"); draw(); render(); };
+      if ($("cl-clr-partner-sos")) $("cl-clr-partner-sos").onclick = async () => { await window.CaliLink.clearPartnerSosBanner(); toast("Partner SOS alert cleared"); draw(); render(); };
+      if ($("cl-safe-clear")) $("cl-safe-clear").onclick = async () => { await window.CaliLink.stopEmergencySos(); toast("Sent I'm Safe — Emergency SOS ended"); draw(); render(); };
       if ($("cl-copy-code")) $("cl-copy-code").onclick = async () => { const bundle = { v: 1, u: cfg.supabaseUrl, k: cfg.supabaseKey, s: cfg.linkSecretB64, n: cfg.myName || "Me" }; const code = "CALILINK1:" + btoa(unescape(encodeURIComponent(JSON.stringify(bundle)))); await window.CaliBrain.copyToClipboardNative(code); toast("Pair Code copied!"); };
       if ($("cl-revoke")) $("cl-revoke").onclick = () => openConfirmSheet("Revoke Cali Link?", "Disconnect and wipe the shared Link Key on this phone?", "Revoke", async () => { await window.CaliLink.revokeLink(); toast("Cali Link revoked"); draw(); });
     };
@@ -2048,7 +2053,7 @@
     $("overlay-voice").classList.remove("hidden");
     startLiveSession(false).catch((e) => { $("voice-status").textContent = "Tap mic to retry"; toast(e.message); });
   }
-  function closeVoiceHud() { if (st.voiceOverlayHost) { st.voiceOverlayHost = false; document.documentElement.classList.remove("voice-overlay-host"); document.body.classList.remove("voice-overlay-host"); if ($("btn-voice-full-app")) $("btn-voice-full-app").classList.add("hidden"); } const log = (st.voiceLog || []).filter(Boolean).join(" ").trim(); st.voiceLog = []; st.voiceOpen = false; st.voiceMicOn = false; stopAudioStreams(); $("overlay-voice").classList.add("hidden"); if (log && window.CaliVault && window.CaliVault.isUnlocked()) { window.CaliVault.appendChatMessage({ role: "cali", text: "Voice Session Summary:\n" + log.slice(0, 900), ctxNote: "Voice Transcript" }).catch(() => {}); } }
+  function closeVoiceHud() { const _wasOverlayHost = st.voiceOverlayHost; if (st.voiceOverlayHost) { st.voiceOverlayHost = false; window.__CALI_VOICE_OVERLAY_HOST = false; document.documentElement.classList.remove("voice-overlay-host"); document.body.classList.remove("voice-overlay-host"); if ($("btn-voice-full-app")) $("btn-voice-full-app").classList.add("hidden"); } const log = (st.voiceLog || []).filter(Boolean).join(" ").trim(); st.voiceLog = []; st.voiceOpen = false; st.voiceMicOn = false; stopAudioStreams(); $("overlay-voice").classList.add("hidden"); if (_wasOverlayHost && !isIos && capPlugins.CaliNative && capPlugins.CaliNative.closeVoiceOverlay) { capPlugins.CaliNative.closeVoiceOverlay().catch(() => {}); } else if (_wasOverlayHost) { render(); } if (log && window.CaliVault && window.CaliVault.isUnlocked()) { window.CaliVault.appendChatMessage({ role: "cali", text: "Voice Session Summary:\n" + log.slice(0, 900), ctxNote: "Voice Transcript" }).catch(() => {}); } }
 
   function captureSightFrame(maxDim, q) {
     const v = $("sight-video"), c = $("sight-canvas"); if (!v || !v.videoWidth) return null;
@@ -2109,7 +2114,14 @@
       const cachedWx = JSON.parse(localStorage.getItem("cali_last_weather") || "null");
       if (cachedWx) st.weather = cachedWx;
     } catch {}
-    render();
+    const _isOvBoot = Boolean(window.__CALI_VOICE_OVERLAY_HOST || st.pendingAction === "voice_overlay");
+    if (_isOvBoot) {
+      st.voiceOverlayHost = true;
+      document.documentElement.classList.add("voice-overlay-host");
+      document.body.classList.add("voice-overlay-host");
+    } else {
+      render();
+    }
 
     const initPal = getPalette();
     if (capPlugins.CaliNative && capPlugins.CaliNative.setAppThemeColors) {
@@ -2138,6 +2150,7 @@
     ]).then(([tel, ov, bio]) => {
       st.telemetry = tel; st.ov = ov;
       st.bioAvail = Boolean(bio.available); st.bioEnrolled = Boolean(bio.enrolled);
+      if (ov && ov.isVoiceOverlay) { window.__CALI_VOICE_OVERLAY_HOST = true; st.pendingAction = "voice_overlay"; }
       applyPopupHost(Boolean(ov.isPopup || st.pendingPopup));
       if (st.pendingAction) { const a = st.pendingAction, p = st.pendingPopup; st.pendingAction = null; st.pendingPopup = false; executeLaunchAction(a, p); }
       else if (st.popupMode) openChat();

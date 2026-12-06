@@ -170,6 +170,19 @@
         rememberNotifiedId(pktId);
         emitLinkChange({ type: "incoming_alert", kind: "sos_clear", from: String(data.from || cfg.partnerName || "Partner"), text: "Canceled Emergency SOS — marked safe." });
       }
+    } else if (row.kind === "sos" && (data.cleared || data.action === "clear")) {
+      if (cfg.partnerPresence && cfg.partnerPresence.state === "sos") {
+        cfg.partnerPresence.state = "away";
+        cfg.partnerPresence.place = "SOS Ended — Safe";
+        cfg.partnerPresence.exact_address = "";
+        cfg.partnerPresence.ts = data.ts || Date.now();
+        changed = true;
+      }
+      const clrId = row.id || data.id || uid("sosc");
+      if (row.sender_id !== cfg.myId && !notifiedPacketIds.has(clrId)) {
+        rememberNotifiedId(clrId);
+        emitLinkChange({ type: "incoming_alert", kind: "sos_clear", from: String(data.from || cfg.partnerName || "Partner"), text: "Ended Emergency SOS — Marked Safe." });
+      }
     } else if (row.kind === "message" || row.kind === "sos") {
       cfg.messages = Array.isArray(cfg.messages) ? cfg.messages : [];
       const pktId = row.id || data.id || uid("lmsg");
@@ -424,7 +437,8 @@
         ts: Date.now()
       });
       cfg.sosActive = true;
-      await window.CaliVault.seal({ skipDiskSync: true });
+      cfg.sosSentAt = Date.now();
+      await window.CaliVault.seal();
       emitLinkChange({ type: "sos_sent" });
       return { ok: true, summary };
     },
@@ -433,9 +447,12 @@
       const b = window.CaliVault.getBrain(), cfg = getCfg();
       if (!cfg) return { ok: false };
       cfg.sosActive = false;
-      await window.CaliVault.seal({ skipDiskSync: true });
+      cfg.sosSentAt = null;
+      await window.CaliVault.seal();
       if (isReady(cfg)) {
-        await postPacket("sos_clear", {
+        await postPacket("sos", {
+          action: "clear",
+          cleared: true,
           id: uid("sosc"),
           from: cfg.myName || (b && b.profile && b.profile.userName) || "Partner",
           text: "Emergency SOS stopped — I am safe.",
@@ -445,6 +462,16 @@
       }
       emitLinkChange({ type: "sos_stopped" });
       return { ok: true };
+    },
+
+    async clearPartnerSosBanner() {
+      const cfg = getCfg(); if (!cfg) return;
+      if (cfg.partnerPresence && cfg.partnerPresence.state === "sos") {
+        cfg.partnerPresence.state = "away";
+        cfg.partnerPresence.place = "SOS Acknowledged";
+      }
+      await window.CaliVault.seal({ skipDiskSync: true });
+      emitLinkChange({ type: "sos_cleared_local" });
     },
 
     async updateSharedItem(action, itemOrId) {

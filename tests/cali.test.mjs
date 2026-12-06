@@ -282,7 +282,7 @@ test('v1.6.6 Guardrails: iOS Color.clear fix, All 11 Android widgets, Stop SOS, 
   const css = fs.readFileSync(path.join(root, 'www', 'cali.css'), 'utf8');
   assert.equal(patchIos.includes('.containerBackground(.clear, for: .widget)'), false, 'iOS WidgetKit must use Color.clear, not .clear');
   assert.equal(patchIos.includes('.containerBackground(Color.clear, for: .widget)'), true, 'iOS WidgetKit must use Color.clear');
-  assert.equal(patchAndroid.includes('CaliWidget10Provider'), true, 'All 11 Android widgets must be registered');
+  assert.equal(patchAndroid.includes('CaliGlassWidgetProvider'), true, 'Clean 5-widget suite must include CaliGlassWidgetProvider');
   assert.equal(patchAndroid.includes('launchVoiceOverlay'), true, 'Native launchVoiceOverlay method must be present');
   assert.equal(linkJs.includes('stopEmergencySos'), true, 'Sender Stop Emergency SOS must be present');
   assert.equal(css.includes('html.voice-overlay-host'), true, 'Transparent Voice Overlay selector must target html.voice-overlay-host');
@@ -294,4 +294,20 @@ test('v1.6.7 Guardrails: Valid XML widget labels (no raw &) & valid Capacitor 6 
   assert.equal(patchAndroid.includes('Split Core & Actions'), false, 'AndroidManifest widget label must escape & as &amp;');
   assert.equal(patchIos.includes('getServerBasePath()'), false, 'CAPBridgeProtocol does not expose getServerBasePath()');
   assert.equal(patchIos.includes('didRestoreOta'), true, 'iOS Web OTA cold-start restore must use didRestoreOta guard');
+});
+
+test('v1.6.8 Guardrails: Valid Supabase SOS clear packet, Isolated transparent Voice Overlay task, True 4x1 40dp height, 5 zero-bloat widgets & Lock Quick Tile', () => {
+  const linkJs = fs.readFileSync(path.join(root, 'www', 'link.js'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'www', 'app.js'), 'utf8');
+  const patchAndroid = fs.readFileSync(path.join(root, 'scripts', 'patch-android.mjs'), 'utf8');
+  const patchIos = fs.readFileSync(path.join(root, 'scripts', 'patch-ios.mjs'), 'utf8');
+  assert.equal(linkJs.includes('postPacket("sos_clear"'), false, 'Must not send invalid kind="sos_clear" to Supabase CHECK constraint');
+  assert.equal(linkJs.includes('cleared: true'), true, 'End SOS must send valid kind="sos" with cleared:true');
+  assert.equal(app.includes('cl-safe-clear'), true, 'Always-available End SOS button must be present in Safety tab');
+  assert.equal(patchAndroid.includes('com.cali.companion.voiceoverlay'), true, 'CaliVoiceOverlayActivity must use isolated taskAffinity');
+  assert.equal(patchAndroid.includes('Theme.CaliVoiceOverlay'), true, 'True transparent AppCompat theme must be configured');
+  assert.equal(patchAndroid.includes('40dp'), true, 'True 4x1 widgets must use 40dp minHeight');
+  assert.equal(patchAndroid.includes('CaliWidget01Provider'), false, 'Duplicate widget providers must be removed');
+  assert.equal(patchAndroid.includes('CaliVoiceTileService'), true, 'Android Lock Screen Quick Settings Tile must be registered');
+  assert.equal(patchIos.includes('.accessoryInline'), true, 'iOS Lock Screen widgets must support inline, rectangular & circular');
 });

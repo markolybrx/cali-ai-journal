@@ -91,6 +91,8 @@ jobs:
           xcodebuild -workspace App.xcworkspace             -scheme App             -configuration Release             -sdk iphoneos             -derivedDataPath build             CODE_SIGNING_ALLOWED=NO             CODE_SIGNING_REQUIRED=NO             CODE_SIGN_IDENTITY="" build > /tmp/xcodebuild.log 2>&1 || { grep -E "error:|fatal error:" /tmp/xcodebuild.log | head -n 45; tail -n 60 /tmp/xcodebuild.log; exit 1; }
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/App.app Payload/App.app
+          echo "=== Verify PlugIns/CaliWidgetExtension.appex ==="
+          ls -la Payload/App.app/PlugIns || true
           zip -qry "../../cali-v${{ steps.ver.outputs.ios_version }}.ipa" Payload
       - name: Optional zsign OTA Signing (When P12 Secrets Are Set)
         env:
