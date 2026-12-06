@@ -487,7 +487,12 @@ if (!xml.includes("CaliBootReceiver")) {
   xml = xml.replace("</application>", bootRecXml + "\n    </application>");
 }
 // Self-heal any unclosed <service ...> tags left behind by prior cleanup
-xml = xml.replace(/<service\b([^>]*[^/])>(\s*(?=<(?:service|receiver|activity|provider|meta-data|\/application)\b))/g, "<service$1 />$2");
+xml = xml.replace(/<service\b([^>]*[^/])>([\s\S]*?)(?=<(?:service|receiver|activity|provider|\/application)\b)/g, (m, attrs, inner) => {
+  if (/<\/service>/i.test(inner)) return m;
+  const trimmed = inner.trim();
+  if (!trimmed) return "<service" + attrs + " />\n        ";
+  return "<service" + attrs + ">" + inner.replace(/\s*$/, "") + "\n        </service>\n        ";
+});
 // Strict XML balance guard for <service>, <receiver>, <activity>, <application>
 for (const tag of ["service", "receiver", "activity", "application"]) {
   const openRe = new RegExp("<" + tag + "\\b[^>]*?(?<!/)>", "g");
