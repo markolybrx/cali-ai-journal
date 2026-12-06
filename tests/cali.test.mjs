@@ -240,14 +240,14 @@ test('v1.6.3 Guardrails: Logo 06 notification icon, Verbatim Emoji-Free Cali Lin
   const brain = fs.readFileSync(path.join(root, 'www', 'brain.js'), 'utf8');
   const app = fs.readFileSync(path.join(root, 'www', 'app.js'), 'utf8');
   assert.equal(patchAndroid.includes('ic_cali_notif.xml'), true, 'Monochrome Logo 06 notification vector must be generated');
-  assert.equal(patchAndroid.includes('CaliVoiceOverlayActivity'), true, 'Translucent Voice Overlay Activity must be registered');
+  assert.equal(patchAndroid.includes('CaliVoiceOverlayActivity'), false, 'Voice Overlay Activity must remain cleanly removed');
   assert.equal(patchAndroid.includes('CaliLockWidgetProvider'), true, 'Lock Screen Option #01 widget must be registered');
   assert.equal(patchIos.includes('UNUserNotificationCenterDelegate'), true, 'iOS foreground notification delegate must be present');
   assert.equal(linkJs.includes('stripEmojis'), true, 'Cali Link must hard-strip all emojis');
   assert.equal(linkJs.includes('}, 2000);'), true, 'Cali Link must auto-refresh every 2 seconds');
   assert.equal(brain.includes('STRICT VERBATIM RULE'), true, 'Cali Link tool must enforce verbatim message relay');
-  assert.equal(app.includes('drawVoiceOverlayCustom'), true, 'Voice Overlay must support Floating Bars & Edge Halo');
-  assert.equal(app.includes('btn-test-vov'), true, 'Test Transparent Voice Overlay button must be present');
+  assert.equal(app.includes('window.CaliHarmonicCore'), true, 'Memory Core must mount Brighter WebGL Spherical Harmonics Core');
+  assert.equal(app.includes('btn-test-vov'), false, 'Test Voice Overlay button must be removed');
 });
 
 test('v1.6.4 Guardrails: Android cali_widget_btn.xml present, iOS WidgetKit Extension wired & in-app widget picker hidden on iPhone', () => {
@@ -283,9 +283,9 @@ test('v1.6.6 Guardrails: iOS Color.clear fix, All 11 Android widgets, Stop SOS, 
   assert.equal(patchIos.includes('.containerBackground(.clear, for: .widget)'), false, 'iOS WidgetKit must use Color.clear, not .clear');
   assert.equal(patchIos.includes('.containerBackground(Color.clear, for: .widget)'), true, 'iOS WidgetKit must use Color.clear');
   assert.equal(patchAndroid.includes('CaliGlassWidgetProvider'), true, 'Clean 5-widget suite must include CaliGlassWidgetProvider');
-  assert.equal(patchAndroid.includes('launchVoiceOverlay'), true, 'Native launchVoiceOverlay method must be present');
+  assert.equal(patchAndroid.includes('CaliLockWidgetProvider'), true, 'Command Deck widget must remain registered');
   assert.equal(linkJs.includes('stopEmergencySos'), true, 'Sender Stop Emergency SOS must be present');
-  assert.equal(css.includes('html.voice-overlay-host'), true, 'Transparent Voice Overlay selector must target html.voice-overlay-host');
+  assert.equal(css.includes('html.voice-overlay-host'), false, 'Transparent Voice Overlay CSS must be removed');
 });
 
 test('v1.6.7 Guardrails: Valid XML widget labels (no raw &) & valid Capacitor 6 iOS bridge calls', () => {
@@ -304,10 +304,26 @@ test('v1.6.8 Guardrails: Valid Supabase SOS clear packet, Isolated transparent V
   assert.equal(linkJs.includes('postPacket("sos_clear"'), false, 'Must not send invalid kind="sos_clear" to Supabase CHECK constraint');
   assert.equal(linkJs.includes('cleared: true'), true, 'End SOS must send valid kind="sos" with cleared:true');
   assert.equal(app.includes('cl-safe-clear'), true, 'Always-available End SOS button must be present in Safety tab');
-  assert.equal(patchAndroid.includes('com.cali.companion.voiceoverlay'), true, 'CaliVoiceOverlayActivity must use isolated taskAffinity');
-  assert.equal(patchAndroid.includes('Theme.CaliVoiceOverlay'), true, 'True transparent AppCompat theme must be configured');
+  assert.equal(patchAndroid.includes('com.cali.companion.voiceoverlay'), false, 'Voice Overlay taskAffinity must be removed');
+  assert.equal(patchAndroid.includes('Theme.CaliVoiceOverlay'), false, 'Voice Overlay theme must be removed');
   assert.equal(patchAndroid.includes('40dp'), true, 'True 4x1 widgets must use 40dp minHeight');
   assert.equal(patchAndroid.includes('CaliWidget01Provider'), false, 'Duplicate widget providers must be removed');
-  assert.equal(patchAndroid.includes('CaliVoiceTileService'), true, 'Android Lock Screen Quick Settings Tile must be registered');
+  assert.equal(patchAndroid.includes('CaliVoiceTileService'), false, 'Voice Overlay Quick Settings Tile must be removed');
   assert.equal(patchIos.includes('.accessoryInline'), true, 'iOS Lock Screen widgets must support inline, rectangular & circular');
+});
+
+test('v1.6.9 Guardrails: Brighter GPU WebGL Spherical Harmonics Core (#09) & Clean Voice Overlay Removal', () => {
+  const coreGl = fs.readFileSync(path.join(root, 'www', 'core-gl.js'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'www', 'index.html'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'www', 'app.js'), 'utf8');
+  const patchAndroid = fs.readFileSync(path.join(root, 'scripts', 'patch-android.mjs'), 'utf8');
+  const patchIos = fs.readFileSync(path.join(root, 'scripts', 'patch-ios.mjs'), 'utf8');
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'www', 'ota-manifest.json'), 'utf8'));
+  assert.equal(coreGl.includes('CaliHarmonicCore'), true, 'WebGL Spherical Harmonics Core module must exist');
+  assert.equal(coreGl.includes('CORE_COUNT = 1600'), true, 'Bright incandescent 1600-particle nucleus must be present');
+  assert.equal(html.includes('./core-gl.js'), true, 'index.html must load core-gl.js');
+  assert.equal(app.includes('window.CaliHarmonicCore.mount'), true, 'Memory Core must mount CaliHarmonicCore');
+  assert.equal(manifest.files.some((f) => f.path === 'core-gl.js'), true, 'ota-manifest.json must include core-gl.js');
+  assert.equal(patchAndroid.includes('CaliVoiceOverlayActivity'), false, 'Android build must not reference removed CaliVoiceOverlayActivity');
+  assert.equal(patchIos.includes('cali://voice-overlay'), false, 'iOS widgets must use standard cali://voice');
 });

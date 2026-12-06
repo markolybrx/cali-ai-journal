@@ -33,7 +33,7 @@ struct CaliWidgetView: View {
                 Link("Chat", destination: URL(string: "cali://chat")!)
                     .font(.caption.bold()).padding(.horizontal, 12).padding(.vertical, 6)
                     .background(Color(red: 0.36, green: 0.27, blue: 0.78)).foregroundColor(.white).cornerRadius(14)
-                Link("Voice", destination: URL(string: "cali://voice-overlay")!)
+                Link("Voice", destination: URL(string: "cali://voice")!)
                     .font(.caption.bold()).padding(.horizontal, 12).padding(.vertical, 6)
                     .background(Color.white.opacity(0.14)).foregroundColor(.white).cornerRadius(14)
                 Link("Camera", destination: URL(string: "cali://sight")!)
