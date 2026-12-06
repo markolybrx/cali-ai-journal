@@ -1,7 +1,7 @@
 {
-  "version": "1.6.11",
+  "version": "1.6.12",
   "nativeVersion": "1.6.11",
-  "updatedAt": "2026-12-06T22:55:58.053Z",
+  "updatedAt": "2026-12-06T23:44:57.661Z",
   "files": [
     {
       "path": "index.html",
@@ -10,8 +10,8 @@
     },
     {
       "path": "cali.css",
-      "sha256": "0c410c5a2f39efb217430837a1395bf69dfae4100dd523dec9bebd7db44f9cc6",
-      "size": 33775
+      "sha256": "6fde1694e4a4ed12bbb4c18f6d89b62c68d8f6aecaedf27cdf3e1cc103121ae0",
+      "size": 35515
     },
     {
       "path": "vault.js",
@@ -30,13 +30,13 @@
     },
     {
       "path": "core-gl.js",
-      "sha256": "85de990cf6f78c5b408eaaf1ffccb171a086ec89353b2613ed9ff012f68ba95c",
-      "size": 34191
+      "sha256": "c229b22fcd6c515c0f8d628291880e28ec7157b9480a52663a6fa16f37d7ebb5",
+      "size": 35413
     },
     {
       "path": "app.js",
-      "sha256": "e193ee686bebcfe634845ae4f97a1e40a2d0413dd37b469365d3aa594da47f80",
-      "size": 241171
+      "sha256": "1c948c99e4ea08466c564147d27262a773a82770d1e747a63b6bbafc8d887246",
+      "size": 247037
     },
     {
       "path": "pcm-worklet.js",
@@ -50,7 +50,7 @@
     },
     {
       "path": "version.json",
-      "sha256": "3dee01b4a3f8a6c42d885a4eb37d4914fd45f0229c117789ef37304a39ca81c8",
+      "sha256": "438881a4c5a1d87eb50dbf38eda591a6f8e4156f0bec0c8fb1905d10ef8eca9b",
       "size": 107
     },
     {

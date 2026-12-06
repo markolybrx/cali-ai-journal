@@ -320,7 +320,7 @@ test('v1.6.9 Guardrails: Brighter GPU WebGL Spherical Harmonics Core (#09) & Cle
   const patchIos = fs.readFileSync(path.join(root, 'scripts', 'patch-ios.mjs'), 'utf8');
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'www', 'ota-manifest.json'), 'utf8'));
   assert.equal(coreGl.includes('CaliHarmonicCore'), true, 'WebGL Spherical Harmonics Core module must exist');
-  assert.equal(coreGl.includes('CORE_COUNT = 1600'), true, 'Bright incandescent 1600-particle nucleus must be present');
+  assert.equal(/CORE_COUNT\s*=\s*(?:CALIB\.coreCount|\d+)/.test(coreGl), true, 'Calibrated core nucleus particle count must be present');
   assert.equal(html.includes('./core-gl.js'), true, 'index.html must load core-gl.js');
   assert.equal(app.includes('window.CaliHarmonicCore.mount'), true, 'Memory Core must mount CaliHarmonicCore');
   assert.equal(manifest.files.some((f) => f.path === 'core-gl.js'), true, 'ota-manifest.json must include core-gl.js');
@@ -400,4 +400,22 @@ test('v1.6.11 Guardrails: 3-Track Standalone Versions, Camera-Relative Core Cali
   assert.equal(app.includes('openHealthSheet'), true, 'Smartwatch Health UI must be present');
   assert.equal(patchAndroid.includes('CaliAutomationWorker.java'), true, 'Android background CaliAutomationWorker must be present');
   assert.equal(patchIos.includes('getAppBuildInfo'), true, 'iOS getAppBuildInfo native version bridge must be present');
+});
+
+test('v1.6.12 Web OTA Guardrails: Calibrated Preset #01 Core (60%/1.7px/75%/2%/0 idle labels) & Slide-Up Bottom Sheet Inspector', () => {
+  const coreGl = fs.readFileSync(path.join(root, 'www', 'core-gl.js'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'www', 'app.js'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'www', 'cali.css'), 'utf8');
+  const vWeb = JSON.parse(fs.readFileSync(path.join(root, 'versions', 'web.json'), 'utf8'));
+  const ota = JSON.parse(fs.readFileSync(path.join(root, 'www', 'ota-manifest.json'), 'utf8'));
+
+  assert.equal(vWeb.version, '1.6.12');
+  assert.equal(ota.version, '1.6.12');
+  assert.equal(coreGl.includes('particleAlpha: 0.60'), true, 'Preset #01 60% particle alpha must be applied');
+  assert.equal(coreGl.includes('finenessMul: 1.7'), true, 'Preset #01 1.7px fineness must be applied');
+  assert.equal(coreGl.includes('coreGlow: 0.75'), true, 'Preset #01 75% core glow must be applied');
+  assert.equal(coreGl.includes('wireframeAlpha: 0.02'), true, 'Preset #01 2% wireframe must be applied');
+  assert.equal(coreGl.includes('maxIdleLabels: 0'), true, 'Idle labels must be set to 0');
+  assert.equal(app.includes('function openCoreNodeBottomSheet'), true, 'Slide-up bottom sheet node inspector must be wired');
+  assert.equal(css.includes('.core-node-sheet.open'), true, 'Bottom sheet slide-up CSS must be present');
 });

@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   try { ["cali_cached_calendar", "cali_last_greeting", "cali_last_weather", "cali_link_notified_ids"].forEach((k) => localStorage.removeItem(k)); } catch {}
-  const APP_VERSION = "1.6.11";
+  const APP_VERSION = "1.6.12";
   window.CALI_APP_VERSION = APP_VERSION;
   window.CALI_NATIVE_VERSION = "";
   const $ = (id) => document.getElementById(id);
@@ -716,6 +716,7 @@
         '    <button id="btn-core-zin" type="button" class="core-ctrl-btn" aria-label="Zoom In">+</button>',
         '    <button id="btn-core-zout" type="button" class="core-ctrl-btn" aria-label="Zoom Out">&minus;</button>',
         '  </div>',
+        '  <div id="core-node-sheet" class="core-node-sheet" aria-hidden="true"></div>',
         '</div>'
       ].join("");
     } else if (st.memTab === "list") {
@@ -858,7 +859,7 @@
         '<div class="card stack"><div class="flex justify-between items-center gap-2"><div><div class="s-title">Smartwatch Health</div><div class="sub-txt">' + (window.CaliBrain && window.CaliBrain.getHealthSummary && window.CaliBrain.getHealthSummary().hasData ? esc(window.CaliBrain.getHealthSummary().brief) : "Sync Band / Watch biometrics privately") + '</div></div><button id="btn-open-health" type="button" class="btn btn-sm btn-soft shrink-0">Open</button></div></div>',
         '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Cloud Sync (Android &harr; iPhone)</div><div class="sub-txt">Syncs your encrypted backup across devices</div></div></div><input id="gs-tok" type="text" autocomplete="off" data-1p-ignore="true" class="inp inp-sm secret-masked" value="' + esc((b.keys.gistSync && b.keys.gistSync.token) || "") + '" placeholder="Cloud Sync Token" /><input id="gs-id" class="inp inp-sm" value="' + esc((b.keys.gistSync && b.keys.gistSync.gistId) || "") + '" placeholder="Sync Slot ID (auto-filled after first upload)" /><div class="grid-2"><button id="btn-gist-push" type="button" class="btn btn-sm btn-primary">Upload Sync</button><button id="btn-gist-pull" type="button" class="btn btn-sm btn-soft">Pull Sync</button></div></div>',
         '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Private Backup</div><div class="sub-txt">Encrypted locally on your device</div></div><span class="pill pill-ok">Protected</span></div><div class="grid-2"><label class="btn btn-primary">Restore Backup<input id="inp-v-import" type="file" accept=".json" class="hidden" /></label><button id="btn-v-export" type="button" class="btn">Save Backup</button></div><div class="grid-2"><label class="btn btn-sm">Compare Backup<input id="inp-v-diff" type="file" accept=".json" class="hidden" /></label><button id="btn-v-rot" type="button" class="btn btn-sm">Change Passcode</button></div></div>',
-        '<div class="card stack">' + (!isPwa ? '<div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '<div class="sub-txt">Tip: Save your passcode in Passwords for 1-tap Face ID unlock.</div>') + (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:0.75rem;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : '') + '<div class="grid-2" style="padding-top:6px;"><button id="btn-hb-now" type="button" class="btn btn-sm btn-soft">Run Heartbeat Check</button><button id="btn-diag-copy" type="button" class="btn btn-sm">Copy Diagnostics</button></div><div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div>' + (!isPwa ? '<div class="stack" style="gap:4px;padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">In-App Update Server URL</span><div class="flex gap-15"><input id="inp-ota-url" class="inp inp-sm flex-1" value="' + esc((p.otaBaseUrl) || "") + '" placeholder="https://update-server" /><button id="btn-save-ota-url" type="button" class="btn btn-sm shrink-0">Save</button></div></div>' : '') + '<div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.6.11 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div></div>'
+        '<div class="card stack">' + (!isPwa ? '<div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '<div class="sub-txt">Tip: Save your passcode in Passwords for 1-tap Face ID unlock.</div>') + (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:0.75rem;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : '') + '<div class="grid-2" style="padding-top:6px;"><button id="btn-hb-now" type="button" class="btn btn-sm btn-soft">Run Heartbeat Check</button><button id="btn-diag-copy" type="button" class="btn btn-sm">Copy Diagnostics</button></div><div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div>' + (!isPwa ? '<div class="stack" style="gap:4px;padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">In-App Update Server URL</span><div class="flex gap-15"><input id="inp-ota-url" class="inp inp-sm flex-1" value="' + esc((p.otaBaseUrl) || "") + '" placeholder="https://update-server" /><button id="btn-save-ota-url" type="button" class="btn btn-sm shrink-0">Save</button></div></div>' : '') + '<div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.6.12 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div></div>'
       ].join("");
     }
     const setTabs = isPwa ? [["look", "Look"], ["ai", "AI"], ["privacy", "Privacy"]] : [["look", "Look"], ["ai", "AI"], ["devices", "Devices"], ["privacy", "Privacy"]];
@@ -909,7 +910,9 @@
         nodes: (b && b.memory_core && b.memory_core.nodes) || [],
         edges: (b && b.memory_core && b.memory_core.edges) || [],
         getPalette,
-        onSelectNode: (id) => openNodeDetail(id),
+        getNodes: () => { const cur = window.CaliVault.getBrain(); return (cur && cur.memory_core && cur.memory_core.nodes) || []; },
+        getEdges: () => { const cur = window.CaliVault.getBrain(); return (cur && cur.memory_core && cur.memory_core.edges) || []; },
+        onSelectNode: (id) => { if (id) openCoreNodeBottomSheet(id); else closeCoreNodeBottomSheet(); },
         zoomInBtn: $("btn-core-zin"),
         zoomOutBtn: $("btn-core-zout"),
         resetBtn: $("btn-core-reset"),
@@ -1558,6 +1561,109 @@
     root.onclick = (e) => { if (e.target === root) closeCf(); };
     $("cf-cancel").onclick = closeCf;
     $("cf-ok").onclick = async () => { closeCf(); await onConfirm(); };
+  }
+
+  function closeCoreNodeBottomSheet() {
+    const el = $("core-node-sheet");
+    if (el) {
+      el.classList.remove("open");
+      el.setAttribute("aria-hidden", "true");
+      if (el.parentElement) el.parentElement.classList.remove("sheet-open");
+    }
+    if (window.CaliHarmonicCore && window.CaliHarmonicCore.setSelected) {
+      window.CaliHarmonicCore.setSelected(null);
+    }
+  }
+
+  function openCoreNodeBottomSheet(nodeId) {
+    const b = window.CaliVault.getBrain();
+    const n = b && b.memory_core && (b.memory_core.nodes || []).find((x) => x.id === nodeId);
+    const el = $("core-node-sheet");
+    if (!n || !el) return;
+    if (window.CaliHarmonicCore && window.CaliHarmonicCore.setSelected) {
+      window.CaliHarmonicCore.setSelected(n.id);
+    }
+    const edges = (b.memory_core && b.memory_core.edges) || [];
+    const linkedIds = [];
+    edges.forEach((e) => {
+      if (e.source_id === n.id && !linkedIds.includes(e.target_id)) linkedIds.push(e.target_id);
+      else if (e.target_id === n.id && !linkedIds.includes(e.source_id)) linkedIds.push(e.source_id);
+    });
+    const linkedNodes = linkedIds
+      .map((lid) => (b.memory_core.nodes || []).find((x) => x.id === lid))
+      .filter(Boolean)
+      .slice(0, 6);
+
+    el.innerHTML = [
+      '<div id="cns-handle" class="core-sheet-handle-area"><div class="core-sheet-handle"></div></div>',
+      '<div class="flex items-start justify-between gap-2">',
+      '  <div class="flex-1" style="min-width:0;">',
+      '    <div class="flex items-center gap-15" style="margin-bottom:4px;">',
+      '      <span class="pill">' + esc(n.category || "memory") + '</span>',
+      '      <span class="pill ' + (n.scope === "shared" ? "pill-ok" : "") + '">' + (n.scope === "shared" ? "Shared" : "Private") + '</span>',
+      '    </div>',
+      '    <input id="cns-title" class="core-sheet-title-inp" value="' + esc(n.value || "") + '" placeholder="Memory summary..." />',
+      '  </div>',
+      '  <button id="cns-close" type="button" class="btn btn-icon" aria-label="Close" style="min-width:34px;min-height:34px;width:34px;height:34px;"><svg class="ic ic-xs" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button>',
+      '</div>',
+      '<textarea id="cns-detail" class="inp" style="height:74px;padding:9px 11px;resize:none;" placeholder="Add notes or context...">' + esc(n.details || "") + '</textarea>',
+      (linkedNodes.length ? '<div class="flex gap-15 no-scroll" style="overflow-x:auto;">' + linkedNodes.map((lm) => '<button type="button" class="btn btn-sm btn-soft shrink-0" data-cns-hop="' + esc(lm.id) + '">' + esc(String(lm.value || "").slice(0, 18)) + '</button>').join("") + '</div>' : ''),
+      '<div id="cns-actions" class="grid-3 tap-guarded">',
+      '  <button id="cns-scope" type="button" class="btn btn-sm btn-soft">' + (n.scope === "shared" ? "Make Private" : "Share") + '</button>',
+      '  <button id="cns-save" type="button" class="btn btn-sm btn-primary">Save</button>',
+      '  <button id="cns-del" type="button" class="btn btn-sm btn-danger">Forget</button>',
+      '</div>',
+      '<div id="cns-confirm" class="core-sheet-confirm hidden">',
+      '  <span style="font-size:0.75rem;font-weight:500;">Forget this memory?</span>',
+      '  <div class="flex gap-15 shrink-0"><button id="cns-cf-no" type="button" class="btn btn-sm">Cancel</button><button id="cns-cf-yes" type="button" class="btn btn-sm btn-danger">Forget</button></div>',
+      '</div>'
+    ].join("");
+
+    el.setAttribute("aria-hidden", "false");
+    el.classList.add("open");
+    if (el.parentElement) el.parentElement.classList.add("sheet-open");
+
+    setTimeout(() => { const w = $("cns-actions"); if (w) w.classList.remove("tap-guarded"); }, 320);
+
+    let swipeY = 0;
+    const hnd = $("cns-handle");
+    if (hnd) {
+      hnd.onpointerdown = (e) => { swipeY = e.clientY; };
+      hnd.onpointerup = (e) => { if (e.clientY - swipeY > 24) closeCoreNodeBottomSheet(); };
+    }
+    if ($("cns-close")) $("cns-close").onclick = closeCoreNodeBottomSheet;
+    el.querySelectorAll("[data-cns-hop]").forEach((btn) => {
+      btn.onclick = () => openCoreNodeBottomSheet(btn.getAttribute("data-cns-hop"));
+    });
+    if ($("cns-scope")) $("cns-scope").onclick = async () => {
+      n.scope = n.scope === "shared" ? "personal" : "shared";
+      await window.CaliVault.seal();
+      toast(n.scope === "shared" ? "Marked Shared" : "Marked Private");
+      openCoreNodeBottomSheet(n.id);
+    };
+    if ($("cns-save")) $("cns-save").onclick = async () => {
+      n.value = ($("cns-title").value || "").trim() || n.value;
+      n.details = ($("cns-detail").value || "").trim();
+      await window.CaliVault.seal();
+      toast("Memory updated");
+      closeCoreNodeBottomSheet();
+    };
+    if ($("cns-del")) $("cns-del").onclick = () => {
+      const cf = $("cns-confirm");
+      if (cf) cf.classList.remove("hidden");
+    };
+    if ($("cns-cf-no")) $("cns-cf-no").onclick = () => {
+      const cf = $("cns-confirm");
+      if (cf) cf.classList.add("hidden");
+    };
+    if ($("cns-cf-yes")) $("cns-cf-yes").onclick = async () => {
+      b.memory_core.nodes = (b.memory_core.nodes || []).filter((x) => x.id !== n.id);
+      await window.CaliVault.seal();
+      toast("Memory forgotten");
+      closeCoreNodeBottomSheet();
+      const pill = document.querySelector(".whisper-core-full .core-pill-btn");
+      if (pill) pill.textContent = b.memory_core.nodes.length + " Memories";
+    };
   }
 
   function openNodeDetail(nodeId) {
