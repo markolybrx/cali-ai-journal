@@ -1,8 +1,3 @@
-/**
- * Cali v0.13.1 — Canonical Zero-Knowledge Encrypted Vault (www/vault.js)
- * PBKDF2-HMAC-SHA256 (600,000 rounds) + AES-256-GCM (AAD: "cali-vault-v1")
- * Multi-thread encrypted chats + Cross-Window Pop-Up <-> Main App live sync.
- */
 (function () {
   "use strict";
 
@@ -187,7 +182,7 @@
         userName: s.userName || "",
         languagePref: ["English", "Filipino", "Taglish"].includes(s.languagePref) ? s.languagePref : "English",
         onboardingComplete: Boolean(s.userName),
-        location: { lat: 14.6760, lon: 121.0437, label: s.locationLabel || "Quezon City", exact_address: "", accuracy_m: null, source: "default", updated_at: null },
+        location: { lat: 14.6760, lon: 121.0437, label: s.locationLabel || "My City", exact_address: "", accuracy_m: null, source: "default", updated_at: null },
         models: {
           chatPrimary: "",
           chatSecondary: "",
@@ -351,7 +346,9 @@
           heartbeatEnabled: pref.heartbeatEnabled !== false,
           heartbeatStartHr: Number.isFinite(Number(pref.heartbeatStartHr)) ? Number(pref.heartbeatStartHr) : 7,
           heartbeatEndHr: Number.isFinite(Number(pref.heartbeatEndHr)) ? Number(pref.heartbeatEndHr) : 22,
-          otaBaseUrl: typeof pref.otaBaseUrl === "string" && pref.otaBaseUrl.trim() ? pref.otaBaseUrl.trim() : "https://cali-ai-journal.vercel.app",
+          otaBaseUrl: typeof pref.otaBaseUrl === "string" ? pref.otaBaseUrl.trim() : "",
+          releaseRepo: typeof pref.releaseRepo === "string" ? pref.releaseRepo.trim() : "",
+          lockDeckEnabled: pref.lockDeckEnabled !== false,
           voiceOverlayStyle: ["living", "cadence", "halo"].includes(pref.voiceOverlayStyle) ? pref.voiceOverlayStyle : "living",
           widgetStyle: typeof pref.widgetStyle === "string" && pref.widgetStyle.trim() ? pref.widgetStyle.trim() : "unified"
         }
@@ -388,7 +385,7 @@
         skills,
         chats,
         activeChatId,
-        /* CALI_V166_LINK_PERSIST */ cali_link: (ws.cali_link && typeof ws.cali_link === "object") ? Object.assign({}, ws.cali_link) : undefined,
+          cali_link: (ws.cali_link && typeof ws.cali_link === "object") ? ws.cali_link : undefined,
         scheduled_tasks: Array.isArray(ws.scheduled_tasks) ? ws.scheduled_tasks : [],
         proactive_card: ws.proactive_card || null
       },
@@ -492,7 +489,6 @@
       if (typeof fn === "function") syncListeners.push(fn);
     },
 
-    // Cross-Window Pop-Up <-> Main App Live Sync (decrypts newer IndexedDB envelope in <5ms using RAM key)
     async syncFromDiskIfNewer() {
       if (!ramKey || !ramBrain) return false;
       try {
@@ -517,7 +513,6 @@
       }
     },
 
-    // Multi-Thread Encrypted Chat Helpers
     getActiveChat() {
       if (!ramBrain) return null;
       const chats = ramBrain.workspace.chats || [];
@@ -572,7 +567,7 @@
       if (entry.role === "user" && (thread.title === "New Chat" || thread.title === "General Chat") && entry.text) {
         thread.title = String(entry.text).replace(/\s+/g, " ").trim().slice(0, 42) || thread.title;
       }
-      // Bubble active thread to top of history list
+
       const idx = ramBrain.workspace.chats.findIndex((c) => c.id === thread.id);
       if (idx > 0) {
         ramBrain.workspace.chats.splice(idx, 1);
@@ -812,7 +807,6 @@
     }
   };
 
-  // Cross-window storage event listener for instant Pop-Up <-> Main App sync
   window.addEventListener("storage", (ev) => {
     if (ev.key === SYNC_PING_KEY) {
       window.CaliVault.syncFromDiskIfNewer().catch(() => {});
@@ -820,7 +814,6 @@
   });
 })();
 
-/* CALI_V140_VAULT */
 (function () {
   "use strict";
   const V = window.CaliVault;
@@ -852,7 +845,6 @@
     brain.profile.prefs = brain.profile.prefs || {};
     const pr = brain.profile.prefs;
 
-    // Separate Dark/Light mode from Accent Color & migrate legacy duplicate palettes cleanly
     if (pr.colorMode !== "dark" && pr.colorMode !== "light") {
       const mapped = LEGACY_PAL_MAP[pr.paletteId] || { mode: "dark", pal: "stenn" };
       pr.colorMode = mapped.mode;
@@ -863,13 +855,11 @@
     }
     if (typeof pr.showContextPill !== "boolean") pr.showContextPill = true;
 
-    // Encrypted GitHub Gist Cloud Sync metadata (stores ONLY AES-256-GCM ciphertext!)
     brain.keys = brain.keys || {};
     if (!brain.keys.gistSync || typeof brain.keys.gistSync !== "object") {
       brain.keys.gistSync = { token: "", gistId: "", lastSyncAt: null };
     }
 
-    // Ensure skills support "pinned" (Always On) flag
     brain.workspace = brain.workspace || {};
     if (Array.isArray(brain.workspace.skills)) {
       for (const sk of brain.workspace.skills) {
@@ -877,7 +867,6 @@
       }
     }
 
-    // Ensure standing_rules is always a clean array of strings
     brain.memory_core = brain.memory_core || { nodes: [], edges: [], standing_rules: [] };
     if (!Array.isArray(brain.memory_core.standing_rules)) brain.memory_core.standing_rules = [];
     return brain;
@@ -895,16 +884,15 @@
     return await prevSeal(opts);
   };
 
-  // Zero-Knowledge Encrypted Cloud Sync via Private GitHub Gist (Android <-> iPhone PWA)
   V.pushEncryptedGist = async function () {
     const b = V.getBrain();
     if (!b) throw new Error("Unlock Cali first.");
     const gs = b.keys && b.keys.gistSync;
     const tok = gs && String(gs.token || "").trim();
-    if (!tok) throw new Error("Add a GitHub Personal Access Token (gist scope) first.");
+    if (!tok) throw new Error("Add your Cloud Sync Token first.");
     const env = await V.exportEnvelope();
     const body = {
-      description: "Cali Zero-Knowledge Encrypted Vault (AES-256-GCM)",
+      description: "Encrypted Vault Backup",
       public: false,
       files: { "cali-vault.enc.json": { content: JSON.stringify(env, null, 2) } }
     };
@@ -915,7 +903,7 @@
       headers: { "Content-Type": "application/json", "Accept": "application/vnd.github+json", "Authorization": "Bearer " + tok },
       body: JSON.stringify(body)
     });
-    if (!res.ok) throw new Error("GitHub Gist HTTP " + res.status);
+    if (!res.ok) throw new Error("Cloud sync error " + res.status);
     const data = await res.json();
     gs.gistId = data.id || gs.gistId;
     gs.lastSyncAt = new Date().toISOString();
@@ -928,11 +916,11 @@
     const gs = b && b.keys && b.keys.gistSync;
     const tok = gs && String(gs.token || "").trim();
     const gid = gs && String(gs.gistId || "").trim();
-    if (!tok || !gid) throw new Error("Enter both your GitHub Token and Gist ID first.");
+    if (!tok || !gid) throw new Error("Enter both your Cloud Sync Token and Sync Slot ID first.");
     const res = await fetch("https://api.github.com/gists/" + encodeURIComponent(gid), {
       headers: { "Accept": "application/vnd.github+json", "Authorization": "Bearer " + tok }
     });
-    if (!res.ok) throw new Error("GitHub Gist HTTP " + res.status);
+    if (!res.ok) throw new Error("Cloud sync error " + res.status);
     const data = await res.json();
     const fileObj = data && data.files && data.files["cali-vault.enc.json"];
     if (!fileObj || !fileObj.content) throw new Error("No cali-vault.enc.json found in that Gist.");
@@ -942,7 +930,6 @@
   };
 })();
 
-/* CALI_V150_VAULT */
 (function () {
   "use strict";
   const V = window.CaliVault;
@@ -992,7 +979,6 @@
   };
 })();
 
-/* CALI_V152_CODING_DNA_VAULT */
 (function () {
   "use strict";
   const V = window.CaliVault;
@@ -1032,7 +1018,6 @@
   V.seal = async function (opts) { const b = V.getBrain(); if (b) ensureV152(b); return await prevSeal(opts); };
 })();
 
-/* CALI_V160_LINK_VAULT */
 (function () {
   "use strict";
   const V = window.CaliVault;
@@ -1041,8 +1026,11 @@
   function ensureLinkSchema(brain) {
     if (!brain || typeof brain !== "object") return brain;
     brain.workspace = brain.workspace || {};
-    const cur = (brain.workspace.cali_link && typeof brain.workspace.cali_link === "object") ? brain.workspace.cali_link : {};
-    brain.workspace.cali_link = Object.assign({
+    if (!brain.workspace.cali_link || typeof brain.workspace.cali_link !== "object") {
+      brain.workspace.cali_link = {};
+    }
+    const c = brain.workspace.cali_link;
+    const defs = {
       enabled: false,
       supabaseUrl: "",
       supabaseKey: "",
@@ -1055,13 +1043,22 @@
       paused: false,
       sharePresence: true,
       shareExactAddress: false,
+      sosActive: false,
+      sosSentAt: null,
       homeGeofence: "",
       workGeofence: "",
       lastPresenceSentAt: null,
       partnerPresence: null,
       messages: [],
-      sharedItems: []
-    }, cur);
+      sharedItems: [],
+      notifiedIds: []
+    };
+    for (const k of Object.keys(defs)) {
+      if (typeof c[k] === "undefined") c[k] = defs[k];
+    }
+    if (!Array.isArray(c.messages)) c.messages = [];
+    if (!Array.isArray(c.sharedItems)) c.sharedItems = [];
+    if (!Array.isArray(c.notifiedIds)) c.notifiedIds = [];
     return brain;
   }
 
@@ -1072,4 +1069,3 @@
   V.unlock = async function (pass, env) { return ensureLinkSchema(await prevUnlock(pass, env)); };
   V.seal = async function (opts) { const b = V.getBrain(); if (b) ensureLinkSchema(b); return await prevSeal(opts); };
 })();
-

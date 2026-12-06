@@ -1,7 +1,3 @@
-/**
- * Cali v1.2.0 — Off-Main-Thread 16kHz Int16 PCM Mic Capture Worklet
- * Prevents UI/Canvas frames from causing Live Voice & Camera Guide audio stutters.
- */
 class CaliPcmProcessor extends AudioWorkletProcessor {
   constructor() {
     super();

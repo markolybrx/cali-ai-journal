@@ -1,8 +1,3 @@
-/**
- * Cali v1.6.0 — Cali Link (Zero-Knowledge E2EE Cali-to-Cali Messaging, Presence & Shared Space)
- * Crypto: Anonymous SHA-256 channel_id + AES-256-GCM (AAD: "cali-link-v1") with dedicated 256-bit Link Key.
- * Transport: Supabase Blind Ciphertext Relay (REST + Realtime WebSocket).
- */
 (function () {
   "use strict";
 
@@ -13,13 +8,28 @@
   let rtRef = 1;
   let linkListeners = [];
   let pollTimer = null;
+  let presenceBeatTimer = null;
   let disconnectNotifiedForTs = 0;
-  /* CALI_V163_FAST_LINK */
+
   function stripEmojis(str) {
     return String(str || "").replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, "").replace(/\s{2,}/g, " ").trim();
   }
-  let notifiedPacketIds = (() => { try { return new Set(JSON.parse(localStorage.getItem("cali_link_notified_ids") || "[]")); } catch { return new Set(); } })();
-  function rememberNotifiedId(id) { notifiedPacketIds.add(id); if (notifiedPacketIds.size > 120) { const arr = Array.from(notifiedPacketIds).slice(-80); notifiedPacketIds = new Set(arr); } try { localStorage.setItem("cali_link_notified_ids", JSON.stringify(Array.from(notifiedPacketIds))); } catch {} }
+  let notifiedPacketIds = new Set();
+  function hasNotifiedId(cfg, id) {
+    if (notifiedPacketIds.has(id)) return true;
+    if (cfg && Array.isArray(cfg.notifiedIds) && cfg.notifiedIds.includes(id)) { notifiedPacketIds.add(id); return true; }
+    return false;
+  }
+  function rememberNotifiedId(cfg, id) {
+    notifiedPacketIds.add(id);
+    if (cfg) {
+      cfg.notifiedIds = Array.isArray(cfg.notifiedIds) ? cfg.notifiedIds : [];
+      if (!cfg.notifiedIds.includes(id)) {
+        cfg.notifiedIds.push(id);
+        if (cfg.notifiedIds.length > 100) cfg.notifiedIds = cfg.notifiedIds.slice(-80);
+      }
+    }
+  }
   let lastSeenCreatedAt = "";
 
   function getPlugins() {
@@ -140,7 +150,7 @@
     });
     if (!res.ok) {
       const t = await res.text().catch(() => "");
-      throw new Error("Supabase relay HTTP " + res.status + (t ? ": " + t.slice(0, 80) : ""));
+      throw new Error("Relay error " + res.status + (t ? ": " + t.slice(0, 80) : ""));
     }
     const rows = await res.json().catch(() => []);
     return Array.isArray(rows) ? rows[0] : rows;
@@ -179,8 +189,8 @@
         changed = true;
       }
       const clrId = row.id || data.id || uid("sosc");
-      if (row.sender_id !== cfg.myId && !notifiedPacketIds.has(clrId)) {
-        rememberNotifiedId(clrId);
+      if (row.sender_id !== cfg.myId && !hasNotifiedId(cfg, clrId)) {
+        rememberNotifiedId(cfg, clrId);
         emitLinkChange({ type: "incoming_alert", kind: "sos_clear", from: String(data.from || cfg.partnerName || "Partner"), text: "Ended Emergency SOS — Marked Safe." });
       }
     } else if (row.kind === "message" || row.kind === "sos") {
@@ -204,7 +214,7 @@
           at: row.created_at || new Date(data.ts || Date.now()).toISOString()
         });
         cfg.messages = cfg.messages.slice(0, 50);
-        if (row.sender_id !== cfg.myId && !notifiedPacketIds.has(pktId)) { rememberNotifiedId(pktId); emitLinkChange({ type: "incoming_alert", kind: row.kind, from: String(data.from || cfg.partnerName || "Partner"), text: stripEmojis(data.text || "") }); }
+        if (row.sender_id !== cfg.myId && !hasNotifiedId(cfg, pktId)) { rememberNotifiedId(cfg, pktId); emitLinkChange({ type: "incoming_alert", kind: row.kind, from: String(data.from || cfg.partnerName || "Partner"), text: stripEmojis(data.text || "") }); }
         if (row.kind === "sos" && data.exact_address) {
           cfg.partnerPresence = Object.assign({}, cfg.partnerPresence || {}, {
             from: data.from || cfg.partnerName || "Partner",
@@ -220,7 +230,7 @@
         changed = true;
       }
     } else if (row.kind === "shared_list" && Array.isArray(data.items)) {
-      // Conflict-free LWW (Last-Write-Wins per item id) CRDT merge
+
       cfg.sharedItems = Array.isArray(cfg.sharedItems) ? cfg.sharedItems : [];
       const byId = new Map(cfg.sharedItems.map((it) => [it.id, it]));
       for (const inc of data.items) {
@@ -241,7 +251,6 @@
   window.CaliLink = {
     onChange(fn) { if (typeof fn === "function") linkListeners.push(fn); },
 
-    // Expose crypto primitives for automated tests & pairing
     sha256Hex,
     encryptPayload,
     decryptPayload,
@@ -263,7 +272,7 @@
         channelId: cfg.channelId,
         linkSecretB64: cfg.linkSecretB64,
         senderId: cfg.myId,
-        myName: cfg.myName || "Mark",
+        myName: cfg.myName || "User",
         sharePresence: cfg.sharePresence !== false,
         homeGeofence: cfg.homeGeofence || "",
         workGeofence: cfg.workGeofence || ""
@@ -277,10 +286,10 @@
       const url = String((opts && opts.supabaseUrl) || cfg.supabaseUrl || "").trim().replace(/\/+$/, "");
       const key = String((opts && opts.supabaseKey) || cfg.supabaseKey || "").trim();
       const myName = String((opts && opts.myName) || cfg.myName || b.profile.userName || "Me").trim();
-      if (!/^https:\/\/[a-z0-9.-]+\.supabase\.co/i.test(url)) {
-        throw new Error("Enter a valid Supabase Project URL (https://....supabase.co).");
+      if (!/^https:\/\/[a-z0-9.-]+/i.test(url)) {
+        throw new Error("Enter a valid HTTPS Relay Server URL.");
       }
-      if (key.length < 20) throw new Error("Enter your Supabase Anon / Publishable Key.");
+      if (key.length < 20) throw new Error("Enter your Relay Access Key.");
 
       const secretBytes = crypto.getRandomValues(new Uint8Array(32));
       const secretB64 = toB64(secretBytes);
@@ -502,8 +511,7 @@
       const cfg = getCfg();
       if (!isReady(cfg) || navigator.onLine === false) return 0;
       const base = String(cfg.supabaseUrl).replace(/\/+$/, "");
-      const sinceQ = lastSeenCreatedAt ? ("&created_at=gt." + encodeURIComponent(lastSeenCreatedAt)) : "";
-      const res = await fetch(base + "/rest/v1/cali_link_packets?channel_id=eq." + encodeURIComponent(cfg.channelId) + sinceQ + "&order=created_at.desc&limit=20", {
+      const res = await fetch(base + "/rest/v1/cali_link_packets?channel_id=eq." + encodeURIComponent(cfg.channelId) + "&order=created_at.desc&limit=20", {
         headers: { "apikey": cfg.supabaseKey.trim(), "Authorization": "Bearer " + cfg.supabaseKey.trim() }
       });
       if (!res.ok) return 0;
@@ -603,7 +611,6 @@
         };
       } catch {}
 
-      // 2-second live auto-refresh + disconnect check
       pollTimer = setInterval(() => {
         if (document.hidden || !isReady(getCfg())) return;
         this.pullUpdates().catch(() => {});
@@ -614,12 +621,14 @@
           emitLinkChange({ type: "disconnected_alert", status: st });
         }
       }, 2000);
+      presenceBeatTimer = setInterval(() => { if (!document.hidden && isReady(getCfg())) this.publishPresence().catch(() => {}); }, 60000);
     },
 
     disconnectRealtime() {
       clearInterval(rtHbTimer); rtHbTimer = null;
       clearTimeout(rtReconnectTimer); rtReconnectTimer = null;
       clearInterval(pollTimer); pollTimer = null;
+      clearInterval(presenceBeatTimer); presenceBeatTimer = null;
       try { if (rtWs) rtWs.close(); } catch {}
       rtWs = null;
     }

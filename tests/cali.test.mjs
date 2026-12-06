@@ -58,8 +58,8 @@ test('Accessibility & Security HTML Guardrails: Pinch-to-zoom unlocked, CSP pres
 test('Core Engine Guardrails: Native Function Calling, AudioWorklet & Offline Poppins present', () => {
   const brain = fs.readFileSync(path.join(root, 'www', 'brain.js'), 'utf8');
   const worklet = fs.readFileSync(path.join(root, 'www', 'pcm-worklet.js'), 'utf8');
-  assert.equal(brain.includes('CALI_V120_NATIVE_FC_REACT'), true, 'Native Function Calling ReAct loop present');
-  assert.equal(brain.includes('CALI_V111_LOCATION_GEOCODE'), true, 'Reverse-geocoding present');
+  assert.equal(brain.includes('callGeminiNativeFc'), true, 'Native Function Calling ReAct loop present');
+  assert.equal(brain.includes('reverseGeocode'), true, 'Reverse-geocoding present');
   assert.equal(worklet.includes('cali-pcm-processor'), true, 'AudioWorklet processor registered');
 });
 
@@ -117,7 +117,7 @@ test('v1.4.3 Guardrails: Routines Edit/Delete, No duplicate Look swatches, Fast 
   assert.equal(app.includes('function openRoutineEditor'), true, 'Routine editor must be present');
   assert.equal(app.includes('data-fl-del'), true, 'Routine delete button must be present');
   assert.equal(app.includes('Pair any living animation with any of the 15 palettes'), false, 'Duplicate Look card rows must be removed');
-  assert.equal(brain.includes('CALI_V143_FAST_STUDIO_AND_EMERGENCY_GEO'), true, 'Fast Studio Coder & Emergency Geo/Motion must be present');
+  assert.equal(brain.includes('fetchStreetAndLandmarks'), true, 'Fast Studio Coder & Emergency Geo/Motion must be present');
   assert.equal(brain.includes('motion_state'), true, 'Motion state (driving/walking/stationary) must be tracked');
   assert.equal(patchAndroid.includes('com.spotify.music.metadatachanged'), true, 'Play-Protect-safe Spotify metadata broadcast receiver must be present');
 });
@@ -166,7 +166,7 @@ test('v1.5.3 Guardrails: Realistic JARVIS filaments, Fence Stripper, JS Syntax C
   const brain = fs.readFileSync(path.join(root, 'www', 'brain.js'), 'utf8');
   const patchAndroid = fs.readFileSync(path.join(root, 'scripts', 'patch-android.mjs'), 'utf8');
   assert.equal(app.includes('quadraticCurveTo'), true, 'JARVIS Core must use smooth tapered Bezier filaments');
-  assert.equal(app.includes('CALI_V153_AUTO_CALENDAR'), true, 'Calendar must auto-sync on app open');
+  assert.equal(app.includes('getCalendarEvents(7, false)'), true, 'Calendar must auto-sync on app open');
   assert.equal(app.includes('art.chatThreadId'), true, 'Each artifact must have its own dedicated chat thread');
   assert.equal(brain.includes('stripAllCodeFences'), true, 'Bulletproof HTML/code fence stripper must be present');
   assert.equal(brain.includes('new Function(jsBody)'), true, 'Real JS syntax validator must check generated code');
@@ -208,8 +208,8 @@ test('v1.6.1 Guardrails: iOS plugins registered, Cali Link vault persistence, No
   assert.equal(patchIos.includes('packageClassList'), true, 'iOS patcher must register custom Swift plugins in packageClassList');
   assert.equal(patchIos.includes('NSBonjourServices'), true, 'iOS Info.plist must declare NSBonjourServices for Home Devices');
   assert.equal(patchIos.includes('showLocalNotification'), true, 'iOS native Local Notifications must be present');
-  assert.equal(vault.includes('cali_link: (ws.cali_link'), true, 'normalizeBrain must preserve cali_link across app restarts');
-  assert.equal(brain.includes('CALI_V161_NOTIFS_AND_CAMERA_UNLOCK'), true, 'Notifications bridge & explicit Camera unlock must be present');
+  assert.equal(vault.includes('cali_link:'), true, 'normalizeBrain must preserve cali_link across app restarts');
+  assert.equal(brain.includes('showLocalNotification'), true, 'Notifications bridge & explicit Camera unlock must be present');
   assert.equal(css.includes('html.ios-compact'), true, '80% iPhone-only compact scale must be present');
   assert.equal(app.includes('caliKeyboardChange'), true, 'Keyboard lift listener must be present');
   assert.equal(app.includes('• v1.5.0'), false, 'Lock Screen must never show stale v1.5.0');
@@ -326,4 +326,50 @@ test('v1.6.9 Guardrails: Brighter GPU WebGL Spherical Harmonics Core (#09) & Cle
   assert.equal(manifest.files.some((f) => f.path === 'core-gl.js'), true, 'ota-manifest.json must include core-gl.js');
   assert.equal(patchAndroid.includes('CaliVoiceOverlayActivity'), false, 'Android build must not reference removed CaliVoiceOverlayActivity');
   assert.equal(patchIos.includes('cali://voice-overlay'), false, 'iOS widgets must use standard cali://voice');
+});
+
+test('v1.6.10 Guardrails: Zero Frontend Comments/SPI/LocalStorage Leaks, Strict CSP, Pinch-Zoom High-Contrast Unified Core, In-Place Vault & Manifest XML Balance', () => {
+  const html = fs.readFileSync(path.join(root, 'www', 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'www', 'cali.css'), 'utf8');
+  const coreGl = fs.readFileSync(path.join(root, 'www', 'core-gl.js'), 'utf8');
+  const vault = fs.readFileSync(path.join(root, 'www', 'vault.js'), 'utf8');
+  const linkJs = fs.readFileSync(path.join(root, 'www', 'link.js'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'www', 'app.js'), 'utf8');
+  const patchAndroid = fs.readFileSync(path.join(root, 'scripts', 'patch-android.mjs'), 'utf8');
+
+  // 1. Strict CSP & No External Fonts CDN
+  assert.equal(html.includes("script-src 'self';"), true, 'CSP must forbid unsafe-inline scripts');
+  assert.equal(html.includes('fonts.googleapis.com'), false, 'No external Google Fonts CDN ping allowed');
+  assert.equal(html.includes('<!--'), false, 'index.html must contain zero HTML comments');
+  assert.equal(css.includes('/*'), false, 'cali.css must contain zero CSS comments');
+
+  // 2. Zero Owner SPI & Zero Plaintext localStorage SPI across www/
+  const wwwFiles = ['index.html', 'install.html', 'version.json', 'cali.css', 'vault.js', 'link.js', 'brain.js', 'core-gl.js', 'app.js', 'sw.js', 'pcm-worklet.js'];
+  for (const wf of wwwFiles) {
+    const fp = path.join(root, 'www', wf);
+    if (!fs.existsSync(fp)) continue;
+    const content = fs.readFileSync(fp, 'utf8');
+    assert.equal(/markolybrx|cali-ai-journal|Quezon City|\bManila\b/i.test(content), false, wf + ' must not leak owner SPI');
+    if (wf.endsWith('.js')) {
+      assert.equal(content.includes('/*'), false, wf + ' must not contain block comments');
+    }
+  }
+  assert.equal(app.includes('localStorage.setItem("cali_cached_calendar"'), false, 'Must not cache calendar in plaintext localStorage');
+  assert.equal(app.includes('localStorage.setItem("cali_last_greeting"'), false, 'Must not cache greeting in plaintext localStorage');
+  assert.equal(linkJs.includes('localStorage.setItem("cali_link_notified_ids"'), false, 'Must not store link packet IDs in plaintext localStorage');
+
+  // 3. In-Place Vault Mutation & Live Cali Link Auto-Redraw
+  assert.equal(vault.includes('brain.workspace.cali_link = Object.assign'), false, 'ensureLinkSchema must mutate in-place to prevent detached Stop SOS / checkbox refs');
+  assert.equal(app.includes('__caliRedrawLinkSheet'), true, 'Cali Link sheet must auto-redraw live without manual Check In');
+  assert.equal(linkJs.includes('presenceBeatTimer'), true, 'Cali Link must auto-publish presence periodically');
+
+  // 4. Zoomable High-Contrast Unified Core (#09)
+  assert.equal(coreGl.includes('getPinchDistance'), true, 'Memory Core must support 2-finger pinch-to-zoom');
+  assert.equal(coreGl.includes('syncLiving('), true, 'Cali Core Living Animation must share www/core-gl.js');
+  assert.equal(app.includes('window.CaliHarmonicCore.syncLiving'), true, 'drawLivingCanvas must use unified CaliHarmonicCore');
+
+  // 5. Hardened Android Network, Boot-Persistent Lock Bar & Honest Widget Labels
+  assert.equal(!/cleartextTrafficPermitted[^a-zA-Z]*true/.test(patchAndroid), true, 'Android network_security_config must block public cleartext HTTP');
+  assert.equal(patchAndroid.includes('CaliBootReceiver.java'), true, 'Boot-persistent Lock Screen Control Bar receiver must be present');
+  assert.equal(patchAndroid.includes('Cali Command Deck (4x1)'), false, 'Widget labels must not hardcode misleading (4x1) size');
 });

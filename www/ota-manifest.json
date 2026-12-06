@@ -1,47 +1,47 @@
 {
-  "version": "1.6.9",
-  "nativeVersion": "1.6.9",
-  "updatedAt": "2026-12-06T18:20:02.034Z",
+  "version": "1.6.10",
+  "nativeVersion": "1.6.10",
+  "updatedAt": "2026-12-06T21:31:02.497Z",
   "files": [
     {
       "path": "index.html",
-      "sha256": "d83149e896351364f728e3c434c76a7719a04aa7ae5b78dbe6b2345db70e62fe",
-      "size": 18179
+      "sha256": "a53add526b77ff608681b94fb69b773de4b2e64023d94cb26c73aabc6986e000",
+      "size": 17739
     },
     {
       "path": "cali.css",
-      "sha256": "ff0e53ededa5d96b6e648ab421752176a786edba3281e4f1e50014c0ef39de7a",
-      "size": 37441
+      "sha256": "0c410c5a2f39efb217430837a1395bf69dfae4100dd523dec9bebd7db44f9cc6",
+      "size": 33775
     },
     {
       "path": "vault.js",
-      "sha256": "ce6210835ceac9d7c7a75d1d9b19971ec530d3be65f5bf234875b610e61fd7d9",
-      "size": 49880
+      "sha256": "a071217a0798abcf6f074c45fee8d2966057d3b8224d59e67db1810ecb58a470",
+      "size": 49220
     },
     {
       "path": "link.js",
-      "sha256": "ee157c564e6fc5c5112fb935ae67903ac1f4ad2e798c5e2fb1a17900f6f9217d",
-      "size": 27292
+      "sha256": "3f5b1c37b2d1374adf473a926491b751980dd8b037803786485ee4806865747a",
+      "size": 27006
     },
     {
       "path": "brain.js",
-      "sha256": "76f4afa8fe39b0f673297ddb8db7768baeb13b642346f13581ab1c0ac577fb69",
-      "size": 284354
+      "sha256": "eac1e8670402c927391722fdef4ed1dca227c26c4c123e9b521a125b753d8857",
+      "size": 272951
     },
     {
       "path": "core-gl.js",
-      "sha256": "f40a46a7eed569ce30fe2c4b6861b3b09ba459e19e6c2277eb3dd70f86c1a6f9",
-      "size": 26963
+      "sha256": "9482563423deea6208b5742ff5895e67a1c724240be8121cdbc0d1bdc456131e",
+      "size": 33418
     },
     {
       "path": "app.js",
-      "sha256": "5d0dd027801b161e2c6ca1b2692dedde17ffe01312ed8341de89dfed23a9da5b",
-      "size": 233640
+      "sha256": "2bb5ab75b2db8fbe81a9d0b79c89fbcf9656354b80e7ed1e6798ac197f21518e",
+      "size": 226617
     },
     {
       "path": "pcm-worklet.js",
-      "sha256": "592d9c9f253071f160f5a23ca5105a36a93b983221efaaad8b2294d3c4ed3779",
-      "size": 1091
+      "sha256": "8c1bfe97b1ac603e6f2815b388dec9907c44cd1e0e934fd3b2091813b8e0fd1e",
+      "size": 928
     },
     {
       "path": "manifest.webmanifest",
@@ -50,8 +50,8 @@
     },
     {
       "path": "version.json",
-      "sha256": "ba2950fbfd4cb5c17fe7cd10ea144245b18982f47e33b79a2c12ae08f9eb2381",
-      "size": 167
+      "sha256": "7bc783345f17d9233c3c8b5f97b04048c0af0b63394abfc47fd99ab3b5f1ea34",
+      "size": 88
     },
     {
       "path": "fonts/poppins-400.woff2",

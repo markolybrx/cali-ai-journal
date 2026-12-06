@@ -1,4 +1,3 @@
-/* Cali v1.0.0 — Poppins Consumer Design System (Offline-Ready, 3 Styles x 15 Palettes) */
 :root {
   --bg-outer: #050508;
   --bg-shell: #07060D;
@@ -70,7 +69,6 @@ button {
 .no-scroll::-webkit-scrollbar { display: none; }
 .no-scroll { -ms-overflow-style: none; scrollbar-width: none; }
 
-/* App Shell & True 74% Floating Pop-Up */
 #app-shell {
   position: relative;
   width: 100%;
@@ -97,7 +95,6 @@ body.popup-host #main-viewport,
 body.popup-host #quick-rail,
 body.popup-host #bottom-nav { display: none !important; }
 
-/* Uniform 24x24 Geometric Vector Icons */
 svg.ic {
   width: 19px;
   height: 19px;
@@ -113,7 +110,6 @@ svg.ic-xs { width: 13px; height: 13px; }
 .nav-btn.active svg.ic { stroke-width: 2; }
 .nav-btn.active .ic-tint { fill: currentColor; fill-opacity: 0.18; }
 
-/* Layout Primitives */
 .flex { display: flex; }
 .flex-col { display: flex; flex-direction: column; }
 .flex-1 { flex: 1; min-width: 0; }
@@ -134,7 +130,6 @@ svg.ic-xs { width: 13px; height: 13px; }
 .stack { display: flex; flex-direction: column; gap: 10px; }
 .stack-lg { display: flex; flex-direction: column; gap: 14px; }
 
-/* Shell Chrome */
 #app-header {
   flex-shrink: 0;
   padding: max(12px, env(safe-area-inset-top)) 16px 10px;
@@ -164,7 +159,6 @@ svg.ic-xs { width: 13px; height: 13px; }
   gap: 12px;
 }
 
-/* Home Stage: Unobstructed for Ferrofluid/Wave, Extended & Fading for Horizon */
 .home-wrap {
   position: relative;
   display: flex;
@@ -189,7 +183,6 @@ svg.ic-xs { width: 13px; height: 13px; }
   gap: 12px;
 }
 
-/* Extended Fading Horizon Mode */
 .home-wrap.horizon-mode .horizon-canvas-layer {
   position: absolute;
   top: 0;
@@ -291,7 +284,6 @@ svg.ic-xs { width: 13px; height: 13px; }
 }
 #btn-ask-cali:active { transform: scale(0.94); }
 
-/* Cards, Buttons, Pills & Inputs */
 .card { background: var(--bg-surface); border: 1px solid var(--border-sub); border-radius: 22px; padding: 14px; }
 .card-sm { background: var(--bg-surface); border: 1px solid var(--border-sub); border-radius: 16px; padding: 10px 12px; }
 .accent-card { background: var(--pri-soft); border: 1px solid color-mix(in srgb, var(--hi) 38%, transparent); border-radius: 20px; padding: 13px; }
@@ -324,13 +316,11 @@ svg.ic-xs { width: 13px; height: 13px; }
 .swatch-btn { width: 28px; height: 28px; border-radius: 999px; flex-shrink: 0; border: 2px solid rgba(255,255,255,0.22); transition: transform 0.14s; }
 .swatch-btn.active { border-color: #FFFFFF; transform: scale(1.12); box-shadow: 0 0 0 2px var(--pri); }
 
-/* Overlays */
 .overlay { position: absolute; inset: 0; z-index: 50; background: var(--bg-shell); color: var(--text-main); display: flex; flex-direction: column; overflow: hidden; }
 .overlay-head { flex-shrink: 0; padding: max(10px, env(safe-area-inset-top)) 14px 10px; border-bottom: 1px solid var(--border-sub); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .overlay-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px 24px; display: flex; flex-direction: column; gap: 11px; }
 .grab-handle { width: 38px; height: 4px; border-radius: 999px; background: var(--border-strong); margin: 8px auto 2px; flex-shrink: 0; }
 
-/* Chat Bubbles & Composer */
 .bubble { max-width: 86%; padding: 10px 13px; border-radius: 18px; font-size: 12.5px; line-height: 1.52; white-space: pre-wrap; word-break: break-word; }
 .bubble-user { background: var(--pri); color: var(--ink); border-bottom-right-radius: 6px; margin-left: auto; }
 .bubble-cali { background: var(--bg-surface); border: 1px solid var(--border-sub); border-bottom-left-radius: 6px; margin-right: auto; }
@@ -340,7 +330,6 @@ svg.ic-xs { width: 13px; height: 13px; }
 .watchdog-bar { margin: 0 12px 6px; padding: 8px 12px; border-radius: 13px; background: var(--pri-soft); border: 1px solid color-mix(in srgb, var(--hi) 35%, transparent); display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px; }
 .composer { flex-shrink: 0; padding: 8px 12px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border-sub); display: flex; align-items: center; gap: 8px; background: var(--bg-shell); }
 
-/* Canvas Preview & Diff */
 .cv-iframe { width: 100%; height: 100%; min-height: 60vh; border: none; background: #FFFFFF; flex: 1; }
 .cv-code { width: 100%; flex: 1; min-height: 55vh; background: #09080E; color: #E4E4EE; border: none; padding: 14px; font-size: 12px; outline: none; resize: none; }
 .md-view { padding: 16px; font-size: 13px; line-height: 1.62; }
@@ -351,7 +340,6 @@ svg.ic-xs { width: 13px; height: 13px; }
 .diff-del { display: block; background: rgba(251, 113, 133, 0.16); color: #FECDD3; padding: 1px 6px; }
 .diff-same { display: block; color: #8E8E9E; padding: 1px 6px; }
 
-/* Animations & Toasts */
 @keyframes wavePulse { 0%, 100% { transform: scaleY(0.32); } 50% { transform: scaleY(1); } }
 .v-bar { width: 5px; height: 38px; border-radius: 999px; background: var(--hi); animation: wavePulse 0.9s ease-in-out infinite; }
 #toast-root { position: fixed; top: max(14px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 120; width: 90%; max-width: 380px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
@@ -361,7 +349,6 @@ svg.ic-xs { width: 13px; height: 13px; }
 #overlay-sight { background: #000000; color: #FFFFFF; }
 #sight-video { width: 100%; height: 100%; object-fit: cover; }
 
-/* === Cali v1.0.2 Polish === */
 #quick-rail { padding: 8px 12px 14px; }
 #bottom-nav { padding: 10px 8px max(12px, env(safe-area-inset-bottom)); }
 .ask-wrap { margin-top: -6px; }
@@ -383,7 +370,7 @@ svg.ic-xs { width: 13px; height: 13px; }
   background: var(--bg-surface); border: 1px solid var(--border-sub);
 }
 .home-wrap.horizon-mode .media-card { background: var(--bg-horizon-card); backdrop-filter: blur(14px); border-color: var(--border-strong); }
-/* Kill Android WebView huge default play button / overlay on <video> */
+
 #sight-video::-webkit-media-controls,
 #sight-video::-webkit-media-controls-start-playback-button,
 #sight-video::-webkit-media-controls-overlay-play-button,
@@ -393,7 +380,7 @@ svg.ic-xs { width: 13px; height: 13px; }
   opacity: 0 !important;
   pointer-events: none !important;
 }
-/* Live Voice Morph Stage */
+
 #voice-morph-wrap {
   width: 100%;
   flex: 1;
@@ -409,19 +396,15 @@ svg.ic-xs { width: 13px; height: 13px; }
   display: block;
 }
 
-/* === Cali v1.0.3 UX & Whisper Core Polish === */
-/* Bigger, cleaner Cali wordmark in header */
 #app-header { padding: max(14px, env(safe-area-inset-top)) 16px 12px; }
 .cali-wordmark { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
 
-/* Push dashboard text & containers lower so the living appearance stands out prominently */
 .stage-box { height: 295px; }
 .home-wrap.horizon-mode .horizon-canvas-layer { height: 530px; }
 .home-wrap.horizon-mode .horizon-fade-overlay { height: 535px; }
 .home-wrap.horizon-mode .horizon-spacer { height: 245px; }
 .home-content { padding-top: 8px; gap: 14px; }
 
-/* Full-bleed Whisper Core interactive stage inside Memory tab */
 .whisper-core-box {
   position: relative;
   height: 350px;
@@ -475,7 +458,6 @@ svg.ic-xs { width: 13px; height: 13px; }
   backdrop-filter: blur(8px);
 }
 
-/* Coded Poppins Custom Picker Sheet (Replaces Native Android <select>) */
 .picker-backdrop {
   position: absolute;
   inset: 0;
@@ -532,7 +514,6 @@ svg.ic-xs { width: 13px; height: 13px; }
   text-align: left;
 }
 
-/* === Cali v1.1.0 UX, Accessibility & Inline Thinking === */
 @font-face {
   font-family: 'Poppins';
   font-style: normal;
@@ -555,12 +536,10 @@ svg.ic-xs { width: 13px; height: 13px; }
   src: url('./fonts/poppins-600.woff2') format('woff2');
 }
 
-/* Scalable Root Font Size (Accessibility Text Scaling) */
 html { font-size: 16px; }
 html[data-text-scale="large"] { font-size: 18px; }
 html[data-text-scale="xl"] { font-size: 20px; }
 
-/* WCAG AA+ Contrast & High Contrast Mode */
 :root { --text-mut: #8E8CA3; }
 html[data-high-contrast="true"] {
   --border-sub: rgba(255, 255, 255, 0.28) !important;
@@ -575,16 +554,13 @@ html[data-high-contrast="true"] body[data-light-theme="true"] {
   --text-mut: #423E54 !important;
 }
 
-/* Global Keyboard & Switch Access Focus Ring */
 :focus-visible {
   outline: 2px solid var(--hi) !important;
   outline-offset: 2px !important;
 }
 
-/* Allow selecting/copying readable content naturally */
 .bubble, .md-view, .sub-txt, .home-voice-text { user-select: text; }
 
-/* >= 44px Accessible Touch Targets (Apple HIG & Material 3) */
 .btn { min-height: 44px; padding: 0 15px; font-size: 0.8rem; }
 .btn-sm { min-height: 38px; padding: 0 12px; font-size: 0.74rem; }
 .btn-icon { min-width: 44px; min-height: 44px; width: 44px; height: 44px; }
@@ -601,7 +577,6 @@ html[data-high-contrast="true"] body[data-light-theme="true"] {
 .s-title { font-size: 0.88rem; }
 .bubble { font-size: 0.84rem; }
 
-/* Light-Theme Surface Fixes (Eliminates Hardcoded Dark Slabs) */
 body[data-light-theme="true"] .whisper-core-box { background: #EBE8F4; border-color: var(--border-strong); }
 body[data-light-theme="true"] .cv-code,
 body[data-light-theme="true"] .diff-pre { background: #F1EFF7; color: #191822; }
@@ -609,17 +584,14 @@ body[data-light-theme="true"] .diff-add { background: rgba(16, 185, 129, 0.16); 
 body[data-light-theme="true"] .diff-del { background: rgba(244, 63, 94, 0.14); color: #9F1239; }
 body[data-light-theme="true"] .diff-same { color: #525066; }
 
-/* Bottom-Left Whisper Core Reset (Thumb Zone) */
 .core-reset-btn { top: auto !important; right: auto !important; left: 10px; bottom: 10px; min-height: 36px; padding: 0 14px; font-size: 0.72rem; }
 .core-ctrl-btn { width: 40px; height: 40px; }
 
-/* Reclaimed Bottom Chrome: Clean 5-Slot Nav Without Permanent Quick Rail */
 #quick-rail { display: none !important; }
 #bottom-nav { padding: 8px 8px max(12px, env(safe-area-inset-bottom)); }
 .ask-wrap { margin-top: -12px; }
 .stage-box { height: 270px; }
 
-/* Claude / Gemini-Style Inline Thinking Animation Inside Chat Feed */
 @keyframes caliThinkPulse {
   0%, 100% { transform: scaleY(0.5); opacity: 0.55; }
   50% { transform: scaleY(1.08); opacity: 1; }
@@ -669,14 +641,12 @@ body[data-light-theme="true"] .diff-same { color: #525066; }
   animation: caliShimmer 1.8s linear infinite;
 }
 
-/* Composer Stop State */
 .btn-stop-mode {
   background: rgba(251, 113, 133, 0.2) !important;
   color: var(--danger) !important;
   border: 1px solid rgba(251, 113, 133, 0.45) !important;
 }
 
-/* Undo Toast Layout */
 .toast { justify-content: space-between; }
 .toast-undo-btn {
   padding: 5px 12px;
@@ -688,7 +658,6 @@ body[data-light-theme="true"] .diff-same { color: #525066; }
   flex-shrink: 0;
 }
 
-/* Reduced Motion Respect (WCAG 2.3.3) */
 @media (prefers-reduced-motion: reduce) {
   .thinking-bars span, .thinking-shimmer, .v-bar { animation: none !important; }
   .thinking-shimmer { color: var(--text-sec); background: none; }
@@ -698,7 +667,6 @@ html[data-reduced-motion="on"] .thinking-shimmer,
 html[data-reduced-motion="on"] .v-bar { animation: none !important; }
 html[data-reduced-motion="on"] .thinking-shimmer { color: var(--text-sec); background: none; }
 
-/* === Cali v1.1.1 iOS PWA Full-Screen & Keyboard Pin === */
 html, body {
   position: fixed;
   inset: 0;
@@ -723,7 +691,7 @@ html, body {
 #bottom-nav {
   padding-bottom: max(14px, env(safe-area-inset-bottom));
 }
-/* Ensure overlays stay pinned inside the exact visible viewport when iOS keyboard opens */
+
 .overlay {
   position: absolute;
   inset: 0;
@@ -733,8 +701,6 @@ html, body {
   padding-top: max(12px, env(safe-area-inset-top));
 }
 
-/* === Cali v1.4.0 Full-Screen Core, Confirm Sheet & Safe Popups === */
-/* Full-Screen Memory Core Layout */
 .whisper-core-full {
   position: relative;
   width: 100%;
@@ -777,10 +743,8 @@ body[data-light-theme="true"] .whisper-core-full {
   gap: 6px;
 }
 
-/* Accidental Double-Tap Guard on newly opened popups/sheets */
 .tap-guarded { pointer-events: none !important; }
 
-/* Safe Danger-Zone Confirmation Sheet */
 .confirm-card {
   background: var(--bg-elevated);
   border-top: 1px solid var(--border-strong);
@@ -797,7 +761,6 @@ body[data-light-theme="true"] .whisper-core-full {
   padding-top: 6px;
 }
 
-/* Subtle Active Context Pill below Chat replies */
 .ctx-pill {
   display: inline-flex;
   align-items: center;
@@ -811,21 +774,17 @@ body[data-light-theme="true"] .whisper-core-full {
   color: var(--text-sec);
 }
 
-/* === Cali v1.4.1 Unzoomable PWA & Sticky Headers/Bars === */
-/* Prevent pinch/double-tap zoom across the PWA shell (keep canvas touch-action: none) */
 html, body, #app-shell {
   touch-action: manipulation;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
 
-/* CRITICAL iOS Safari Anti-Auto-Zoom: Inputs MUST be >= 16px or Safari zooms on focus */
 input, textarea, select, .inp, .inp-sm {
   font-size: 16px !important;
   line-height: 1.35;
 }
 
-/* Strictly Sticky / Pinned Top Headers, Bottom Nav, Composers & Sub-Menus */
 #app-header {
   position: sticky;
   top: 0;
@@ -858,7 +817,7 @@ input, textarea, select, .inp, .inp-sm {
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
 }
-/* Keep segmented top tab menus sticky inside scrolling pages (Memory, Create, Settings) */
+
 .page-pad > .seg-bar:first-child {
   position: sticky;
   top: 0;
@@ -867,8 +826,6 @@ input, textarea, select, .inp, .inp-sm {
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
 }
 
-/* === Cali v1.5.1 iOS PWA Layout, Scale, Anti-Password & Chat Markdown === */
-/* 1. Kill bottom black gap on iOS standalone PWA: only constrain height when keyboard is actually open */
 html, body {
   position: fixed;
   inset: 0;
@@ -890,7 +847,6 @@ html, body {
   transform: translateY(var(--vv-top, 0px));
 }
 
-/* 2. Solid opaque headers — eliminates the glassy translucent bar obscuring the top header on iOS */
 #app-header,
 .overlay-head {
   background: var(--bg-shell) !important;
@@ -905,7 +861,6 @@ html, body {
   padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
 }
 
-/* 3. Calibrated mobile scale so iPhone 15 PWA never feels overly zoomed in */
 @media (max-width: 430px) {
   html:not([data-text-scale="large"]):not([data-text-scale="xl"]) {
     font-size: 14.5px;
@@ -921,15 +876,13 @@ html, body {
   .home-wrap.horizon-mode .horizon-spacer { height: 185px; }
 }
 
-/* 4. Mask API keys visually without type="password" (prevents iOS "Password Detected" keyboard bar) */
 .secret-masked {
   -webkit-text-security: disc;
   text-security: disc;
 }
-/* Remove Safari search cancel icon inside #chat-input */
+
 #chat-input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
 
-/* 5. Clean XSS-safe Chat Markdown formatting */
 .bubble-cali strong { font-weight: 600; color: var(--text-main); }
 .bubble-cali em { font-style: italic; opacity: 0.92; }
 .md-inline-code {
@@ -964,8 +917,6 @@ html, body {
   flex-shrink: 0;
 }
 
-/* === Cali v1.5.2 iOS PWA Compact Density, Real Dimmer Veil & Data Tables === */
-/* 1. Real Screen Dimmer Veil for PWA (since Safari blocks hardware brightness control) */
 #pwa-dim-veil {
   position: fixed;
   inset: 0;
@@ -979,7 +930,6 @@ body.pwa-dimmed #pwa-dim-veil {
   opacity: 1;
 }
 
-/* 2. iPhone 15 Standalone PWA Compact Density (Fixes overly large appearance on iOS without changing Android) */
 body.ios-pwa {
   font-size: 13px;
 }
@@ -1005,7 +955,6 @@ body.ios-pwa #btn-ask-cali { width: 44px; height: 44px; }
 body.ios-pwa .nav-btn { font-size: 9.5px; padding: 4px 2px; }
 body.ios-pwa .bubble { font-size: 13px; padding: 8px 11px; }
 
-/* 3. Active Canvas Banner inside Chat */
 .active-canvas-banner {
   margin: 0 12px 6px;
   padding: 7px 12px;
@@ -1019,7 +968,6 @@ body.ios-pwa .bubble { font-size: 13px; padding: 8px 11px; }
   font-size: 0.74rem;
 }
 
-/* 4. Clean CSV / XLSX Table Preview inside Canvas */
 .cv-table-wrap { padding: 12px; overflow: auto; }
 .cv-table { width: 100%; border-collapse: collapse; font-size: 0.76rem; }
 .cv-table th, .cv-table td {
@@ -1033,8 +981,6 @@ body.ios-pwa .bubble { font-size: 13px; padding: 8px 11px; }
   font-weight: 600;
 }
 
-/* === Cali v1.6.1 iPhone 80% Compact Scale & Keyboard Lift === */
-/* 1. Keyboard Lift: shrink #app-shell cleanly above the software keyboard on iOS & Android */
 #app-shell {
   height: var(--vvh-kb, calc(100% - var(--kb-height, 0px))) !important;
   transition: height 0.14s ease-out;
@@ -1043,7 +989,6 @@ body.kb-open #bottom-nav {
   display: none !important;
 }
 
-/* 2. 80% Compact Font & UI Scale on iPhone ONLY (both iOS .ipa and iOS PWA; Android untouched) */
 html.ios-compact:not([data-text-scale="large"]):not([data-text-scale="xl"]) {
   font-size: 12.8px !important;
 }
@@ -1073,7 +1018,7 @@ body.ios-compact #bottom-nav { padding: 5px 6px max(10px, env(safe-area-inset-bo
 body.ios-compact #btn-ask-cali { width: 44px; height: 44px; }
 body.ios-compact .nav-btn { font-size: 9.5px; padding: 4px 2px; }
 body.ios-compact .bubble { font-size: 12.5px; padding: 8px 11px; }
-/* Native iOS WKWebView never auto-zooms on focus, so keep inputs sleek at 13.5px on IPA (16px on Safari PWA) */
+
 body.ios-compact:not(.ios-pwa) input,
 body.ios-compact:not(.ios-pwa) textarea,
 body.ios-compact:not(.ios-pwa) select,
@@ -1082,3 +1027,6 @@ body.ios-compact:not(.ios-pwa) .inp-sm {
   font-size: 13.5px !important;
   min-height: 36px;
 }
+.core-zoom-stack { z-index: 25 !important; }
+.core-reset-btn { z-index: 25 !important; }
+.core-top-bar { z-index: 25 !important; }
