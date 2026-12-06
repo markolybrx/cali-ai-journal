@@ -495,7 +495,7 @@ xml = xml.replace(/<service\b([^>]*[^/])>([\s\S]*?)(?=<(?:service|receiver|activ
 });
 // Strict XML balance guard for <service>, <receiver>, <activity>, <application>
 for (const tag of ["service", "receiver", "activity", "application"]) {
-  const openRe = new RegExp("<" + tag + "\\b[^>]*?(?<!/)>", "g");
+  const openRe = new RegExp("<" + tag + "(?=[\\s>])[^>]*?(?<!/)>", "g");
   const closeRe = new RegExp("</" + tag + ">", "g");
   const opens = (xml.match(openRe) || []).length;
   const closes = (xml.match(closeRe) || []).length;
