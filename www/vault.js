@@ -387,7 +387,9 @@
         activeChatId,
           cali_link: (ws.cali_link && typeof ws.cali_link === "object") ? ws.cali_link : undefined,
         scheduled_tasks: Array.isArray(ws.scheduled_tasks) ? ws.scheduled_tasks : [],
-        proactive_card: ws.proactive_card || null
+        proactive_card: ws.proactive_card || null,
+        automations: Array.isArray(ws.automations) ? ws.automations : [],
+        health_telemetry: (ws.health_telemetry && typeof ws.health_telemetry === "object") ? ws.health_telemetry : null
       },
       extended_brains: {
         coo_brain: ext.coo_brain && typeof ext.coo_brain === "object" ? ext.coo_brain : {},
@@ -1068,4 +1070,32 @@
   V.initialize = async function (pass, seed) { return ensureLinkSchema(await prevInit(pass, seed)); };
   V.unlock = async function (pass, env) { return ensureLinkSchema(await prevUnlock(pass, env)); };
   V.seal = async function (opts) { const b = V.getBrain(); if (b) ensureLinkSchema(b); return await prevSeal(opts); };
+})();
+
+(function () {
+  "use strict";
+  const V = window.CaliVault;
+  if (!V) return;
+
+  function ensureV1611Schema(brain) {
+    if (!brain || typeof brain !== "object") return brain;
+    brain.workspace = brain.workspace || {};
+    if (!Array.isArray(brain.workspace.automations)) brain.workspace.automations = [];
+    if (!brain.workspace.health_telemetry || typeof brain.workspace.health_telemetry !== "object") {
+      brain.workspace.health_telemetry = {};
+    }
+    const ht = brain.workspace.health_telemetry;
+    if (!ht.latest || typeof ht.latest !== "object") ht.latest = null;
+    if (!Array.isArray(ht.history)) ht.history = [];
+    if (typeof ht.shareInSos !== "boolean") ht.shareInSos = true;
+    if (typeof ht.showHomeVitals !== "boolean") ht.showHomeVitals = true;
+    return brain;
+  }
+
+  const prevInit = V.initialize.bind(V);
+  const prevUnlock = V.unlock.bind(V);
+  const prevSeal = V.seal.bind(V);
+  V.initialize = async function (pass, seed) { return ensureV1611Schema(await prevInit(pass, seed)); };
+  V.unlock = async function (pass, env) { return ensureV1611Schema(await prevUnlock(pass, env)); };
+  V.seal = async function (opts) { const b = V.getBrain(); if (b) ensureV1611Schema(b); return await prevSeal(opts); };
 })();

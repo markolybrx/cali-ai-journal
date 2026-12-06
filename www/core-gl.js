@@ -45,7 +45,7 @@
   function buildMvp(aspect, rotY, rotX, camZ) {
     const fov = 44 * Math.PI / 180;
     const f = 1.0 / Math.tan(fov * 0.5);
-    const near = 0.1, far = 20.0, nf = 1.0 / (near - far);
+    const near = 0.1, far = 24.0, nf = 1.0 / (near - far);
     const cY = Math.cos(rotY), sY = Math.sin(rotY), cX = Math.cos(rotX), sX = Math.sin(rotX);
     const mv = new Float32Array([
       cY,           sX * sY,       -cX * sY,      0,
@@ -87,6 +87,7 @@
     "uniform float uTime;",
     "uniform float uPulse;",
     "uniform float uDpr;",
+    "uniform float uCamZ;",
     "varying float vAlpha;",
     "varying float vTier;",
     "void main() {",
@@ -101,9 +102,11 @@
     "  }",
     "  vec4 clip = uMvp * vec4(p, 1.0);",
     "  gl_Position = clip;",
-    "  float depth = max(0.38, clip.w);",
-    "  gl_PointSize = clamp((aMeta.x * uDpr * 4.3) / depth, 1.1, 22.0);",
-    "  vAlpha = clamp((1.35 - depth * 0.22) * (0.42 + aMeta.z * 0.36), 0.06, 0.92);",
+    "  float relZ = clip.w - uCamZ;",
+    "  float front = clamp(0.72 - relZ * 0.34, 0.28, 1.0);",
+    "  float sizeScale = 3.25 / max(0.9, uCamZ);",
+    "  gl_PointSize = clamp((aMeta.x * uDpr * (5.2 + sizeScale * 1.1)) / max(0.55, clip.w * 0.32), 1.8, 24.0);",
+    "  vAlpha = clamp(front * (0.52 + aMeta.z * 0.44), 0.20, 1.0);",
     "  vTier = aMeta.z;",
     "}"
   ].join("\n");
@@ -125,13 +128,13 @@
     "  vec2 d = gl_PointCoord - vec2(0.5);",
     "  float r2 = dot(d, d);",
     "  if (r2 > 0.25) discard;",
-    "  float falloff = exp(-r2 * 13.0);",
-    "  float core = exp(-r2 * 38.0);",
-    "  vec3 hotCol = mix(vec3(1.0), uPri * 0.42, uLight);",
-    "  vec3 col = mix(uPri, uHi, clamp(vTier, 0.0, 1.0));",
-    "  float hotMix = vTier > 0.85 ? clamp(0.28 + core * 0.55 + uPulse * 0.28, 0.0, 1.0) : clamp(core * 0.45 + uPulse * 0.25, 0.0, 1.0);",
+    "  float falloff = exp(-r2 * 10.5);",
+    "  float core = exp(-r2 * 32.0);",
+    "  vec3 hotCol = mix(vec3(1.0), uPri * 0.35, uLight);",
+    "  vec3 col = mix(uPri, uHi, clamp(vTier * 1.1, 0.0, 1.0));",
+    "  float hotMix = vTier > 0.85 ? clamp(0.36 + core * 0.58 + uPulse * 0.28, 0.0, 1.0) : clamp(core * 0.52 + uPulse * 0.25, 0.0, 1.0);",
     "  col = mix(col, hotCol, hotMix);",
-    "  float alpha = clamp(falloff * vAlpha * uSoft, 0.0, 0.95);",
+    "  float alpha = clamp(falloff * vAlpha * uSoft, 0.0, 0.96);",
     "  gl_FragColor = vec4(col, alpha);",
     "}"
   ].join("\n");
@@ -140,11 +143,14 @@
     "attribute vec3 aPos;",
     "attribute float aBright;",
     "uniform mat4 uMvp;",
+    "uniform float uCamZ;",
     "varying float vBright;",
     "void main() {",
     "  vec4 clip = uMvp * vec4(aPos, 1.0);",
     "  gl_Position = clip;",
-    "  vBright = aBright * clamp(1.3 - clip.w * 0.22, 0.10, 1.0);",
+    "  float relZ = clip.w - uCamZ;",
+    "  float front = clamp(0.74 - relZ * 0.34, 0.26, 1.0);",
+    "  vBright = aBright * front;",
     "}"
   ].join("\n");
 
@@ -160,8 +166,8 @@
     "uniform float uAlphaScale;",
     "varying float vBright;",
     "void main() {",
-    "  vec3 col = mix(uPri, uHi, clamp(vBright, 0.0, 1.0));",
-    "  gl_FragColor = vec4(col, clamp(vBright * uAlphaScale, 0.03, 0.55));",
+    "  vec3 col = mix(uPri, uHi, clamp(vBright * 1.2, 0.0, 1.0));",
+    "  gl_FragColor = vec4(col, clamp(vBright * uAlphaScale, 0.08, 0.72));",
     "}"
   ].join("\n");
 
@@ -188,21 +194,21 @@
     const pPos = new Float32Array(total * 3);
     const pMeta = new Float32Array(total * 3);
     for (let i = 0; i < coreCount; i++) {
-      const r = 0.04 + Math.pow(seeded(i, 11), 1.45) * 0.31;
+      const r = 0.04 + Math.pow(seeded(i, 11), 1.45) * 0.32;
       const [x, y, z] = fibPoint(i, coreCount, r);
       pPos[i * 3] = x; pPos[i * 3 + 1] = y; pPos[i * 3 + 2] = z;
-      pMeta[i * 3] = 2.2 + (1.0 - r / 0.35) * 2.4;
+      pMeta[i * 3] = 2.3 + (1.0 - r / 0.36) * 2.4;
       pMeta[i * 3 + 1] = seeded(i, 12) * 6.283;
-      pMeta[i * 3 + 2] = 0.88 + (1.0 - r / 0.35) * 0.12;
+      pMeta[i * 3 + 2] = 0.88 + (1.0 - r / 0.36) * 0.12;
     }
     for (let j = 0; j < shellCount; j++) {
       const idx = coreCount + j;
-      const r = 0.65 + seeded(j, 21) * 0.34;
+      const r = 0.66 + seeded(j, 21) * 0.34;
       const [x, y, z] = fibPoint(j, shellCount, r);
       pPos[idx * 3] = x; pPos[idx * 3 + 1] = y; pPos[idx * 3 + 2] = z;
-      pMeta[idx * 3] = 1.5 + seeded(j, 22) * 1.6;
+      pMeta[idx * 3] = 1.65 + seeded(j, 22) * 1.65;
       pMeta[idx * 3 + 1] = seeded(j, 23) * 6.283;
-      pMeta[idx * 3 + 2] = 0.36 + seeded(j, 24) * 0.40;
+      pMeta[idx * 3 + 2] = 0.42 + seeded(j, 24) * 0.40;
     }
 
     const partPosBuf = gl.createBuffer();
@@ -220,14 +226,14 @@
         const a0 = (k / 44) * Math.PI * 2, a1 = ((k + 1) / 44) * Math.PI * 2;
         const x0 = Math.cos(a0) * 0.98, y0 = Math.sin(a0) * 0.98;
         const x1 = Math.cos(a1) * 0.98, y1 = Math.sin(a1) * 0.98;
-        pushSeg(x0 * cY, y0, -x0 * sY, x1 * cY, y1, -x1 * sY, 0.32);
+        pushSeg(x0 * cY, y0, -x0 * sY, x1 * cY, y1, -x1 * sY, 0.42);
       }
     }
     [-0.55, 0, 0.55].forEach((lat) => {
       const rad = Math.sqrt(Math.max(0.05, 0.98 * 0.98 - lat * lat));
       for (let k = 0; k < 44; k++) {
         const a0 = (k / 44) * Math.PI * 2, a1 = ((k + 1) / 44) * Math.PI * 2;
-        pushSeg(Math.cos(a0) * rad, lat, Math.sin(a0) * rad, Math.cos(a1) * rad, lat, Math.sin(a1) * rad, lat === 0 ? 0.50 : 0.25);
+        pushSeg(Math.cos(a0) * rad, lat, Math.sin(a0) * rad, Math.cos(a1) * rad, lat, Math.sin(a1) * rad, lat === 0 ? 0.62 : 0.34);
       }
     });
 
@@ -321,7 +327,8 @@
       const t = Number(o.time || 0);
       inst.rotY = t * 0.28 + ptrX * 1.4;
       const rotX = 0.26 + ptrY * 0.9;
-      const mvp = buildMvp(W / H, inst.rotY, rotX, 2.95);
+      const camZ = 2.95;
+      const mvp = buildMvp(W / H, inst.rotY, rotX, camZ);
 
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
@@ -338,10 +345,11 @@
       const lb = gl.getAttribLocation(inst.lineProg, "aBright");
       gl.enableVertexAttribArray(lb); gl.vertexAttribPointer(lb, 1, gl.FLOAT, false, 0, 0);
       gl.uniformMatrix4fv(gl.getUniformLocation(inst.lineProg, "uMvp"), false, mvp);
+      gl.uniform1f(gl.getUniformLocation(inst.lineProg, "uCamZ"), camZ);
       gl.uniform3fv(gl.getUniformLocation(inst.lineProg, "uPri"), priRgb);
       gl.uniform3fv(gl.getUniformLocation(inst.lineProg, "uHi"), hiRgb);
       gl.uniform1f(gl.getUniformLocation(inst.lineProg, "uLight"), isLight ? 1.0 : 0.0);
-      gl.uniform1f(gl.getUniformLocation(inst.lineProg, "uAlphaScale"), isLight ? 0.38 : 0.45);
+      gl.uniform1f(gl.getUniformLocation(inst.lineProg, "uAlphaScale"), isLight ? 0.44 : 0.50);
       gl.drawArrays(gl.LINES, 0, inst.geo.lineCount);
 
       gl.useProgram(inst.partProg);
@@ -355,10 +363,11 @@
       gl.uniform1f(gl.getUniformLocation(inst.partProg, "uTime"), t);
       gl.uniform1f(gl.getUniformLocation(inst.partProg, "uPulse"), Math.min(1.4, energy));
       gl.uniform1f(gl.getUniformLocation(inst.partProg, "uDpr"), dpr);
+      gl.uniform1f(gl.getUniformLocation(inst.partProg, "uCamZ"), camZ);
       gl.uniform3fv(gl.getUniformLocation(inst.partProg, "uPri"), priRgb);
       gl.uniform3fv(gl.getUniformLocation(inst.partProg, "uHi"), hiRgb);
       gl.uniform1f(gl.getUniformLocation(inst.partProg, "uLight"), isLight ? 1.0 : 0.0);
-      gl.uniform1f(gl.getUniformLocation(inst.partProg, "uSoft"), isLight ? 0.65 : 0.78);
+      gl.uniform1f(gl.getUniformLocation(inst.partProg, "uSoft"), isLight ? 0.72 : 0.85);
       gl.drawArrays(gl.POINTS, 0, inst.geo.total);
       return true;
     },
@@ -526,6 +535,7 @@
       const uPTime = gl.getUniformLocation(partProg, "uTime");
       const uPPulse = gl.getUniformLocation(partProg, "uPulse");
       const uPDpr = gl.getUniformLocation(partProg, "uDpr");
+      const uPCamZ = gl.getUniformLocation(partProg, "uCamZ");
       const uPPri = gl.getUniformLocation(partProg, "uPri");
       const uPHi = gl.getUniformLocation(partProg, "uHi");
       const uPLight = gl.getUniformLocation(partProg, "uLight");
@@ -534,6 +544,7 @@
       const locLPos = gl.getAttribLocation(lineProg, "aPos");
       const locLBri = gl.getAttribLocation(lineProg, "aBright");
       const uLMvp = gl.getUniformLocation(lineProg, "uMvp");
+      const uLCamZ = gl.getUniformLocation(lineProg, "uCamZ");
       const uLPri = gl.getUniformLocation(lineProg, "uPri");
       const uLHi = gl.getUniformLocation(lineProg, "uHi");
       const uLLight = gl.getUniformLocation(lineProg, "uLight");
@@ -564,8 +575,10 @@
           const bgRgb = hexRgb01(bgHex);
           const priRgb = hexRgb01(pal.pri || "#5B46C6");
           const hiRgb = hexRgb01(pal.hi || "#8B7CF6");
-          const camZ = 3.25 / Math.max(0.5, st.zoom);
-          const mvp = buildMvp(W / H, st.rotY, st.rotX, camZ);
+          const aspect = W / H;
+          const baseCamZ = aspect < 0.78 ? 3.55 : 3.2;
+          const camZ = baseCamZ / Math.max(0.5, st.zoom);
+          const mvp = buildMvp(aspect, st.rotY, st.rotX, camZ);
 
           gl.clearColor(bgRgb[0], bgRgb[1], bgRgb[2], 1.0);
           gl.clear(gl.COLOR_BUFFER_BIT);
@@ -580,10 +593,11 @@
           gl.bindBuffer(gl.ARRAY_BUFFER, geo.lineBriBuf);
           gl.enableVertexAttribArray(locLBri); gl.vertexAttribPointer(locLBri, 1, gl.FLOAT, false, 0, 0);
           gl.uniformMatrix4fv(uLMvp, false, mvp);
+          gl.uniform1f(uLCamZ, camZ);
           gl.uniform3fv(uLPri, priRgb);
           gl.uniform3fv(uLHi, hiRgb);
           gl.uniform1f(uLLight, isLight ? 1.0 : 0.0);
-          gl.uniform1f(uLAlpha, isLight ? 0.18 : 0.22);
+          gl.uniform1f(uLAlpha, isLight ? 0.36 : 0.42);
           gl.drawArrays(gl.LINES, 0, geo.lineCount);
 
           gl.useProgram(partProg);
@@ -595,10 +609,11 @@
           gl.uniform1f(uPTime, animT);
           gl.uniform1f(uPPulse, st.pulse);
           gl.uniform1f(uPDpr, dpr);
+          gl.uniform1f(uPCamZ, camZ);
           gl.uniform3fv(uPPri, priRgb);
           gl.uniform3fv(uPHi, hiRgb);
           gl.uniform1f(uPLight, isLight ? 1.0 : 0.0);
-          gl.uniform1f(uPSoft, isLight ? 0.26 : 0.34);
+          gl.uniform1f(uPSoft, isLight ? 0.62 : 0.72);
           gl.drawArrays(gl.POINTS, 0, geo.total);
 
           hudCtx.clearRect(0, 0, W, H);
@@ -606,17 +621,17 @@
 
           const centerSp = project3D(0, 0, 0, mvp, W, H);
           if (centerSp) {
-            const coreR = Math.min(W, H) * (0.17 + st.pulse * 0.04) * Math.min(1.2, st.zoom);
+            const coreR = Math.min(W, H) * (0.19 + st.pulse * 0.05) * Math.min(1.25, st.zoom);
             const g = hudCtx.createRadialGradient(centerSp.x, centerSp.y, 2, centerSp.x, centerSp.y, coreR);
-            g.addColorStop(0, rgbaHex(isLight ? pal.pri : pal.hi, isLight ? 0.18 : 0.26));
-            g.addColorStop(0.5, rgbaHex(pal.pri, isLight ? 0.07 : 0.10));
+            g.addColorStop(0, rgbaHex(isLight ? pal.pri : "#FFFFFF", isLight ? 0.28 : 0.40));
+            g.addColorStop(0.42, rgbaHex(pal.hi, isLight ? 0.14 : 0.22));
             g.addColorStop(1, "rgba(0,0,0,0)");
             hudCtx.fillStyle = g;
             hudCtx.beginPath(); hudCtx.arc(centerSp.x, centerSp.y, coreR, 0, Math.PI * 2); hudCtx.fill();
           }
 
           const pad = 12;
-          hudCtx.strokeStyle = rgbaHex(pal.hi, isLight ? 0.20 : 0.16);
+          hudCtx.strokeStyle = rgbaHex(pal.hi, isLight ? 0.24 : 0.20);
           hudCtx.lineWidth = 1;
           hudCtx.beginPath();
           hudCtx.moveTo(pad, pad + 11); hudCtx.lineTo(pad, pad); hudCtx.lineTo(pad + 11, pad);
@@ -645,7 +660,7 @@
               focusLinks.forEach((lid) => {
                 const dstE = projMap.get(lid);
                 if (!dstE) return;
-                hudCtx.strokeStyle = rgbaHex(isLight ? pal.pri : "#FFFFFF", 0.72);
+                hudCtx.strokeStyle = rgbaHex(isLight ? pal.pri : "#FFFFFF", 0.78);
                 hudCtx.lineWidth = 1.4;
                 hudCtx.beginPath(); hudCtx.moveTo(srcE.sp.x, srcE.sp.y); hudCtx.lineTo(dstE.sp.x, dstE.sp.y); hudCtx.stroke();
               });
@@ -660,19 +675,20 @@
             const isFocus = st.selectedId === n.id;
             const isLinked = st.selectedId && focusLinks.has(n.id);
             const dimmed = Boolean(st.selectedId) && !isFocus && !isLinked;
-            const depthF = Math.max(0.36, Math.min(1.0, (4.3 - sp.w) / 2.0));
+            const relZ = sp.w - camZ;
+            const depthF = Math.max(0.32, Math.min(1.0, 0.72 - relZ * 0.36));
             const alpha = dimmed ? 0.16 : (isFocus ? 1.0 : Math.min(1.0, depthF + 0.16));
-            const rad = (isFocus ? 7.6 : 5.4) * (0.82 + depthF * 0.28);
+            const rad = (isFocus ? 6.8 : 4.6) * (0.82 + depthF * 0.24);
 
-            const haloR = rad * (isFocus ? 3.4 : 2.8);
-            const ng = hudCtx.createRadialGradient(sp.x, sp.y, rad * 0.3, sp.x, sp.y, haloR);
+            const haloR = rad * (isFocus ? 3.2 : 2.5);
+            const ng = hudCtx.createRadialGradient(sp.x, sp.y, rad * 0.25, sp.x, sp.y, haloR);
             if (isLight) {
-              ng.addColorStop(0, rgbaHex(pal.pri, alpha * 0.55));
-              ng.addColorStop(0.55, rgbaHex(pal.hi, alpha * 0.22));
+              ng.addColorStop(0, rgbaHex(pal.pri, alpha * 0.50));
+              ng.addColorStop(0.55, rgbaHex(pal.hi, alpha * 0.20));
               ng.addColorStop(1, "rgba(0,0,0,0)");
             } else {
-              ng.addColorStop(0, rgbaHex("#FFFFFF", alpha * 0.92));
-              ng.addColorStop(0.38, rgbaHex(pal.hi, alpha * 0.62));
+              ng.addColorStop(0, rgbaHex("#FFFFFF", alpha * 0.90));
+              ng.addColorStop(0.42, rgbaHex(pal.hi, alpha * 0.56));
               ng.addColorStop(1, "rgba(0,0,0,0)");
             }
             hudCtx.fillStyle = ng;
@@ -680,30 +696,30 @@
 
             if (isLight) {
               hudCtx.fillStyle = rgbaHex("#FFFFFF", alpha * 0.96);
-              hudCtx.beginPath(); hudCtx.arc(sp.x, sp.y, rad + 2.0, 0, Math.PI * 2); hudCtx.fill();
+              hudCtx.beginPath(); hudCtx.arc(sp.x, sp.y, rad + 1.8, 0, Math.PI * 2); hudCtx.fill();
               hudCtx.fillStyle = rgbaHex(isFocus ? "#14131C" : pal.pri, alpha);
               hudCtx.beginPath(); hudCtx.arc(sp.x, sp.y, rad, 0, Math.PI * 2); hudCtx.fill();
               hudCtx.fillStyle = rgbaHex("#FFFFFF", alpha * 0.9);
-              hudCtx.beginPath(); hudCtx.arc(sp.x - rad * 0.28, sp.y - rad * 0.28, rad * 0.32, 0, Math.PI * 2); hudCtx.fill();
+              hudCtx.beginPath(); hudCtx.arc(sp.x - rad * 0.26, sp.y - rad * 0.26, rad * 0.30, 0, Math.PI * 2); hudCtx.fill();
             } else {
               hudCtx.strokeStyle = rgbaHex(pal.hi, alpha * 0.95);
-              hudCtx.lineWidth = isFocus ? 2.0 : 1.4;
-              hudCtx.beginPath(); hudCtx.arc(sp.x, sp.y, rad + 2.2, 0, Math.PI * 2); hudCtx.stroke();
+              hudCtx.lineWidth = isFocus ? 1.9 : 1.3;
+              hudCtx.beginPath(); hudCtx.arc(sp.x, sp.y, rad + 2.0, 0, Math.PI * 2); hudCtx.stroke();
               hudCtx.fillStyle = rgbaHex("#FFFFFF", alpha);
               hudCtx.beginPath(); hudCtx.arc(sp.x, sp.y, rad, 0, Math.PI * 2); hudCtx.fill();
             }
 
             if (isFocus || isLinked) {
-              drawFuiBrackets(hudCtx, sp.x, sp.y, rad + (isFocus ? 8 : 6), rgbaHex(isLight ? "#14131C" : "#FFFFFF", 0.95), isFocus ? 1.5 : 1.1);
+              drawFuiBrackets(hudCtx, sp.x, sp.y, rad + (isFocus ? 7 : 5), rgbaHex(isLight ? "#14131C" : "#FFFFFF", 0.95), isFocus ? 1.5 : 1.1);
             }
             if (n.scope === "shared") {
               hudCtx.strokeStyle = rgbaHex(isLight ? pal.pri : "#FFFFFF", alpha * 0.9);
               hudCtx.setLineDash([2.5, 2.5]); hudCtx.lineWidth = 1.2;
-              hudCtx.beginPath(); hudCtx.arc(sp.x, sp.y, rad + 5.0, 0, Math.PI * 2); hudCtx.stroke();
+              hudCtx.beginPath(); hudCtx.arc(sp.x, sp.y, rad + 4.6, 0, Math.PI * 2); hudCtx.stroke();
               hudCtx.setLineDash([]);
             }
 
-            const showLbl = isFocus || isLinked || (depthF > 0.48 && !dimmed) || st.zoom > 1.25;
+            const showLbl = isFocus || isLinked || (relZ < 0.22 && !dimmed) || st.zoom > 1.25;
             if (showLbl) {
               const lbl = trunc(n.value || n.key || "Memory", isFocus ? 18 : 13);
               hudCtx.font = (isFocus ? "600 9.5px" : "500 8.5px") + " Poppins, system-ui, sans-serif";

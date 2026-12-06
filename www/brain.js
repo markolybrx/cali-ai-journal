@@ -4373,3 +4373,460 @@
     return res;
   };
 })();
+
+(function () {
+  "use strict";
+  const B = window.CaliBrain;
+  if (!B) return;
+
+  function getPlugins() {
+    return (window.Capacitor && window.Capacitor.Plugins) ? window.Capacitor.Plugins : {};
+  }
+
+  function uid(prefix) {
+    return prefix + "_" + Math.random().toString(36).slice(2, 10);
+  }
+
+  function getFirstWorkerKey(brain) {
+    if (!brain || !brain.keys || !Array.isArray(brain.keys.pool)) return "";
+    const k0 = String(brain.keys.K0 || "").trim();
+    return brain.keys.pool.map((k) => String(k || "").trim()).find((k) => k && k !== k0) || "";
+  }
+
+  async function callAutoModel(brain, prompt, allowPrimaryFallback) {
+    const key = allowPrimaryFallback
+      ? (getFirstWorkerKey(brain) || String((brain && brain.keys && brain.keys.K0) || "").trim())
+      : getFirstWorkerKey(brain);
+    if (!key) return "";
+    const mod = (brain && brain.profile && brain.profile.models) || {};
+    const model = mod.chatSecondary || mod.chatPrimary || "gemini-2.5-flash-lite";
+    const ctrl = new AbortController();
+    const tm = setTimeout(() => ctrl.abort(), 16000);
+    try {
+      const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: String(prompt) }] }],
+          generationConfig: { temperature: 0.25, maxOutputTokens: 320 }
+        }),
+        signal: ctrl.signal
+      });
+      clearTimeout(tm);
+      if (!res.ok) return "";
+      const d = await res.json();
+      return String(d?.candidates?.[0]?.content?.parts?.[0]?.text || "").replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, "").trim();
+    } catch {
+      clearTimeout(tm);
+      return "";
+    }
+  }
+
+  B.syncAutomationsToNative = async function () {
+    const b = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    const { CaliNative } = getPlugins();
+    if (!b || !CaliNative || !CaliNative.syncAutomationsBackground) return { ok: false };
+    const list = Array.isArray(b.workspace.automations) ? b.workspace.automations.filter((a) => a && a.enabled) : [];
+    const payload = {
+      workerKey: getFirstWorkerKey(b),
+      workerModel: (b.profile && b.profile.models && (b.profile.models.chatSecondary || b.profile.models.chatPrimary)) || "gemini-2.5-flash-lite",
+      automations: list.map((a) => ({
+        id: a.id,
+        name: a.name,
+        enabled: true,
+        intervalMinutes: Number(a.intervalMinutes) || 60,
+        startHr: Number.isFinite(Number(a.startHr)) ? Number(a.startHr) : 6,
+        endHr: Number.isFinite(Number(a.endHr)) ? Number(a.endHr) : 23,
+        query: a.query || a.name,
+        usePartner: Boolean(a.usePartner),
+        useWeather: Boolean(a.useWeather)
+      }))
+    };
+    try {
+      return await CaliNative.syncAutomationsBackground({ enabled: list.length > 0, configJson: JSON.stringify(payload) });
+    } catch { return { ok: false }; }
+  };
+
+  B.pullBackgroundAutomationReports = async function () {
+    const b = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    const { CaliNative } = getPlugins();
+    if (!b || !CaliNative || !CaliNative.consumeAutomationReports) return 0;
+    try {
+      const r = await CaliNative.consumeAutomationReports();
+      const arr = JSON.parse((r && r.reportsJson) || "[]");
+      if (!Array.isArray(arr) || !arr.length) return 0;
+      const list = Array.isArray(b.workspace.automations) ? b.workspace.automations : [];
+      for (const rep of arr) {
+        if (!rep || !rep.summary) continue;
+        const target = list.find((a) => a.id === rep.id);
+        const tsIso = new Date(rep.at || Date.now()).toISOString();
+        if (target) {
+          target.lastRunAt = tsIso;
+          target.lastSummary = String(rep.summary).slice(0, 320);
+          target.runHistory = Array.isArray(target.runHistory) ? target.runHistory : [];
+          target.runHistory.unshift({ at: tsIso, summary: target.lastSummary, source: "background" });
+          target.runHistory = target.runHistory.slice(0, 12);
+        }
+        b.workspace.proactive_card = {
+          id: uid("autrep"),
+          category: "automation",
+          title: String(rep.name || "Automation Report").slice(0, 80),
+          body: String(rep.summary).slice(0, 220),
+          action_label: "Open Chat",
+          action_prompt: "Review latest report from " + String(rep.name || "my tracker"),
+          created_at: tsIso
+        };
+      }
+      await window.CaliVault.seal({ skipDiskSync: true });
+      return arr.length;
+    } catch { return 0; }
+  };
+
+  B.addAutomation = async function (input) {
+    const b = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    if (!b) throw new Error("Unlock Cali first.");
+    const a = input || {};
+    const interval = Math.max(15, Math.min(1440, parseInt(a.intervalMinutes, 10) || 60));
+    const item = {
+      id: uid("auto"),
+      name: String(a.name || a.query || "Hourly Tracker").trim().slice(0, 64),
+      query: String(a.query || a.name || "").trim().slice(0, 220),
+      intervalMinutes: interval,
+      startHr: Number.isFinite(Number(a.startHr)) ? Number(a.startHr) : 6,
+      endHr: Number.isFinite(Number(a.endHr)) ? Number(a.endHr) : 23,
+      usePartner: Boolean(a.usePartner),
+      useWeather: a.useWeather !== false,
+      useHealth: Boolean(a.useHealth),
+      enabled: true,
+      lastRunAt: null,
+      lastSummary: "",
+      runHistory: [],
+      createdAt: new Date().toISOString()
+    };
+    b.workspace.automations = Array.isArray(b.workspace.automations) ? b.workspace.automations : [];
+    b.workspace.automations.unshift(item);
+    await window.CaliVault.seal();
+    await B.syncAutomationsToNative();
+    return item;
+  };
+
+  B.runAutomationNow = async function (autoId, opts) {
+    const o = opts || {};
+    const b = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    if (!b) throw new Error("Unlock Cali first.");
+    const list = Array.isArray(b.workspace.automations) ? b.workspace.automations : [];
+    const auto = list.find((x) => x.id === autoId) || list[0];
+    if (!auto) throw new Error("Automation not found.");
+    if (navigator.onLine === false) throw new Error("Offline: cannot run live check.");
+
+    let partnerText = "";
+    let partnerPlace = "";
+    if (auto.usePartner && window.CaliLink && window.CaliLink.isPaired()) {
+      await window.CaliLink.pullUpdates().catch(() => {});
+      const ps = window.CaliLink.getPartnerStatusSummary();
+      if (ps && ps.paired) {
+        partnerPlace = ps.exact_address || ps.place || "";
+        partnerText = ps.partnerName + " is " + ps.label + (partnerPlace ? (" (" + partnerPlace + ")") : "") + (ps.battery_pct !== null ? (", " + ps.battery_pct + "% battery") : "");
+      }
+    }
+
+    let weatherText = "";
+    if (auto.useWeather && B.fetchWeatherAndCalamity) {
+      const wx = await B.fetchWeatherAndCalamity(b.profile.location || {}).catch(() => null);
+      if (wx && wx.weather) {
+        weatherText = wx.weather.location + ": " + wx.weather.temp + "C " + wx.weather.status + (wx.calamity && wx.calamity.active ? (" | Alert: " + wx.calamity.headline) : "");
+      }
+    }
+
+    let healthText = "";
+    if (auto.useHealth) {
+      const hs = B.getHealthSummary ? B.getHealthSummary() : null;
+      if (hs && hs.hasData) healthText = hs.brief;
+    }
+
+    const effectiveQuery = String(auto.query || auto.name || "").replace(/\{partner_area\}/gi, partnerPlace).trim();
+    let webSnippets = "";
+    if (effectiveQuery && B.performWebSearch) {
+      const sr = await B.performWebSearch(effectiveQuery).catch(() => null);
+      if (sr && Array.isArray(sr.results) && sr.results.length) {
+        webSnippets = sr.results.slice(0, 4).map((r) => "- " + r.title + ": " + String(r.snippet || "").slice(0, 140)).join("\n");
+      }
+    }
+
+    const langRule = B.getLanguageGuidance ? B.getLanguageGuidance(b) : "Respond in English.";
+    const prompt = [
+      "You are Cali delivering a factual automated tracker report (2-3 crisp sentences, zero emojis, never invent facts).",
+      langRule,
+      "Tracker: " + auto.name,
+      "Query: " + effectiveQuery,
+      partnerText ? ("Partner Status: " + partnerText) : "",
+      weatherText ? ("Weather: " + weatherText) : "",
+      healthText ? ("Health Vitals: " + healthText) : "",
+      webSnippets ? ("Live Web Results:\n" + webSnippets) : "Live Web Results: none returned."
+    ].filter(Boolean).join("\n");
+
+    let summary = await callAutoModel(b, prompt, Boolean(o.manual));
+    if (!summary) {
+      summary = [partnerText, weatherText, healthText, webSnippets ? webSnippets.split("\n")[0] : ""].filter(Boolean).join(" | ") || ("Checked " + auto.name + " — no urgent updates.");
+    }
+
+    const nowIso = new Date().toISOString();
+    auto.lastRunAt = nowIso;
+    auto.lastSummary = summary.slice(0, 360);
+    auto.runHistory = Array.isArray(auto.runHistory) ? auto.runHistory : [];
+    auto.runHistory.unshift({ at: nowIso, summary: auto.lastSummary, source: o.manual ? "manual" : "scheduled" });
+    auto.runHistory = auto.runHistory.slice(0, 12);
+    b.workspace.proactive_card = {
+      id: uid("aut"),
+      category: "automation",
+      title: auto.name,
+      body: auto.lastSummary.slice(0, 220),
+      action_label: "Open Chat",
+      action_prompt: "Give me more details on: " + auto.name,
+      created_at: nowIso
+    };
+    await window.CaliVault.seal({ skipDiskSync: true });
+    if (B.showLocalNotification) {
+      B.showLocalNotification({ title: auto.name, body: auto.lastSummary.slice(0, 180) }).catch(() => {});
+    }
+    return { ok: true, id: auto.id, name: auto.name, summary: auto.lastSummary, at: nowIso };
+  };
+
+  B.evaluateDueAutomations = async function (opts) {
+    const o = opts || {};
+    const b = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    if (!b || navigator.onLine === false) return [];
+    const list = Array.isArray(b.workspace.automations) ? b.workspace.automations : [];
+    if (!list.length) return [];
+    const nowMs = Date.now();
+    const hr = new Date().getHours();
+    const ran = [];
+    for (const a of list) {
+      if (!a || !a.enabled) continue;
+      if (!o.force && (hr < (a.startHr ?? 6) || hr > (a.endHr ?? 23))) continue;
+      const intervalMs = Math.max(15, Number(a.intervalMinutes) || 60) * 60000;
+      const lastMs = a.lastRunAt ? new Date(a.lastRunAt).getTime() : 0;
+      if (!o.force && lastMs && (nowMs - lastMs) < intervalMs) continue;
+      try {
+        const r = await B.runAutomationNow(a.id, { manual: Boolean(o.force) });
+        if (r && r.ok) ran.push(r);
+      } catch {}
+    }
+    return ran;
+  };
+
+  B.ingestHealthTelemetry = async function (rawInput) {
+    const b = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    if (!b) throw new Error("Unlock Cali first.");
+    const d = rawInput || {};
+    const num = (v) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.round(n * 10) / 10 : null; };
+    const snap = {
+      hr: num(d.hr ?? d.heartRate ?? d.bpm),
+      rhr: num(d.rhr ?? d.restingHr),
+      spo2: num(d.spo2 ?? d.oxygen),
+      hrv: num(d.hrv),
+      steps: num(d.steps),
+      sleepMin: num(d.sleepMin ?? d.sleep_min ?? (d.sleepHours ? Number(d.sleepHours) * 60 : null)),
+      deepMin: num(d.deepMin ?? d.deep_min),
+      remMin: num(d.remMin ?? d.rem_min),
+      kcal: num(d.kcal ?? d.activeEnergy),
+      workout: String(d.workout || "").trim().slice(0, 60),
+      source: String(d.source || "wearable").trim().slice(0, 40),
+      updatedAt: new Date().toISOString()
+    };
+    const ht = b.workspace.health_telemetry || { latest: null, history: [], shareInSos: true, showHomeVitals: true };
+    const prev = ht.latest || {};
+    ht.latest = {
+      hr: snap.hr !== null ? snap.hr : (prev.hr ?? null),
+      rhr: snap.rhr !== null ? snap.rhr : (prev.rhr ?? null),
+      spo2: snap.spo2 !== null ? snap.spo2 : (prev.spo2 ?? null),
+      hrv: snap.hrv !== null ? snap.hrv : (prev.hrv ?? null),
+      steps: snap.steps !== null ? snap.steps : (prev.steps ?? null),
+      sleepMin: snap.sleepMin !== null ? snap.sleepMin : (prev.sleepMin ?? null),
+      deepMin: snap.deepMin !== null ? snap.deepMin : (prev.deepMin ?? null),
+      remMin: snap.remMin !== null ? snap.remMin : (prev.remMin ?? null),
+      kcal: snap.kcal !== null ? snap.kcal : (prev.kcal ?? null),
+      workout: snap.workout || prev.workout || "",
+      source: snap.source,
+      updatedAt: snap.updatedAt
+    };
+    ht.history = Array.isArray(ht.history) ? ht.history : [];
+    ht.history.unshift(ht.latest);
+    ht.history = ht.history.slice(0, 48);
+    b.workspace.health_telemetry = ht;
+    await window.CaliVault.seal();
+    return { ok: true, latest: ht.latest };
+  };
+
+  B.parseHealthDeepLink = function (rawUrl) {
+    try {
+      const u = new URL(String(rawUrl || "").replace(/^cali:/i, "https://cali.local/"));
+      const p = u.searchParams;
+      const b64 = p.get("data");
+      if (b64) {
+        const norm = b64.replace(/-/g, "+").replace(/_/g, "/");
+        return JSON.parse(decodeURIComponent(escape(atob(norm))));
+      }
+      const out = { source: p.get("source") || "shortcuts" };
+      for (const k of ["hr", "rhr", "spo2", "hrv", "steps", "sleep_min", "sleepMin", "sleepHours", "deep_min", "rem_min", "kcal", "workout"]) {
+        if (p.has(k) && p.get(k) !== "") out[k] = p.get(k);
+      }
+      return out;
+    } catch { return null; }
+  };
+
+  B.getHealthSummary = function () {
+    const b = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    const ht = b && b.workspace && b.workspace.health_telemetry;
+    const l = ht && ht.latest;
+    if (!l) return { hasData: false, brief: "No wearable vitals synced yet." };
+    const parts = [];
+    if (l.hr !== null) parts.push("HR " + l.hr + " bpm");
+    if (l.rhr !== null) parts.push("Resting " + l.rhr + " bpm");
+    if (l.spo2 !== null) parts.push("SpO2 " + l.spo2 + "%");
+    if (l.hrv !== null) parts.push("HRV " + l.hrv + " ms");
+    if (l.sleepMin !== null) parts.push("Sleep " + (l.sleepMin / 60).toFixed(1) + "h");
+    if (l.steps !== null) parts.push(Math.round(l.steps) + " steps");
+    if (l.kcal !== null) parts.push(Math.round(l.kcal) + " kcal");
+    if (l.workout) parts.push("Workout: " + l.workout);
+    return { hasData: parts.length > 0, latest: l, brief: parts.join(" • "), updatedAt: l.updatedAt };
+  };
+
+  if (Array.isArray(B.LIVE_VOICE_TOOLS) && B.LIVE_VOICE_TOOLS[0] && Array.isArray(B.LIVE_VOICE_TOOLS[0].functionDeclarations)) {
+    const decls = B.LIVE_VOICE_TOOLS[0].functionDeclarations;
+    const v1611Tools = [
+      { name: "create_automation", description: "Create a real recurring background automation/tracker (every 15m, 30m, 1h, 2h, 6h, or daily) that fetches live web news, weather, partner area, or health metrics and sends a notification report. ALWAYS call this tool when asked to track/monitor something periodically.", parameters: { type: "OBJECT", properties: { name: { type: "STRING" }, query: { type: "STRING" }, intervalMinutes: { type: "NUMBER" }, usePartner: { type: "BOOLEAN" }, useWeather: { type: "BOOLEAN" }, useHealth: { type: "BOOLEAN" } }, required: ["name", "query", "intervalMinutes"] } },
+      { name: "list_automations", description: "List all active recurring automations and their last run summaries.", parameters: { type: "OBJECT", properties: {} } },
+      { name: "run_automation", description: "Run a saved automation tracker immediately and return its live report.", parameters: { type: "OBJECT", properties: { name_or_id: { type: "STRING" } } } },
+      { name: "get_health_telemetry", description: "Read the owner's synced smartwatch biometrics (heart rate, resting HR, SpO2, HRV, sleep, steps, workouts).", parameters: { type: "OBJECT", properties: {} } },
+      { name: "log_health_snapshot", description: "Log a manual biometric reading (heart rate, SpO2, sleep hours, steps, or workout) into the encrypted health ledger.", parameters: { type: "OBJECT", properties: { hr: { type: "NUMBER" }, spo2: { type: "NUMBER" }, sleepHours: { type: "NUMBER" }, steps: { type: "NUMBER" }, workout: { type: "STRING" } } } }
+    ];
+    for (const d of v1611Tools) {
+      if (!decls.some((x) => x.name === d.name)) decls.push(d);
+    }
+  }
+
+  const prevExecV1611 = B.executeVoiceTool.bind(B);
+  B.executeVoiceTool = async function (name, args) {
+    const a = args || {};
+    if (name === "create_automation") {
+      const item = await B.addAutomation(a);
+      return { result: { ok: true, automation: item, visible_in: "Settings -> Privacy -> Automations & Trackers" }, mutated: true, label: "Created tracker: " + item.name };
+    }
+    if (name === "list_automations") {
+      const b = window.CaliVault.getBrain();
+      const list = (b && b.workspace && Array.isArray(b.workspace.automations)) ? b.workspace.automations : [];
+      return { result: { ok: true, count: list.length, automations: list.map((x) => ({ id: x.id, name: x.name, intervalMinutes: x.intervalMinutes, enabled: x.enabled, lastRunAt: x.lastRunAt, lastSummary: x.lastSummary })) }, mutated: false, label: "Checked automations" };
+    }
+    if (name === "run_automation") {
+      const b = window.CaliVault.getBrain();
+      const q = String(a.name_or_id || "").toLowerCase();
+      const list = (b && b.workspace && Array.isArray(b.workspace.automations)) ? b.workspace.automations : [];
+      const hit = list.find((x) => x.id === a.name_or_id || x.name.toLowerCase().includes(q)) || list[0];
+      if (!hit) return { result: { ok: false, error: "No matching automation found." }, mutated: false };
+      const r = await B.runAutomationNow(hit.id, { manual: true });
+      return { result: r, mutated: true, label: "Ran " + hit.name };
+    }
+    if (name === "get_health_telemetry") {
+      return { result: B.getHealthSummary(), mutated: false, label: "Read health vitals" };
+    }
+    if (name === "log_health_snapshot") {
+      const r = await B.ingestHealthTelemetry(Object.assign({ source: "manual" }, a));
+      return { result: r, mutated: true, label: "Saved health vitals" };
+    }
+    return await prevExecV1611(name, a);
+  };
+
+  const origBuildCtxV1611 = B.buildUnifiedContext;
+  if (typeof origBuildCtxV1611 === "function") {
+    B.buildUnifiedContext = function (brain, queryText, opts) {
+      const base = origBuildCtxV1611(brain, queryText, opts);
+      const extras = [];
+      const hs = B.getHealthSummary();
+      if (hs && hs.hasData) {
+        extras.push("<health_telemetry>" + JSON.stringify(hs.latest) + "</health_telemetry>");
+      }
+      const autos = (brain && brain.workspace && Array.isArray(brain.workspace.automations)) ? brain.workspace.automations : [];
+      if (autos.length) {
+        extras.push("<active_automations>" + JSON.stringify(autos.slice(0, 8).map((x) => ({ id: x.id, name: x.name, intervalMinutes: x.intervalMinutes, enabled: x.enabled, lastRunAt: x.lastRunAt }))) + "</active_automations>");
+      }
+      if (extras.length) base.xml = (base.xml ? (base.xml + "\n") : "") + extras.join("\n");
+      return base;
+    };
+  }
+
+  const prevChatV1611 = B.runChatTurn.bind(B);
+  const HALLUCINATED_SCHEDULE_RX = /\b(telemetry scheduling confirmed|background routine is locked in|persistent core telemetry|system kernel level|background telemetry daemon|i('ve| have) (scheduled|locked in|activated|set up) (a |an )?(hourly|recurring|background|automated) (tracker|routine|sweep|daemon|monitoring)|every hour on the hour, the core will)\b/i;
+
+  B.runChatTurn = async function (userMessage, opts) {
+    const out = await prevChatV1611(userMessage, opts);
+    const msg = String((out && out.response && out.response.message) || "");
+    const ranCount = Array.isArray(out && out.executed) ? out.executed.length : 0;
+    if (ranCount === 0 && HALLUCINATED_SCHEDULE_RX.test(msg)) {
+      out.response.message = "Hold on — I caught myself before making a false claim: I have not actually saved or scheduled an automated tracker yet because no automation tool ran on this turn. Tell me the exact topic and interval (e.g. every 1 hour) and I will create a real tracker you can inspect in Settings -> Privacy -> Automations & Trackers.";
+    }
+    return out;
+  };
+
+  function isNewerSemverV1611(cur, latest) {
+    const a = String(cur || "0.0.0").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+    const b = String(latest || "0.0.0").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+    for (let i = 0; i < 3; i++) {
+      if ((b[i] || 0) > (a[i] || 0)) return true;
+      if ((b[i] || 0) < (a[i] || 0)) return false;
+    }
+    return false;
+  }
+
+  const prevCheckUpd = B.checkHybridUpdate;
+  B.checkHybridUpdate = async function (curVer) {
+    const out = prevCheckUpd ? await prevCheckUpd(curVer) : { ok: true, hasUpdate: false };
+    const brain = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    const cap = window.Capacitor || {};
+    const isIosPlat = (typeof cap.getPlatform === "function" && cap.getPlatform() === "ios") || /iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const ghToken = (brain && brain.keys && ((brain.keys.gistSync && brain.keys.gistSync.token) || brain.keys.github_pat)) || "";
+    const repoSlug = (brain && brain.profile && brain.profile.prefs && brain.profile.prefs.releaseRepo) || "";
+    const nativeCur = String(window.CALI_NATIVE_VERSION || curVer || "1.6.11").replace(/^v/i, "");
+    if (repoSlug && /^[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+$/.test(repoSlug)) {
+      try {
+        const headers = { Accept: "application/vnd.github+json" };
+        if (ghToken && String(ghToken).trim()) headers["Authorization"] = "Bearer " + String(ghToken).trim();
+        const r = await fetch("https://api.github.com/repos/" + repoSlug + "/releases?per_page=10", { headers });
+        if (r.ok) {
+          const list = await r.json();
+          const extRx = isIosPlat ? /\.ipa$/i : /\.apk$/i;
+          const platPrefix = isIosPlat ? /^ios-v/i : /^android-v/i;
+          const matchRel = Array.isArray(list) ? list.find((rel) => Array.isArray(rel.assets) && rel.assets.some((as) => extRx.test(as.name || ""))) : null;
+          if (matchRel) {
+            const relVer = String(matchRel.tag_name || "").replace(platPrefix, "").replace(/^v/i, "");
+            const asset = matchRel.assets.find((as) => extRx.test(as.name || ""));
+            if (asset && isNewerSemverV1611(nativeCur, relVer)) {
+              out.hasNativeUpdate = true;
+              out.hasUpdate = true;
+              out.latestNativeVersion = relVer;
+              if (isNewerSemverV1611(out.latestVersion, relVer)) out.latestVersion = relVer;
+              out.nativeAssetUrl = (ghToken && String(ghToken).trim()) ? asset.url : asset.browser_download_url;
+              out.nativeFilename = asset.name;
+              out.releaseUrl = asset.browser_download_url || matchRel.html_url || "";
+            }
+          }
+        }
+      } catch {}
+    }
+    return out;
+  };
+  B.checkGithubReleaseUpdate = B.checkHybridUpdate;
+
+  const prevDiag = B.generateSanitizedDiagnostics;
+  B.generateSanitizedDiagnostics = function () {
+    const raw = prevDiag ? JSON.parse(prevDiag()) : {};
+    const b = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    raw.web_version = window.CALI_APP_VERSION || "1.6.11";
+    raw.native_version = window.CALI_NATIVE_VERSION || raw.web_version;
+    if (b && raw.counts) {
+      raw.counts.automations = (b.workspace && Array.isArray(b.workspace.automations)) ? b.workspace.automations.length : 0;
+      raw.counts.health_synced = Boolean(b.workspace && b.workspace.health_telemetry && b.workspace.health_telemetry.latest);
+    }
+    return JSON.stringify(raw, null, 2);
+  };
+})();

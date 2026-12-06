@@ -1,7 +1,7 @@
 {
-  "version": "1.6.10",
-  "nativeVersion": "1.6.10",
-  "updatedAt": "2026-12-06T21:31:02.497Z",
+  "version": "1.6.11",
+  "nativeVersion": "1.6.11",
+  "updatedAt": "2026-12-06T22:55:58.053Z",
   "files": [
     {
       "path": "index.html",
@@ -15,28 +15,28 @@
     },
     {
       "path": "vault.js",
-      "sha256": "a071217a0798abcf6f074c45fee8d2966057d3b8224d59e67db1810ecb58a470",
-      "size": 49220
+      "sha256": "ac555b58a804c5310d4dce8b00dd0f3610b8a99cf1e8726c63ffbd479cf4302e",
+      "size": 50658
     },
     {
       "path": "link.js",
-      "sha256": "3f5b1c37b2d1374adf473a926491b751980dd8b037803786485ee4806865747a",
-      "size": 27006
+      "sha256": "4b6ec922610afb8acd51c31fa9846c9afb1665916a0231528a6fc6d227ff48ce",
+      "size": 27345
     },
     {
       "path": "brain.js",
-      "sha256": "eac1e8670402c927391722fdef4ed1dca227c26c4c123e9b521a125b753d8857",
-      "size": 272951
+      "sha256": "13e561e9a8cbaf8c71102eb6c7d434f2b6d8629dffd287a32fc158304daab4fd",
+      "size": 296958
     },
     {
       "path": "core-gl.js",
-      "sha256": "9482563423deea6208b5742ff5895e67a1c724240be8121cdbc0d1bdc456131e",
-      "size": 33418
+      "sha256": "85de990cf6f78c5b408eaaf1ffccb171a086ec89353b2613ed9ff012f68ba95c",
+      "size": 34191
     },
     {
       "path": "app.js",
-      "sha256": "2bb5ab75b2db8fbe81a9d0b79c89fbcf9656354b80e7ed1e6798ac197f21518e",
-      "size": 226617
+      "sha256": "e193ee686bebcfe634845ae4f97a1e40a2d0413dd37b469365d3aa594da47f80",
+      "size": 241171
     },
     {
       "path": "pcm-worklet.js",
@@ -50,8 +50,8 @@
     },
     {
       "path": "version.json",
-      "sha256": "7bc783345f17d9233c3c8b5f97b04048c0af0b63394abfc47fd99ab3b5f1ea34",
-      "size": 88
+      "sha256": "3dee01b4a3f8a6c42d885a4eb37d4914fd45f0229c117789ef37304a39ca81c8",
+      "size": 107
     },
     {
       "path": "fonts/poppins-400.woff2",

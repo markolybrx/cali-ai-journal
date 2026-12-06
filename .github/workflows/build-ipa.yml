@@ -4,11 +4,10 @@ on:
   push:
     branches: [ main ]
     paths:
-      - 'www/**'
-      - 'tests/**'
-      - 'ios/**'
+      - 'versions/ios.json'
       - 'scripts/patch-ios.mjs'
-      - 'cali-versions.json'
+      - 'ios/**'
+      - 'native-src/ios/**'
       - 'package.json'
       - '.github/workflows/build-ipa.yml'
   workflow_dispatch:
@@ -93,7 +92,7 @@ jobs:
           cp -R build/Build/Products/Release-iphoneos/App.app Payload/App.app
           echo "=== Verify PlugIns/CaliWidgetExtension.appex ==="
           ls -la Payload/App.app/PlugIns || true
-          zip -qry "../../cali-v${{ steps.ver.outputs.ios_version }}.ipa" Payload
+          zip -qry "../../cali-ios-v${{ steps.ver.outputs.ios_version }}.ipa" Payload
       - name: Optional zsign OTA Signing (When P12 Secrets Are Set)
         env:
           IOS_P12_BASE64: ${{ secrets.IOS_P12_BASE64 }}
@@ -108,7 +107,7 @@ jobs:
           if command -v zsign >/dev/null 2>&1; then
             echo "$IOS_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
             echo "$IOS_PROVISION_BASE64" | base64 --decode > "$RUNNER_TEMP/profile.mobileprovision"
-            zsign -k "$RUNNER_TEMP/cert.p12" -p "$IOS_P12_PASSWORD" -m "$RUNNER_TEMP/profile.mobileprovision" -z 9 -o "cali-v${{ steps.ver.outputs.ios_version }}.ipa" "cali-v${{ steps.ver.outputs.ios_version }}.ipa"
+            zsign -k "$RUNNER_TEMP/cert.p12" -p "$IOS_P12_PASSWORD" -m "$RUNNER_TEMP/profile.mobileprovision" -z 9 -o "cali-ios-v${{ steps.ver.outputs.ios_version }}.ipa" "cali-ios-v${{ steps.ver.outputs.ios_version }}.ipa"
           fi
 
 
@@ -116,14 +115,14 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: cali-ios-v${{ steps.ver.outputs.ios_version }}
-          path: cali-v${{ steps.ver.outputs.ios_version }}.ipa
+          path: cali-ios-v${{ steps.ver.outputs.ios_version }}.ipa
           if-no-files-found: error
 
       - name: Attach iOS IPA to GitHub Release (Enables In-App IPA Downloader)
         uses: softprops/action-gh-release@v2
         continue-on-error: true
         with:
-          tag_name: v${{ steps.ver.outputs.ios_version }}
-          name: Cali v${{ steps.ver.outputs.ios_version }}
-          files: cali-v${{ steps.ver.outputs.ios_version }}.ipa
+          tag_name: ios-v${{ steps.ver.outputs.ios_version }}
+          name: Cali iOS v${{ steps.ver.outputs.ios_version }}
+          files: cali-ios-v${{ steps.ver.outputs.ios_version }}.ipa
           make_latest: true

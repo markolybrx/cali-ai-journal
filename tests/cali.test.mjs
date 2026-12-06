@@ -373,3 +373,31 @@ test('v1.6.10 Guardrails: Zero Frontend Comments/SPI/LocalStorage Leaks, Strict 
   assert.equal(patchAndroid.includes('CaliBootReceiver.java'), true, 'Boot-persistent Lock Screen Control Bar receiver must be present');
   assert.equal(patchAndroid.includes('Cali Command Deck (4x1)'), false, 'Widget labels must not hardcode misleading (4x1) size');
 });
+
+test('v1.6.11 Guardrails: 3-Track Standalone Versions, Camera-Relative Core Calibration, Real Hourly Automations, Anti-Hallucination Gate & Band 9 Health Bridge', () => {
+  const vAnd = JSON.parse(fs.readFileSync(path.join(root, 'versions', 'android.json'), 'utf8'));
+  const vIos = JSON.parse(fs.readFileSync(path.join(root, 'versions', 'ios.json'), 'utf8'));
+  const vWeb = JSON.parse(fs.readFileSync(path.join(root, 'versions', 'web.json'), 'utf8'));
+  const coreGl = fs.readFileSync(path.join(root, 'www', 'core-gl.js'), 'utf8');
+  const brain = fs.readFileSync(path.join(root, 'www', 'brain.js'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'www', 'app.js'), 'utf8');
+  const patchAndroid = fs.readFileSync(path.join(root, 'scripts', 'patch-android.mjs'), 'utf8');
+  const patchIos = fs.readFileSync(path.join(root, 'scripts', 'patch-ios.mjs'), 'utf8');
+  const apkWf = fs.readFileSync(path.join(root, '.github', 'workflows', 'build-apk.yml'), 'utf8');
+  const ipaWf = fs.readFileSync(path.join(root, '.github', 'workflows', 'build-ipa.yml'), 'utf8');
+
+  assert.match(vAnd.version, /^\d+\.\d+\.\d+$/);
+  assert.match(vIos.version, /^\d+\.\d+\.\d+$/);
+  assert.match(vWeb.version, /^\d+\.\d+\.\d+$/);
+  assert.equal(apkWf.includes('cali-android-v'), true, 'Android workflow must produce standalone cali-android-v*.apk');
+  assert.equal(ipaWf.includes('cali-ios-v'), true, 'iOS workflow must produce standalone cali-ios-v*.ipa');
+  assert.equal(coreGl.includes('uniform float uCamZ;'), true, 'Core shader must use camera-relative depth (uCamZ)');
+  assert.equal(brain.includes('HALLUCINATED_SCHEDULE_RX'), true, 'Deterministic anti-hallucination gate must be active');
+  assert.equal(brain.includes('create_automation'), true, 'Real hourly create_automation tool must be registered');
+  assert.equal(brain.includes('ingestHealthTelemetry'), true, 'Band 9 health telemetrics ingestion must be present');
+  assert.equal(app.includes('cali://health'), true, 'ESign-safe cali://health deep link must be wired');
+  assert.equal(app.includes('openAutomationsSheet'), true, 'Automations & Trackers UI must be present');
+  assert.equal(app.includes('openHealthSheet'), true, 'Smartwatch Health UI must be present');
+  assert.equal(patchAndroid.includes('CaliAutomationWorker.java'), true, 'Android background CaliAutomationWorker must be present');
+  assert.equal(patchIos.includes('getAppBuildInfo'), true, 'iOS getAppBuildInfo native version bridge must be present');
+});

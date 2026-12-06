@@ -429,11 +429,11 @@
         ? await window.CaliBrain.getNativeTelemetry().catch(() => ({})) : {};
       const lms = Array.isArray(loc.closest_landmarks) ? loc.closest_landmarks.slice(0, 3) : [];
       const lmStr = lms.length ? (" Near: " + lms.map((l) => l.name + " (" + l.distance_m + "m " + l.direction + ")").join(", ")) : "";
-      const summary = (note ? (String(note).trim() + " — ") : "EMERGENCY SOS — ") +
+      const _ht = b && b.workspace && b.workspace.health_telemetry; const _hl = (_ht && _ht.shareInSos !== false && _ht.latest) ? _ht.latest : null; const vitalsStr = _hl ? ([_hl.hr ? ("HR: " + _hl.hr + " bpm") : "", _hl.spo2 ? ("SpO2: " + _hl.spo2 + "%") : ""].filter(Boolean).join(", ")) : ""; const summary = (note ? (String(note).trim() + " — ") : "EMERGENCY SOS — ") +
         "Location: " + (loc.exact_address || loc.label || "GPS unavailable") +
         (Number.isFinite(loc.lat) ? (" (" + loc.lat + ", " + loc.lon + ")") : "") +
         lmStr + " | Motion: " + (loc.motion_state || "unknown") +
-        (typeof tel.batteryPct === "number" ? (" | Battery: " + tel.batteryPct + "%") : "");
+        (typeof tel.batteryPct === "number" ? (" | Battery: " + tel.batteryPct + "%") : "") + (vitalsStr ? (" | Vitals: " + vitalsStr) : "");
 
       await postPacket("sos", {
         id: uid("sos"),

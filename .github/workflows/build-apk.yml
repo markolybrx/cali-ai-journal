@@ -4,11 +4,9 @@ on:
   push:
     branches: [ main ]
     paths:
-      - 'www/**'
-      - 'tests/**'
-      - 'android/**'
+      - 'versions/android.json'
       - 'scripts/patch-android.mjs'
-      - 'cali-versions.json'
+      - 'android/**'
       - 'package.json'
       - '.github/workflows/build-apk.yml'
   workflow_dispatch:
@@ -62,25 +60,25 @@ jobs:
           chmod +x gradlew
           if [ -n "$CALI_KEYSTORE_PATH" ]; then
             ./gradlew assembleRelease --no-daemon
-            cp app/build/outputs/apk/release/app-release.apk "../cali-v${{ steps.ver.outputs.android_version }}.apk"
+            cp app/build/outputs/apk/release/app-release.apk "../cali-android-v${{ steps.ver.outputs.android_version }}.apk"
           else
             ./gradlew assembleDebug --no-daemon
-            cp app/build/outputs/apk/debug/app-debug.apk "../cali-v${{ steps.ver.outputs.android_version }}.apk"
+            cp app/build/outputs/apk/debug/app-debug.apk "../cali-android-v${{ steps.ver.outputs.android_version }}.apk"
           fi
 
       - name: Upload Android APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: cali-android-v${{ steps.ver.outputs.android_version }}
-          path: cali-v${{ steps.ver.outputs.android_version }}.apk
+          path: cali-android-v${{ steps.ver.outputs.android_version }}.apk
           if-no-files-found: error
 
       - name: Publish GitHub Release (Enables In-App Check Updates)
         uses: softprops/action-gh-release@v2
         continue-on-error: true
         with:
-          tag_name: v${{ steps.ver.outputs.android_version }}
-          name: Cali v${{ steps.ver.outputs.android_version }}
+          tag_name: android-v${{ steps.ver.outputs.android_version }}
+          name: Cali Android v${{ steps.ver.outputs.android_version }}
           body: Automated Android APK release for Cali v${{ steps.ver.outputs.android_version }}.
-          files: cali-v${{ steps.ver.outputs.android_version }}.apk
+          files: cali-android-v${{ steps.ver.outputs.android_version }}.apk
           make_latest: true

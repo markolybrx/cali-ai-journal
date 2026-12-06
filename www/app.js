@@ -1,8 +1,9 @@
 (function () {
   "use strict";
   try { ["cali_cached_calendar", "cali_last_greeting", "cali_last_weather", "cali_link_notified_ids"].forEach((k) => localStorage.removeItem(k)); } catch {}
-  const APP_VERSION = "1.6.10";
+  const APP_VERSION = "1.6.11";
   window.CALI_APP_VERSION = APP_VERSION;
+  window.CALI_NATIVE_VERSION = "";
   const $ = (id) => document.getElementById(id);
   const cap = window.Capacitor || {};
   const capPlugins = cap.Plugins || {};
@@ -662,6 +663,9 @@
       '  <div class="flex gap-15"><button id="btn-link-ping" type="button" class="btn btn-sm flex-1">Check In</button><button id="btn-link-sh" type="button" class="btn btn-sm btn-soft flex-1">Shared List (' + ((_linkCfg && Array.isArray(_linkCfg.sharedItems)) ? _linkCfg.sharedItems.filter((x) => !x.deleted && !x.done).length : 0) + ')</button><button id="btn-link-sos" type="button" class="btn btn-sm btn-danger">' + ((_linkCfg && _linkCfg.sosActive) ? "End SOS" : "SOS") + '</button></div>',
       '</section>'
     ].join("") : "";
+    const _hSum = window.CaliBrain && window.CaliBrain.getHealthSummary ? window.CaliBrain.getHealthSummary() : null;
+    const _htCfg = b.workspace && b.workspace.health_telemetry;
+    const healthHomeHtml = (_hSum && _hSum.hasData && (!_htCfg || _htCfg.showHomeVitals !== false)) ? '<section class="card-sm flex items-center justify-between gap-2"><div class="flex items-center gap-2 flex-1" style="min-width:0;"><span class="text-acc shrink-0"><svg class="ic ic-xs" viewBox="0 0 24 24"><path d="M20.4 4.6a5.5 5.5 0 0 0-7.8 0L12 5.2l-.6-.6a5.5 5.5 0 0 0-7.8 7.8l.6.6L12 20.8l7.8-7.8.6-.6a5.5 5.5 0 0 0 0-7.8z"/></svg></span><div class="flex-1" style="min-width:0;"><div style="font-size:0.78rem;font-weight:600;" class="truncate">' + esc(_hSum.brief) + '</div><div class="sub-txt" style="font-size:0.68rem;">Wearable Biometrics</div></div></div><button id="btn-home-health" type="button" class="btn btn-sm btn-soft shrink-0">Vitals</button></section>' : "";
     const decHtml = decs.length ? '<section class="accent-card flex items-center justify-between gap-2"><div class="flex-1"><div class="text-acc" style="font-size:10.5px;font-weight:600;">Suggestion (' + decs.length + ')</div><div style="font-size:12.5px;font-weight:600;" class="truncate">' + esc(decs[0].title) + '</div></div><div class="flex gap-1 shrink-0"><button id="btn-dec-ok" type="button" class="btn btn-sm btn-primary">Approve</button><button id="btn-dec-no" type="button" class="btn btn-sm">Skip</button></div></section>' : "";
     const resHtml = activeJob ? '<button id="btn-jump-res" type="button" class="card w-full flex items-center justify-between gap-2" style="text-align:left;"><div class="flex-1"><div class="text-acc" style="font-size:10.5px;font-weight:600;">Research in Progress</div><div style="font-size:13px;font-weight:600;" class="truncate">' + esc(activeJob.topic) + '</div></div><div class="flex gap-1 shrink-0"><span class="btn btn-sm btn-soft">Open</span><span role="button" tabindex="0" class="btn btn-sm btn-danger" data-del-art="' + esc(a.id) + '">Delete</span></div></button>' : "";
 
@@ -678,7 +682,7 @@
 '      <p class="home-voice-text" style="font-size:16px;font-weight:500;line-height:1.42;margin:0;padding:0 4px;">' + esc(st.greeting || ("Ready whenever you need me" + (b.profile.userName ? ", " + b.profile.userName : "") + ".")) + '</p>',
 '    </section>',
 (!isIos && !isPwa && (st.musicPlaying || st.musicEverActive) ? '<section class="media-card"><div class="flex items-center gap-2" style="min-width:0;"><div style="width:32px;height:32px;border-radius:10px;background:var(--pri-soft);color:var(--hi);display:flex;align-items:center;justify-content:center;flex-shrink:0;"><svg class="ic ic-xs" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div><div class="truncate"><div class="truncate" style="font-size:12.5px;font-weight:600;">' + esc(st.musicTrack || (st.musicPlaying ? "Now Playing" : "Audio Paused")) + '</div><div class="sub-txt truncate" style="font-size:10px;">' + esc(st.musicArtist ? (st.musicArtist + (st.musicVolPct !== null ? (" • " + st.musicVolPct + "%") : "")) : (st.musicPlaying ? "Enable Media Broadcast for song title" : (st.musicVolPct !== null ? ("Paused • Volume " + st.musicVolPct + "%") : "Tap to control audio"))) + '</div></div></div><div class="flex items-center gap-1 shrink-0"><button type="button" data-med="previous" class="btn btn-icon btn-sm" aria-label="Previous"><svg class="ic ic-xs" viewBox="0 0 24 24"><polygon points="18 19 8 12 18 5 18 19"/><line x1="6" y1="19" x2="6" y2="5"/></svg></button><button type="button" data-med="play_pause" class="btn btn-icon btn-primary" aria-label="' + (st.musicPlaying ? "Pause" : "Play") + '">' + (st.musicPlaying ? '<svg class="ic ic-xs" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/></svg>' : '<svg class="ic ic-xs" viewBox="0 0 24 24"><polygon points="7 5 19 12 7 19 7 5"/></svg>') + '</button><button type="button" data-med="next" class="btn btn-icon btn-sm" aria-label="Next"><svg class="ic ic-xs" viewBox="0 0 24 24"><polygon points="6 5 16 12 6 19 6 5"/><line x1="18" y1="5" x2="18" y2="19"/></svg></button><button type="button" data-med="volume_down" class="btn btn-sm" style="padding:0 8px;">-</button><button type="button" data-med="volume_up" class="btn btn-sm" style="padding:0 8px;">+</button></div></section>' : ''),
-      calamityHtml, linkHomeHtml, hbHtml, decHtml,
+      calamityHtml, healthHomeHtml, linkHomeHtml, hbHtml, decHtml,
       '    <section id="home-organizer-card" class="card stack">',
       '      <div class="seg-bar ' + (isPwa ? "grid-3" : "grid-4") + '">' + (isPwa ? [["tasks", "Tasks"], ["notes", "Notes"], ["journal", "Journal"]] : [["tasks", "Tasks"], ["notes", "Notes"], ["calendar", "Calendar"], ["journal", "Journal"]]).map(([k, lbl]) => '<button type="button" class="seg-btn ' + (st.homeTab === k ? "active" : "") + '" data-htab="' + k + '">' + lbl + '</button>').join("") + '</div>',
       '      <div class="stack" style="gap:8px;">' + wsHtml + '</div>',
@@ -850,9 +854,11 @@
       body = [
         iosCard,
         '<div class="card stack"><div class="flex justify-between items-center gap-2"><div><div class="s-title">Cali Link (Paired Partner)</div><div class="sub-txt">' + (window.CaliLink && window.CaliLink.isPaired() ? ("Connected with " + esc((b.workspace.cali_link && b.workspace.cali_link.partnerName) || "Partner") + " • E2EE") : "Encrypted Cali-to-Cali messaging, live presence &amp; shared list") + '</div></div><button id="btn-open-cali-link" type="button" class="btn btn-sm btn-primary shrink-0">' + (window.CaliLink && window.CaliLink.isPaired() ? "Open" : "Set Up") + '</button></div></div>',
+        '<div class="card stack"><div class="flex justify-between items-center gap-2"><div><div class="s-title">Automations &amp; Trackers</div><div class="sub-txt">' + ((b.workspace && Array.isArray(b.workspace.automations)) ? (b.workspace.automations.filter((x) => x && x.enabled).length + " active recurring tracker(s)") : "Hourly news, weather &amp; partner checks") + '</div></div><button id="btn-open-automations" type="button" class="btn btn-sm btn-primary shrink-0">Manage</button></div></div>',
+        '<div class="card stack"><div class="flex justify-between items-center gap-2"><div><div class="s-title">Smartwatch Health</div><div class="sub-txt">' + (window.CaliBrain && window.CaliBrain.getHealthSummary && window.CaliBrain.getHealthSummary().hasData ? esc(window.CaliBrain.getHealthSummary().brief) : "Sync Band / Watch biometrics privately") + '</div></div><button id="btn-open-health" type="button" class="btn btn-sm btn-soft shrink-0">Open</button></div></div>',
         '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Cloud Sync (Android &harr; iPhone)</div><div class="sub-txt">Syncs your encrypted backup across devices</div></div></div><input id="gs-tok" type="text" autocomplete="off" data-1p-ignore="true" class="inp inp-sm secret-masked" value="' + esc((b.keys.gistSync && b.keys.gistSync.token) || "") + '" placeholder="Cloud Sync Token" /><input id="gs-id" class="inp inp-sm" value="' + esc((b.keys.gistSync && b.keys.gistSync.gistId) || "") + '" placeholder="Sync Slot ID (auto-filled after first upload)" /><div class="grid-2"><button id="btn-gist-push" type="button" class="btn btn-sm btn-primary">Upload Sync</button><button id="btn-gist-pull" type="button" class="btn btn-sm btn-soft">Pull Sync</button></div></div>',
         '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Private Backup</div><div class="sub-txt">Encrypted locally on your device</div></div><span class="pill pill-ok">Protected</span></div><div class="grid-2"><label class="btn btn-primary">Restore Backup<input id="inp-v-import" type="file" accept=".json" class="hidden" /></label><button id="btn-v-export" type="button" class="btn">Save Backup</button></div><div class="grid-2"><label class="btn btn-sm">Compare Backup<input id="inp-v-diff" type="file" accept=".json" class="hidden" /></label><button id="btn-v-rot" type="button" class="btn btn-sm">Change Passcode</button></div></div>',
-        '<div class="card stack">' + (!isPwa ? '<div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '<div class="sub-txt">Tip: Save your passcode in Passwords for 1-tap Face ID unlock.</div>') + (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:0.75rem;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : '') + '<div class="grid-2" style="padding-top:6px;"><button id="btn-hb-now" type="button" class="btn btn-sm btn-soft">Run Heartbeat Check</button><button id="btn-diag-copy" type="button" class="btn btn-sm">Copy Diagnostics</button></div><div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div>' + (!isPwa ? '<div class="stack" style="gap:4px;padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">In-App Update Server URL</span><div class="flex gap-15"><input id="inp-ota-url" class="inp inp-sm flex-1" value="' + esc((p.otaBaseUrl) || "") + '" placeholder="https://update-server" /><button id="btn-save-ota-url" type="button" class="btn btn-sm shrink-0">Save</button></div></div>' : '') + '<div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.6.10 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div></div>'
+        '<div class="card stack">' + (!isPwa ? '<div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '<div class="sub-txt">Tip: Save your passcode in Passwords for 1-tap Face ID unlock.</div>') + (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:0.75rem;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : '') + '<div class="grid-2" style="padding-top:6px;"><button id="btn-hb-now" type="button" class="btn btn-sm btn-soft">Run Heartbeat Check</button><button id="btn-diag-copy" type="button" class="btn btn-sm">Copy Diagnostics</button></div><div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div>' + (!isPwa ? '<div class="stack" style="gap:4px;padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">In-App Update Server URL</span><div class="flex gap-15"><input id="inp-ota-url" class="inp inp-sm flex-1" value="' + esc((p.otaBaseUrl) || "") + '" placeholder="https://update-server" /><button id="btn-save-ota-url" type="button" class="btn btn-sm shrink-0">Save</button></div></div>' : '') + '<div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.6.11 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div></div>'
       ].join("");
     }
     const setTabs = isPwa ? [["look", "Look"], ["ai", "AI"], ["privacy", "Privacy"]] : [["look", "Look"], ["ai", "AI"], ["devices", "Devices"], ["privacy", "Privacy"]];
@@ -1187,6 +1193,11 @@
       const pr = presets[k]; if (!pr) return;
       b.workspace.flows.unshift(Object.assign({ id: "fl_" + Date.now(), enabled: true, lastRunAt: null }, pr));
       await window.CaliVault.seal(); if (window.CaliBrain.syncFlowsToBackground) window.CaliBrain.syncFlowsToBackground();
+    if (capPlugins.CaliNative && capPlugins.CaliNative.getAppBuildInfo) { capPlugins.CaliNative.getAppBuildInfo().then((bi) => { if (bi && bi.nativeVersion) { window.CALI_NATIVE_VERSION = String(bi.nativeVersion); } }).catch(() => {}); }
+    if (window.__caliPendingHealth && window.CaliBrain.ingestHealthTelemetry) { const ph = window.__caliPendingHealth; window.__caliPendingHealth = null; window.CaliBrain.ingestHealthTelemetry(ph).then(() => render()).catch(() => {}); }
+    if (window.CaliBrain.syncAutomationsToNative) window.CaliBrain.syncAutomationsToNative().catch(() => {});
+    if (window.CaliBrain.pullBackgroundAutomationReports) window.CaliBrain.pullBackgroundAutomationReports().then((n) => { if (n > 0) { render(); toast(n + " automation report(s) received"); } }).catch(() => {});
+    setTimeout(() => { if (window.CaliVault && window.CaliVault.isUnlocked() && window.CaliBrain.evaluateDueAutomations) window.CaliBrain.evaluateDueAutomations().then((r) => { if (r && r.length) render(); }).catch(() => {}); }, 8000);
     if (window.CaliLink && window.CaliLink.isPaired()) { window.CaliLink.connectRealtime(); window.CaliLink.pullUpdates().catch(() => {}); window.CaliLink.publishPresence().catch(() => {}); window.CaliLink.syncNativeBackgroundWorker().catch(() => {}); } render(); toast("Added routine: " + pr.name);
     }));
 
@@ -1200,6 +1211,7 @@
     if ($("btn-calam-tog")) $("btn-calam-tog").addEventListener("click", () => { st.calamityOpen = !st.calamityOpen; render(); });
     if ($("btn-hb-act")) $("btn-hb-act").addEventListener("click", async () => { const c = b.workspace.proactive_card; b.workspace.proactive_card = null; await window.CaliVault.seal({ skipDiskSync: true }); openChat(); if (c && c.action_prompt) sendChat(c.action_prompt); });
     if ($("btn-hb-dismiss")) $("btn-hb-dismiss").addEventListener("click", async () => { const c = b.workspace.proactive_card; if (window.CaliBrain.recordDeclinedSuggestion) await window.CaliBrain.recordDeclinedSuggestion(c, "not_now"); render(); toast("Got it — Cali learned to hold off on similar nudges"); });
+    if ($("btn-home-health")) $("btn-home-health").addEventListener("click", openHealthSheet);
     if ($("btn-link-open")) $("btn-link-open").addEventListener("click", () => openCaliLinkSheet("overview"));
     if ($("btn-link-ping")) $("btn-link-ping").addEventListener("click", async () => { toast("Syncing Cali Link..."); await window.CaliLink.publishPresence().catch(() => {}); await window.CaliLink.pullUpdates().catch(() => {}); render(); });
     if ($("btn-link-sh")) $("btn-link-sh").addEventListener("click", () => openCaliLinkSheet("shared"));
@@ -1319,6 +1331,8 @@
     });
     if ($("inp-v-import")) $("inp-v-import").addEventListener("change", async (e) => { await handleVaultFilePick(e); if (window.CaliLink) window.CaliLink.disconnectRealtime();
     window.CaliVault.lock(); render(); });
+    if ($("btn-open-automations")) $("btn-open-automations").addEventListener("click", openAutomationsSheet);
+    if ($("btn-open-health")) $("btn-open-health").addEventListener("click", openHealthSheet);
     if ($("btn-open-cali-link")) $("btn-open-cali-link").addEventListener("click", () => openCaliLinkSheet("overview"));
     if ($("btn-gist-push")) $("btn-gist-push").addEventListener("click", async () => {
       b.keys.gistSync = { token: ($("gs-tok").value || "").trim(), gistId: ($("gs-id").value || "").trim(), lastSyncAt: (b.keys.gistSync && b.keys.gistSync.lastSyncAt) || null };
@@ -1742,6 +1756,132 @@
       if ($("cl-revoke")) $("cl-revoke").onclick = () => openConfirmSheet("Revoke Cali Link?", "Disconnect and wipe the shared Link Key on this phone?", "Revoke", async () => { await window.CaliLink.revokeLink(); toast("Cali Link revoked"); draw(); });
     };
     window.__caliRedrawLinkSheet = () => { if (st.detailOpen && $("detail-title") && $("detail-title").textContent === "Cali Link") draw(); };
+    draw();
+  }
+
+  function openAutomationsSheet() {
+    const b = window.CaliVault.getBrain(); if (!b) return;
+    let pickInterval = 60;
+    const intervals = [
+      { value: "15", label: "Every 15 minutes" },
+      { value: "30", label: "Every 30 minutes" },
+      { value: "60", label: "Every 1 hour" },
+      { value: "120", label: "Every 2 hours" },
+      { value: "360", label: "Every 6 hours" },
+      { value: "1440", label: "Once daily" }
+    ];
+    const draw = () => {
+      const list = Array.isArray(b.workspace.automations) ? b.workspace.automations : [];
+      const curLbl = (intervals.find((x) => Number(x.value) === pickInterval) || intervals[2]).label;
+      const html = [
+        '<div class="card stack">',
+        '  <div><div class="s-title">New Recurring Tracker</div><div class="sub-txt">Runs automatically in background on Android and via Shortcuts (cali://run-automation) on iPhone.</div></div>',
+        '  <input id="au-name" class="inp inp-sm" placeholder="Tracker name (e.g. Local Safety Sweep)" />',
+        '  <input id="au-query" class="inp inp-sm" placeholder="What to search or check (use {partner_area} for partner location)" />',
+        '  <button id="au-pick-int" type="button" class="select-btn"><span>' + esc(curLbl) + '</span><span>&#9662;</span></button>',
+        '  <label class="flex items-center gap-15 sub-txt"><input id="au-partner" type="checkbox" /><span>Include paired partner area (decrypted locally in RAM)</span></label>',
+        '  <label class="flex items-center gap-15 sub-txt"><input id="au-wx" type="checkbox" checked /><span>Include live weather &amp; hazard alerts</span></label>',
+        '  <label class="flex items-center gap-15 sub-txt"><input id="au-hl" type="checkbox" /><span>Include wearable health vitals</span></label>',
+        '  <button id="au-add" type="button" class="btn btn-primary w-full">Save Tracker</button>',
+        '</div>',
+        '<div class="card stack">',
+        '  <div class="s-title">Saved Trackers (' + list.length + ')</div>',
+        list.length ? list.map((a) => {
+          const hist = Array.isArray(a.runHistory) ? a.runHistory.slice(0, 3) : [];
+          return '<div class="card-sm stack" style="gap:7px;">' +
+            '<div class="flex items-center justify-between gap-2"><div class="flex-1" style="min-width:0;"><div style="font-size:0.84rem;font-weight:600;" class="truncate">' + esc(a.name) + '</div><div class="sub-txt" style="font-size:0.7rem;">Every ' + (a.intervalMinutes >= 60 ? (Math.round(a.intervalMinutes / 60) + 'h') : (a.intervalMinutes + 'm')) + (a.lastRunAt ? (' &bull; Last: ' + new Date(a.lastRunAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) : ' &bull; Waiting for first run') + '</div></div><button type="button" data-au-tog="' + esc(a.id) + '" class="btn btn-sm ' + (a.enabled ? 'btn-primary' : '') + '">' + (a.enabled ? 'On' : 'Off') + '</button></div>' +
+            (a.lastSummary ? '<div class="sub-txt" style="font-size:0.76rem;">' + esc(a.lastSummary) + '</div>' : '') +
+            (hist.length > 1 ? '<div class="sub-txt" style="font-size:0.68rem;opacity:0.75;">Log entries: ' + hist.length + '</div>' : '') +
+            '<div class="flex gap-15"><button type="button" data-au-run="' + esc(a.id) + '" class="btn btn-sm btn-soft flex-1">Run Now</button><button type="button" data-au-del="' + esc(a.id) + '" class="btn btn-sm btn-danger">Delete</button></div>' +
+          '</div>';
+        }).join("") : '<p class="sub-txt">No recurring trackers yet. Create one above or ask Cali in Chat.</p>',
+        '</div>'
+      ].join("");
+      openDetail("Automations & Trackers", "Real Scheduled Background Reports", html);
+      if ($("au-pick-int")) $("au-pick-int").onclick = () => openCodedPicker("Check Interval", intervals, String(pickInterval), (v) => { pickInterval = parseInt(v, 10) || 60; draw(); });
+      if ($("au-add")) $("au-add").onclick = async () => {
+        const nm = ($("au-name").value || "").trim(), qr = ($("au-query").value || "").trim();
+        if (!nm && !qr) return toast("Enter a tracker name or query");
+        await window.CaliBrain.addAutomation({ name: nm || qr.slice(0, 48), query: qr || nm, intervalMinutes: pickInterval, usePartner: Boolean($("au-partner").checked), useWeather: Boolean($("au-wx").checked), useHealth: Boolean($("au-hl").checked) });
+        toast("Tracker saved & scheduled");
+        draw(); render();
+      };
+      $("detail-body").querySelectorAll("[data-au-tog]").forEach((el) => {
+        el.onclick = async () => {
+          const hit = (b.workspace.automations || []).find((x) => x.id === el.getAttribute("data-au-tog"));
+          if (hit) { hit.enabled = !hit.enabled; await window.CaliVault.seal(); await window.CaliBrain.syncAutomationsToNative(); draw(); render(); }
+        };
+      });
+      $("detail-body").querySelectorAll("[data-au-run]").forEach((el) => {
+        el.onclick = async () => {
+          toast("Running live tracker...");
+          try { await window.CaliBrain.runAutomationNow(el.getAttribute("data-au-run"), { manual: true }); toast("Report updated"); draw(); render(); }
+          catch (err) { toast(err.message); }
+        };
+      });
+      $("detail-body").querySelectorAll("[data-au-del]").forEach((el) => {
+        el.onclick = () => {
+          const id = el.getAttribute("data-au-del");
+          openConfirmSheet("Delete tracker?", "Stop and remove this recurring automation?", "Delete", async () => {
+            b.workspace.automations = (b.workspace.automations || []).filter((x) => x.id !== id);
+            await window.CaliVault.seal();
+            await window.CaliBrain.syncAutomationsToNative();
+            toast("Tracker deleted"); draw(); render();
+          });
+        };
+      });
+    };
+    draw();
+  }
+
+  function openHealthSheet() {
+    const b = window.CaliVault.getBrain(); if (!b) return;
+    const draw = () => {
+      const ht = b.workspace.health_telemetry || { latest: null, history: [], shareInSos: true, showHomeVitals: true };
+      const l = ht.latest;
+      const shortcutUrl = "cali://health?hr=[HeartRate]&rhr=[RestingHR]&spo2=[SpO2]&steps=[Steps]&sleep_min=[SleepMin]&kcal=[ActiveEnergy]";
+      const html = [
+        '<div class="card stack">',
+        '  <div class="s-title">Latest Synced Biometrics</div>',
+        l ? [
+          '  <div class="grid-2">',
+          '    <div class="card-sm"><div class="sub-txt">Heart Rate</div><div style="font-size:1.1rem;font-weight:600;">' + (l.hr !== null ? (l.hr + ' bpm') : '--') + '</div></div>',
+          '    <div class="card-sm"><div class="sub-txt">Blood Oxygen</div><div style="font-size:1.1rem;font-weight:600;">' + (l.spo2 !== null ? (l.spo2 + '%') : '--') + '</div></div>',
+          '    <div class="card-sm"><div class="sub-txt">Sleep</div><div style="font-size:1.1rem;font-weight:600;">' + (l.sleepMin !== null ? ((l.sleepMin / 60).toFixed(1) + ' h') : '--') + '</div></div>',
+          '    <div class="card-sm"><div class="sub-txt">Steps</div><div style="font-size:1.1rem;font-weight:600;">' + (l.steps !== null ? Math.round(l.steps) : '--') + '</div></div>',
+          '  </div>',
+          '  <div class="sub-txt">Resting HR: ' + (l.rhr !== null ? (l.rhr + ' bpm') : '--') + ' &bull; HRV: ' + (l.hrv !== null ? (l.hrv + ' ms') : '--') + ' &bull; Updated ' + (l.updatedAt ? new Date(l.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '') + '</div>'
+        ].join("") : '<p class="sub-txt">No watch biometrics synced yet. Connect your Smart Band via Shortcuts below or log a snapshot.</p>',
+        '  <label class="flex items-center gap-15 sub-txt"><input id="hl-sos" type="checkbox" ' + (ht.shareInSos !== false ? 'checked' : '') + ' /><span>Include Heart Rate &amp; SpO2 during Emergency SOS</span></label>',
+        '  <label class="flex items-center gap-15 sub-txt"><input id="hl-home" type="checkbox" ' + (ht.showHomeVitals !== false ? 'checked' : '') + ' /><span>Show compact Vitals card on Home</span></label>',
+        '</div>',
+        '<div class="card stack">',
+        '  <div><div class="s-title">iPhone Smart Band Auto-Sync Bridge</div><div class="sub-txt">Sync Smart Band -> Health App -> Apple Shortcuts Automation opening this deep link every hour:</div></div>',
+        '  <div class="card-sm" style="font-size:0.72rem;word-break:break-all;font-family:monospace;">' + esc(shortcutUrl) + '</div>',
+        '  <button id="hl-copy-sc" type="button" class="btn btn-sm btn-soft w-full">Copy Shortcuts Deep-Link Template</button>',
+        '</div>',
+        '<div class="card stack">',
+        '  <div class="s-title">Quick Manual Log</div>',
+        '  <div class="grid-2"><input id="hl-hr" type="number" class="inp inp-sm" placeholder="Heart Rate (bpm)" /><input id="hl-spo2" type="number" class="inp inp-sm" placeholder="SpO2 (%)" /></div>',
+        '  <div class="grid-2"><input id="hl-steps" type="number" class="inp inp-sm" placeholder="Steps" /><input id="hl-sleep" type="number" step="0.1" class="inp inp-sm" placeholder="Sleep (hours)" /></div>',
+        '  <button id="hl-save" type="button" class="btn btn-primary w-full">Save Vitals Privately</button>',
+        '</div>'
+      ].join("");
+      openDetail("Smartwatch Health", "Zero-Knowledge Encrypted Biometrics", html);
+      if ($("hl-sos")) $("hl-sos").onchange = async () => { ht.shareInSos = $("hl-sos").checked; b.workspace.health_telemetry = ht; await window.CaliVault.seal(); toast("Updated"); };
+      if ($("hl-home")) $("hl-home").onchange = async () => { ht.showHomeVitals = $("hl-home").checked; b.workspace.health_telemetry = ht; await window.CaliVault.seal(); render(); };
+      if ($("hl-copy-sc")) $("hl-copy-sc").onclick = async () => { await window.CaliBrain.copyToClipboardNative(shortcutUrl); toast("Copied Shortcuts template"); };
+      if ($("hl-save")) $("hl-save").onclick = async () => {
+        await window.CaliBrain.ingestHealthTelemetry({
+          hr: $("hl-hr").value || undefined,
+          spo2: $("hl-spo2").value || undefined,
+          steps: $("hl-steps").value || undefined,
+          sleepHours: $("hl-sleep").value || undefined,
+          source: "manual"
+        });
+        toast("Vitals saved privately"); draw(); render();
+      };
+    };
     draw();
   }
 
@@ -2237,7 +2377,26 @@
   window.addEventListener("focus", onAppVisible);
   if (capPlugins.App && capPlugins.App.addListener) {
     capPlugins.App.addListener("appStateChange", ({ isActive }) => { if (isActive) onAppVisible(); });
-    capPlugins.App.addListener("appUrlOpen", ({ url }) => {
+    capPlugins.App.addListener("appUrlOpen", async ({ url }) => {
+      const rawU = String(url || "");
+      const lowU = rawU.toLowerCase();
+      if (lowU.includes("cali://health")) {
+        const parsed = window.CaliBrain && window.CaliBrain.parseHealthDeepLink ? window.CaliBrain.parseHealthDeepLink(rawU) : null;
+        if (parsed && window.CaliVault && window.CaliVault.isUnlocked()) {
+          await window.CaliBrain.ingestHealthTelemetry(parsed).catch(() => {});
+          render(); toast("Smartwatch health vitals synced");
+        } else if (parsed) {
+          window.__caliPendingHealth = parsed;
+        }
+        return;
+      }
+      if (lowU.includes("cali://run-automation")) {
+        if (window.CaliVault && window.CaliVault.isUnlocked() && window.CaliBrain.evaluateDueAutomations) {
+          const r = await window.CaliBrain.evaluateDueAutomations({ force: true }).catch(() => []);
+          render(); toast(r.length ? ("Ran " + r.length + " automation(s)") : "No active automations");
+        }
+        return;
+      }
       const u = String(url || "").toLowerCase();
       const act = u.includes("voice-overlay") ? "voice_overlay" : (u.includes("voice") ? "voice" : (u.includes("link") ? "cali_link" : (u.includes("sos") ? "sos_trigger" : (u.includes("sight") || u.includes("camera") ? "sight" : (u.includes("chat") ? "chat" : "")))));
       if (!act) return;
