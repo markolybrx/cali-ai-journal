@@ -494,6 +494,7 @@ xml = xml.replace(/<service\b([^>]*[^/])>([\s\S]*?)(?=<(?:service|receiver|activ
   return "<service" + attrs + ">" + inner.replace(/\s*$/, "") + "\n        </service>\n        ";
 });
 // Strict XML balance guard for <service>, <receiver>, <activity>, <application>
+xml = xml.replace(/<intent-filter[^>]*>\s*<\/intent-filter>\s*/g, "").replace(/<intent-filter[^>]*\/>\s*/g, "");
 for (const tag of ["service", "receiver", "activity", "application"]) {
   const openRe = new RegExp("<" + tag + "(?=[\\s>])[^>]*?(?<!/)>", "g");
   const closeRe = new RegExp("</" + tag + ">", "g");
