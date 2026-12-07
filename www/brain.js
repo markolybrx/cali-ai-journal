@@ -5182,3 +5182,246 @@
   };
   B.checkGithubReleaseUpdate = B.checkHybridUpdate;
 })();
+
+(function () {
+  "use strict";
+  const B = window.CaliBrain;
+  if (!B) return;
+
+  function buildFullStreet(addr, fallbackName) {
+    if (!addr || typeof addr !== "object") return String(fallbackName || "").slice(0, 110);
+    const hn = String(addr.house_number || "").trim();
+    const rd = String(addr.road || addr.pedestrian || addr.residential || addr.footway || "").trim();
+    const street = (hn && rd) ? (hn + " " + rd) : rd;
+    const sub = String(addr.neighbourhood || addr.suburb || addr.quarter || addr.village || "").trim();
+    const city = String(addr.city || addr.town || addr.municipality || "").trim();
+    const parts = [];
+    if (street) parts.push(street);
+    if (sub && !parts.some((x) => x.toLowerCase().includes(sub.toLowerCase()))) parts.push(sub);
+    if (city && !parts.some((x) => x.toLowerCase().includes(city.toLowerCase()))) parts.push(city);
+    return parts.length ? parts.join(", ") : String(fallbackName || "").slice(0, 110);
+  }
+
+  const origGetLoc = B.getNativeLocation;
+  if (typeof origGetLoc === "function") {
+    B.getNativeLocation = async function (brain, forceFresh) {
+      const res = await origGetLoc(brain, forceFresh);
+      const loc = brain && brain.profile && brain.profile.location;
+      if (loc && Number.isFinite(Number(loc.lat)) && Number.isFinite(Number(loc.lon)) && navigator.onLine !== false) {
+        if (forceFresh || !loc.full_address || !loc.exact_address || String(loc.exact_address).split(",").length < 2) {
+          try {
+            const ctrl = new AbortController(), tm = setTimeout(() => ctrl.abort(), 5000);
+            const r = await fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&lat=" + encodeURIComponent(loc.lat) + "&lon=" + encodeURIComponent(loc.lon), { signal: ctrl.signal });
+            clearTimeout(tm);
+            if (r.ok) {
+              const d = await r.json();
+              const full = buildFullStreet(d && d.address, d && d.display_name);
+              if (full) {
+                loc.exact_address = full;
+                loc.full_address = full;
+                await window.CaliVault.seal({ skipDiskSync: true }).catch(() => {});
+              }
+            }
+          } catch {}
+        }
+      }
+      return res;
+    };
+  }
+
+  B.geocodeDestination = async function (query, nearLat, nearLon) {
+    const q = String(query || "").trim();
+    if (!q) throw new Error("Enter a destination.");
+    let url = "https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=4&q=" + encodeURIComponent(q);
+    if (Number.isFinite(Number(nearLat)) && Number.isFinite(Number(nearLon))) {
+      const d = 0.45;
+      url += "&viewbox=" + (Number(nearLon) - d) + "," + (Number(nearLat) + d) + "," + (Number(nearLon) + d) + "," + (Number(nearLat) - d);
+    }
+    const r = await fetch(url);
+    if (!r.ok) throw new Error("Destination lookup failed.");
+    const list = await r.json();
+    if (!Array.isArray(list) || !list.length) throw new Error("Could not find destination: " + q);
+    const best = list[0];
+    return {
+      name: buildFullStreet(best.address, best.display_name) || q,
+      lat: parseFloat(best.lat),
+      lon: parseFloat(best.lon)
+    };
+  };
+
+  B.computeRouteOsrm = async function (fromLat, fromLon, toLat, toLon, mode) {
+    const prof = String(mode || "drive").toLowerCase() === "walk" ? "foot" : "driving";
+    const url = "https://router.project-osrm.org/route/v1/" + prof + "/" + fromLon + "," + fromLat + ";" + toLon + "," + toLat + "?overview=simplified&geometries=geojson";
+    try {
+      const ctrl = new AbortController(), tm = setTimeout(() => ctrl.abort(), 7500);
+      const r = await fetch(url, { signal: ctrl.signal });
+      clearTimeout(tm);
+      if (!r.ok) return { ok: false };
+      const d = await r.json();
+      const rt = d && Array.isArray(d.routes) ? d.routes[0] : null;
+      if (!rt) return { ok: false };
+      const rawCoords = (rt.geometry && Array.isArray(rt.geometry.coordinates)) ? rt.geometry.coordinates : [];
+      const step = Math.max(1, Math.ceil(rawCoords.length / 38));
+      const coords = [];
+      for (let i = 0; i < rawCoords.length; i += step) {
+        coords.push([Number(rawCoords[i][1].toFixed(5)), Number(rawCoords[i][0].toFixed(5))]);
+      }
+      if (rawCoords.length) {
+        const last = rawCoords[rawCoords.length - 1];
+        coords.push([Number(last[1].toFixed(5)), Number(last[0].toFixed(5))]);
+      }
+      const distKm = Number((rt.distance / 1000).toFixed(1));
+      const baseMin = Math.max(2, Math.round(rt.duration / 60));
+      const etaMin = String(mode || "").toLowerCase() === "commute" ? Math.round(baseMin * 1.45) : baseMin;
+      return { ok: true, distanceKm: distKm, etaMin, coords };
+    } catch {
+      return { ok: false };
+    }
+  };
+
+  B.planAndShareTrip = async function (opts) {
+    const o = opts || {};
+    const b = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    if (!b) throw new Error("Unlock Cali first.");
+    await B.getNativeLocation(b, false).catch(() => {});
+    const loc = (b.profile && b.profile.location) || {};
+    const dest = await B.geocodeDestination(o.destination || "", loc.lat, loc.lon);
+    const mode = String(o.mode || "drive").toLowerCase() === "commute" ? "commute" : "drive";
+    let route = { ok: false, distanceKm: null, etaMin: null, coords: [] };
+    if (Number.isFinite(Number(loc.lat)) && Number.isFinite(Number(loc.lon))) {
+      route = await B.computeRouteOsrm(Number(loc.lat), Number(loc.lon), dest.lat, dest.lon, mode);
+    }
+    const commuteAdvice = mode === "commute"
+      ? ("Estimated " + (route.distanceKm ? (route.distanceKm + " km") : "route") + " commute (~" + (route.etaMin || "?") + " min). Open Maps for live transit transfers and traffic.")
+      : ("Fastest route: " + (route.distanceKm ? (route.distanceKm + " km") : "mapped") + ", est. " + (route.etaMin || "?") + " min drive.");
+    if (window.CaliLink && window.CaliLink.isPaired()) {
+      await window.CaliLink.startSharedTrip({
+        destination: dest.name,
+        destLat: dest.lat,
+        destLon: dest.lon,
+        mode,
+        distanceKm: route.distanceKm,
+        etaMin: route.etaMin,
+        routeCoords: route.coords,
+        commuteAdvice,
+        note: o.note || ""
+      });
+    }
+    return { ok: true, destination: dest.name, destLat: dest.lat, destLon: dest.lon, mode, distanceKm: route.distanceKm, etaMin: route.etaMin, commuteAdvice };
+  };
+
+  B.evaluateHealthAnomalies = function (brain) {
+    const b = brain || (window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null);
+    const ht = b && b.workspace && b.workspace.health_telemetry;
+    const l = ht && ht.latest;
+    if (!l) return { baseline: null, anomalies: [], topAlert: null };
+
+    const hist = Array.isArray(ht.history) ? ht.history.slice(0, 28) : [];
+    const avg = (arr) => arr.length ? Math.round((arr.reduce((s, v) => s + v, 0) / arr.length) * 10) / 10 : null;
+    const rhrBase = l.rhr !== null ? l.rhr : avg(hist.map((x) => x && (x.rhr ?? x.hr)).filter((v) => typeof v === "number" && v >= 45 && v <= 100));
+    const hrvBase = avg(hist.map((x) => x && x.hrv).filter((v) => typeof v === "number" && v > 5));
+    const sleepBase = avg(hist.map((x) => x && x.sleepMin).filter((v) => typeof v === "number" && v > 60));
+    const motion = String((b && b.profile && b.profile.location && b.profile.location.motion_state) || "stationary").toLowerCase();
+    const isResting = motion === "stationary" || motion === "unknown";
+
+    const anomalies = [];
+    if (typeof l.spo2 === "number" && l.spo2 > 0 && l.spo2 < 94) {
+      anomalies.push({
+        code: "low_spo2",
+        severity: "high",
+        title: "Low Blood Oxygen (" + l.spo2 + "%)",
+        advice: "Re-measure with a warm, still finger or wrist, get fresh air, and seek prompt medical evaluation if readings stay below 94%."
+      });
+    }
+    if (typeof l.hr === "number" && l.hr > 0) {
+      const highThresh = rhrBase ? Math.max(102, Math.round(rhrBase + 24)) : 105;
+      if (isResting && l.hr >= highThresh) {
+        anomalies.push({
+          code: "elevated_resting_hr",
+          severity: "medium",
+          title: "Elevated Resting Pulse (" + l.hr + " bpm)",
+          advice: "Your pulse is higher than usual while resting. Try 2 minutes of slow breathing, drink a glass of water, and consult a doctor if you feel dizzy or have chest discomfort."
+        });
+      } else if (l.hr < 50 && (!rhrBase || l.hr < rhrBase - 8)) {
+        anomalies.push({
+          code: "low_hr",
+          severity: "medium",
+          title: "Lower Than Usual Pulse (" + l.hr + " bpm)",
+          advice: "Re-check your reading while seated. If you feel lightheaded or unusually fatigued, consider checking in with a healthcare provider."
+        });
+      }
+    }
+    if (typeof l.sleepMin === "number" && l.sleepMin > 0 && l.sleepMin < 330) {
+      anomalies.push({
+        code: "sleep_debt",
+        severity: "low",
+        title: "Short Sleep Recovery (" + (l.sleepMin / 60).toFixed(1) + "h)",
+        advice: "Focus on your top 2 priorities today, stay hydrated, and avoid heavy caffeine late in the afternoon."
+      });
+    }
+    if (typeof l.hrv === "number" && l.hrv > 0 && (l.hrv < 24 || (hrvBase && l.hrv < hrvBase * 0.68))) {
+      anomalies.push({
+        code: "low_hrv",
+        severity: "low",
+        title: "Elevated Stress / Low HRV (" + l.hrv + " ms)",
+        advice: "Your recovery signal is dipping. Consider a 10-minute break or turning on Focus mode."
+      });
+    }
+
+    return {
+      baseline: { rhr: rhrBase, hrv: hrvBase, sleepMin: sleepBase },
+      anomalies,
+      topAlert: anomalies[0] || null
+    };
+  };
+
+  B.getActiveHealthAlert = function () {
+    const res = B.evaluateHealthAnomalies();
+    return res && res.topAlert ? res.topAlert : null;
+  };
+
+  if (Array.isArray(B.LIVE_VOICE_TOOLS) && B.LIVE_VOICE_TOOLS[0] && Array.isArray(B.LIVE_VOICE_TOOLS[0].functionDeclarations)) {
+    const decls = B.LIVE_VOICE_TOOLS[0].functionDeclarations;
+    const navTools = [
+      { name: "start_shared_trip", description: "Plot fastest driving or commute navigation to a destination on Cali's in-app map and automatically share the live trip route, ETA, and note with the paired Cali Link partner.", parameters: { type: "OBJECT", properties: { destination: { type: "STRING" }, mode: { type: "STRING" }, note: { type: "STRING" } }, required: ["destination"] } },
+      { name: "end_shared_trip", description: "End the currently active shared navigation trip and notify the paired partner if arrived.", parameters: { type: "OBJECT", properties: { arrived: { type: "BOOLEAN" } } } }
+    ];
+    for (const d of navTools) {
+      if (!decls.some((x) => x.name === d.name)) decls.push(d);
+    }
+  }
+
+  const prevExecV172 = B.executeVoiceTool.bind(B);
+  B.executeVoiceTool = async function (name, args) {
+    const a = args || {};
+    if (name === "start_shared_trip") {
+      try {
+        const r = await B.planAndShareTrip(a);
+        return { result: r, mutated: true, label: "Trip shared: " + r.destination };
+      } catch (e) { return { result: { ok: false, error: e.message }, mutated: false }; }
+    }
+    if (name === "end_shared_trip") {
+      const r = window.CaliLink && window.CaliLink.endSharedTrip ? await window.CaliLink.endSharedTrip(Boolean(a.arrived)) : { ok: false };
+      return { result: r, mutated: true, label: "Trip ended" };
+    }
+    return await prevExecV172(name, a);
+  };
+
+  const prevBuildCtxV172 = B.buildUnifiedContext;
+  if (typeof prevBuildCtxV172 === "function") {
+    B.buildUnifiedContext = function (brain, queryText, opts) {
+      const base = prevBuildCtxV172(brain, queryText, opts);
+      if (B.getAccessMode && B.getAccessMode() !== "owner") return base;
+      const evalRes = B.evaluateHealthAnomalies(brain);
+      if (evalRes && (evalRes.anomalies.length || evalRes.baseline)) {
+        const block = "<live_pulse_insights>" + JSON.stringify({
+          baseline: evalRes.baseline,
+          anomalies: evalRes.anomalies,
+          guidance: "If any anomaly is present, proactively give calm, practical wellness guidance grounded in these numbers without diagnosing medical conditions."
+        }) + "</live_pulse_insights>";
+        base.xml = (base.xml ? (base.xml + "\n") : "") + block;
+      }
+      return base;
+    };
+  }
+})();

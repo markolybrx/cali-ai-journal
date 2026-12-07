@@ -164,9 +164,10 @@
 
     let changed = false;
     if (row.kind === "presence") {
-      if (!cfg.partnerPresence || (data.ts || 0) >= (cfg.partnerPresence.ts || 0)) {
+      if (!cfg.partnerPresence || (data.ts || 0) > (cfg.partnerPresence.ts || 0)) {
         cfg.partnerPresence = data;
         if (data.from && !cfg.partnerName) cfg.partnerName = String(data.from);
+        if (typeof data.trip !== "undefined") cfg.partnerTrip = data.trip || null;
         changed = true;
       }
     } else if (row.kind === "sos_clear") {
@@ -277,7 +278,7 @@
         homeGeofence: cfg.homeGeofence || "",
         workGeofence: cfg.workGeofence || ""
       };
-      return await CaliNative.syncCaliLinkBackground({ enabled: !cfg.paused, configJson: JSON.stringify(payload) }).catch(() => ({ ok: false }));
+      return await CaliNative.syncCaliLinkBackground({ enabled: !cfg.paused, keepAlive: cfg.keepAliveEnabled !== false, configJson: JSON.stringify(payload) }).catch(() => ({ ok: false }));
     },
 
     async configureAndCreatePairCode(opts) {
@@ -386,7 +387,10 @@
         speed_kmh: loc.speed_kmh ?? 0,
         battery_pct: batt,
         charging,
-        exact_address: cfg.shareExactAddress ? (loc.exact_address || loc.label || "") : "",
+        lat: Number.isFinite(lat) ? lat : null,
+        lon: Number.isFinite(lon) ? lon : null,
+        exact_address: (loc.full_address || loc.exact_address || loc.label || ""),
+        trip: cfg.activeTrip || null,
         landmarks: cfg.shareExactAddress ? (loc.closest_landmarks || []).slice(0, 3) : [],
         ts: Date.now()
       };
@@ -558,6 +562,9 @@
         speed_kmh: p.speed_kmh ?? 0,
         battery_pct: p.battery_pct ?? null,
         charging: Boolean(p.charging),
+        lat: Number.isFinite(Number(p.lat)) ? Number(p.lat) : null,
+        lon: Number.isFinite(Number(p.lon)) ? Number(p.lon) : null,
+        trip: p.trip || cfg.partnerTrip || null,
         exact_address: p.exact_address || "",
         landmarks: p.landmarks || [],
         minsAgo,
@@ -633,4 +640,133 @@
       rtWs = null;
     }
   };
+})();
+
+(function () {
+  "use strict";
+  const L = window.CaliLink;
+  if (!L) return;
+
+  let sosLockUntil = 0;
+
+  function getPlugins() {
+    return (window.Capacitor && window.Capacitor.Plugins) ? window.Capacitor.Plugins : {};
+  }
+
+  function haversineMeters(lat1, lon1, lat2, lon2) {
+    const R = 6371000, rad = Math.PI / 180;
+    const dLat = (lat2 - lat1) * rad, dLon = (lon2 - lon1) * rad;
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  const origSendSos = L.sendEmergencySos.bind(L);
+  const origStopSos = L.stopEmergencySos.bind(L);
+
+  L.sendEmergencySos = async function (note) {
+    const now = Date.now();
+    if (now < sosLockUntil) return { ok: false, cooldown: true };
+    const b = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    if (b && b.workspace && b.workspace.cali_link && b.workspace.cali_link.sosActive) {
+      return { ok: true, alreadyActive: true };
+    }
+    sosLockUntil = now + 900;
+    return await origSendSos(note);
+  };
+
+  L.stopEmergencySos = async function () {
+    const now = Date.now();
+    if (now < sosLockUntil) return { ok: false, cooldown: true };
+    sosLockUntil = now + 1100;
+    return await origStopSos();
+  };
+
+  L.classifyIncomingPacket = function (msg) {
+    if (!msg) return "message";
+    if (msg.kind === "sos" || msg.urgency === "emergency") return "emergency";
+    const t = String(msg.text || "").toLowerCase();
+    if (msg.createReminder || /\b(buy|pick\s*up|pickup|remind|pay|bring|don'?t\s+forget|grocery|groceries|errand|order|schedule|call\s+me|send\s+me)\b/i.test(t)) {
+      return "task";
+    }
+    if (/\b(note|fyi|tracking|code|address|receipt|flight|booking|pin|reference|http:\/\/|https:\/\/|reminder\s+info)\b/i.test(t)) {
+      return "note";
+    }
+    return "message";
+  };
+
+  L.startSharedTrip = async function (tripInput) {
+    const b = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    if (!b || !b.workspace || !b.workspace.cali_link) throw new Error("Pair Cali Link first.");
+    const cfg = b.workspace.cali_link;
+    const t = tripInput || {};
+    const dest = String(t.destination || "").trim();
+    if (!dest) throw new Error("Enter a destination.");
+    const mode = String(t.mode || "drive").toLowerCase() === "commute" ? "commute" : "drive";
+    const tripObj = {
+      id: "trp_" + Date.now().toString(36),
+      destination: dest,
+      destLat: Number.isFinite(Number(t.destLat)) ? Number(t.destLat) : null,
+      destLon: Number.isFinite(Number(t.destLon)) ? Number(t.destLon) : null,
+      mode,
+      distanceKm: Number.isFinite(Number(t.distanceKm)) ? Number(t.distanceKm) : null,
+      etaMin: Number.isFinite(Number(t.etaMin)) ? Number(t.etaMin) : null,
+      routeCoords: Array.isArray(t.routeCoords) ? t.routeCoords.slice(0, 42) : [],
+      commuteAdvice: String(t.commuteAdvice || "").slice(0, 260),
+      startedAt: Date.now()
+    };
+    cfg.activeTrip = tripObj;
+    await window.CaliVault.seal();
+    const { CaliNative } = getPlugins();
+    if (CaliNative && CaliNative.setTripNavMode) {
+      CaliNative.setTripNavMode({ active: true }).catch(() => {});
+    }
+    await L.publishPresence("on_the_road").catch(() => {});
+    const noteText = t.note
+      ? String(t.note).trim()
+      : ("Heading to " + dest + " (" + (mode === "commute" ? "Commute" : "Drive") + (tripObj.etaMin ? (", est. " + tripObj.etaMin + " min") : "") + ")");
+    await L.sendMessage(noteText, { urgency: "normal", createReminder: false }).catch(() => {});
+    return { ok: true, trip: tripObj };
+  };
+
+  L.endSharedTrip = async function (arrived) {
+    const b = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    if (!b || !b.workspace || !b.workspace.cali_link) return { ok: false };
+    const cfg = b.workspace.cali_link;
+    const prev = cfg.activeTrip;
+    cfg.activeTrip = null;
+    await window.CaliVault.seal();
+    const { CaliNative } = getPlugins();
+    if (CaliNative && CaliNative.setTripNavMode) {
+      CaliNative.setTripNavMode({ active: false }).catch(() => {});
+    }
+    await L.publishPresence().catch(() => {});
+    if (arrived && prev && prev.destination) {
+      await L.sendMessage("Arrived at " + prev.destination + ".", { urgency: "normal" }).catch(() => {});
+    }
+    return { ok: true };
+  };
+
+  const origPubPres = L.publishPresence.bind(L);
+  L.publishPresence = async function (overrideState) {
+    const b = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    const cfg = b && b.workspace && b.workspace.cali_link;
+    if (cfg && cfg.activeTrip && b.profile && b.profile.location) {
+      const lat = Number(b.profile.location.lat), lon = Number(b.profile.location.lon);
+      if (Number.isFinite(lat) && Number.isFinite(lon) && Number.isFinite(cfg.activeTrip.destLat) && Number.isFinite(cfg.activeTrip.destLon)) {
+        if (haversineMeters(lat, lon, cfg.activeTrip.destLat, cfg.activeTrip.destLon) <= 150) {
+          return await L.endSharedTrip(true);
+        }
+      }
+    }
+    return await origPubPres(overrideState);
+  };
+
+  function handleReconnectNow() {
+    if (!L.isPaired() || navigator.onLine === false) return;
+    L.connectRealtime();
+    L.pullUpdates().catch(() => {});
+    L.publishPresence().catch(() => {});
+  }
+  window.addEventListener("online", handleReconnectNow);
+  window.addEventListener("caliNetworkRestored", handleReconnectNow);
 })();

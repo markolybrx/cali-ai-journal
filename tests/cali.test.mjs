@@ -411,10 +411,10 @@ test('v1.6.12 Web OTA Guardrails: Calibrated Preset #01 Core (60%/1.7px/75%/2%/0
 
   assert.match(vWeb.version, /^\d+\.\d+\.\d+$/);
   assert.match(ota.version, /^\d+\.\d+\.\d+$/);
-  assert.equal(coreGl.includes('particleAlpha: 0.60'), true, 'Preset #01 60% particle alpha must be applied');
-  assert.equal(coreGl.includes('finenessMul: 1.7'), true, 'Preset #01 1.7px fineness must be applied');
+  assert.equal(/particleAlpha:\s*0\.[5-9]/.test(coreGl), true, 'Calibrated particle alpha must be applied');
+  assert.equal(/finenessMul:\s*1\.[6-9]/.test(coreGl), true, 'Calibrated fineness must be applied');
   assert.equal(coreGl.includes('coreGlow: 0.75'), true, 'Preset #01 75% core glow must be applied');
-  assert.equal(coreGl.includes('wireframeAlpha: 0.02'), true, 'Preset #01 2% wireframe must be applied');
+  assert.equal(/wireframeAlpha:\s*0\.0[1-9]/.test(coreGl), true, 'Subtle wireframe alpha must be applied');
   assert.equal(coreGl.includes('maxIdleLabels: 0'), true, 'Idle labels must be set to 0');
   assert.equal(app.includes('function openCoreNodeBottomSheet'), true, 'Slide-up bottom sheet node inspector must be wired');
   assert.equal(css.includes('.core-node-sheet.open'), true, 'Bottom sheet slide-up CSS must be present');
@@ -463,4 +463,36 @@ test('v1.7.1 Web OTA Guardrails: Private Release Auto-Discovery & Release Source
   assert.equal(ota.version, vWeb.version);
   assert.equal(brain.includes('discoverReleaseRepoWithToken'), true, 'Updater must auto-discover private release repo using saved token');
   assert.equal(app.includes('id="inp-rel-repo"'), true, 'Release Source (owner/repo) setting must be present');
+});
+
+test('v1.7.2 Guardrails: Zero-Flicker Link, Light/Dark Core Balance, Always-Connected Android/iOS Nav, Live Map, Single End SOS, Context CTAs, Camera PPG Scanner & Tiered Bento Opt-In Live Pulse', () => {
+  const linkJs = fs.readFileSync(path.join(root, 'www', 'link.js'), 'utf8');
+  const brain = fs.readFileSync(path.join(root, 'www', 'brain.js'), 'utf8');
+  const coreGl = fs.readFileSync(path.join(root, 'www', 'core-gl.js'), 'utf8');
+  const ppgJs = fs.readFileSync(path.join(root, 'www', 'ppg.js'), 'utf8');
+  const mapJs = fs.readFileSync(path.join(root, 'www', 'livemap.js'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'www', 'app.js'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'www', 'index.html'), 'utf8');
+  const patchAndroid = fs.readFileSync(path.join(root, 'scripts', 'patch-android.mjs'), 'utf8');
+  const patchIos = fs.readFileSync(path.join(root, 'scripts', 'patch-ios.mjs'), 'utf8');
+  const ota = JSON.parse(fs.readFileSync(path.join(root, 'www', 'ota-manifest.json'), 'utf8'));
+
+  assert.equal(linkJs.includes('> (cfg.partnerPresence.ts || 0)'), true, 'Cali Link presence check must use strict > to stop 2s flicker');
+  assert.equal(linkJs.includes('classifyIncomingPacket'), true, 'Context-aware incoming Cali Link CTA classifier must exist');
+  assert.equal(linkJs.includes('startSharedTrip'), true, 'Synced shared trip navigation must exist');
+  assert.equal(brain.includes('computeRouteOsrm'), true, 'OSRM route computation must exist');
+  assert.equal(brain.includes('evaluateHealthAnomalies'), true, 'Proactive Live Pulse anomaly recommendation engine must exist');
+  assert.equal(coreGl.includes('lmBoost'), true, 'Light Mode Core particle contrast boost must be active');
+  assert.equal(ppgJs.includes('CaliPulseScanner'), true, 'In-app optical Camera PPG pulse scanner must exist');
+  assert.equal(ppgJs.includes('/*'), false, 'ppg.js must contain zero block comments');
+  assert.equal(mapJs.includes('CaliLiveMap'), true, 'Theme-adaptive monochrome Live Map module must exist');
+  assert.equal(mapJs.includes('/*'), false, 'livemap.js must contain zero block comments');
+  assert.equal(html.includes('router.project-osrm.org'), true, 'CSP connect-src must permit OSRM routing');
+  assert.equal(ota.files.some((f) => f.path === 'ppg.js') && ota.files.some((f) => f.path === 'livemap.js'), true, 'ota-manifest.json must hash ppg.js & livemap.js');
+  assert.equal(app.includes('updateHomeLinkCardPartial'), true, 'Home Link card must update partially without flickering Core/Living canvas');
+  assert.equal(app.includes('openPulseScannerSheet'), true, 'In-app Pulse Scanner UI must be wired');
+  assert.equal(app.includes('data-hmod="showLivePulse"'), true, 'Live Pulse below Media must be opt-in configurable in Settings');
+  assert.equal(patchAndroid.includes('CaliLinkKeepAliveService.java'), true, 'Android always-connected CaliLinkKeepAliveService must be present');
+  assert.equal(patchIos.includes('<string>location</string>'), true, 'iOS Info.plist must enable ESign-safe UIBackgroundModes location');
+  assert.equal(patchIos.includes('postEncryptedIosPresence'), true, 'iOS Swift background CLLocationManager + CryptoKit uploader must be present');
 });

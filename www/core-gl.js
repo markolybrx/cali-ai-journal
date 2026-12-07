@@ -129,8 +129,11 @@
     "  float r2 = dot(d, d);",
     "  if (r2 > 0.25) discard;",
     "  float falloff = exp(-r2 * 16.0);",
-    "  vec3 col = mix(uPri, uHi, clamp(vTier * 0.85, 0.0, 1.0));",
-    "  float alpha = clamp(falloff * vAlpha * uSoft, 0.0, 0.72);",
+    "  vec3 darkCol = mix(uPri, uHi, clamp(vTier * 0.85, 0.0, 1.0));",
+    "  vec3 lightCol = mix(uPri * 0.55, uHi * 0.72, clamp(vTier * 0.65, 0.0, 1.0));",
+    "  vec3 col = mix(darkCol, lightCol, uLight);",
+    "  float lmBoost = mix(1.0, 1.48, uLight);",
+    "  float alpha = clamp(falloff * vAlpha * uSoft * lmBoost, 0.0, 0.92);",
     "  gl_FragColor = vec4(col, alpha);",
     "}"
   ].join("\n");
@@ -256,10 +259,10 @@
   const CALIB = {
     coreCount: 900,
     shellCount: 3200,
-    particleAlpha: 0.60,
-    finenessMul: 1.7,
+    particleAlpha: 0.78,
+    finenessMul: 1.9,
     coreGlow: 0.75,
-    wireframeAlpha: 0.02,
+    wireframeAlpha: 0.06,
     maxIdleLabels: 0
   };
 
@@ -387,7 +390,7 @@
       gl.uniform3fv(gl.getUniformLocation(inst.partProg, "uPri"), priRgb);
       gl.uniform3fv(gl.getUniformLocation(inst.partProg, "uHi"), hiRgb);
       gl.uniform1f(gl.getUniformLocation(inst.partProg, "uLight"), isLight ? 1.0 : 0.0);
-      gl.uniform1f(gl.getUniformLocation(inst.partProg, "uSoft"), CALIB.particleAlpha);
+      gl.uniform1f(gl.getUniformLocation(inst.partProg, "uSoft"), isLight ? Math.min(0.95, CALIB.particleAlpha * 1.25) : CALIB.particleAlpha);
       gl.drawArrays(gl.POINTS, 0, inst.geo.total);
 
       const tCtx = targetCanvas.getContext("2d");
@@ -396,7 +399,7 @@
         if (cSp) {
           const coreR = Math.min(W, H) * (0.24 + Math.min(0.12, energy * 0.08));
           const g = tCtx.createRadialGradient(cSp.x, cSp.y, 1, cSp.x, cSp.y, coreR);
-          g.addColorStop(0, rgbaHex(isLight ? pal.pri : pal.hi, CALIB.coreGlow * (isLight ? 0.42 : 0.70)));
+          g.addColorStop(0, rgbaHex(isLight ? pal.pri : pal.hi, CALIB.coreGlow * (isLight ? 0.52 : 0.72)));
           g.addColorStop(0.45, rgbaHex(pal.pri, CALIB.coreGlow * (isLight ? 0.16 : 0.28)));
           g.addColorStop(1, "rgba(0,0,0,0)");
           tCtx.fillStyle = g;
@@ -732,25 +735,25 @@
             const relZ = sp.w - camZ;
             const depthF = Math.max(0.28, Math.min(1.0, 0.72 - relZ * 0.36));
             const alpha = dimmed ? 0.14 : (isFocus ? 1.0 : Math.min(1.0, depthF + 0.15));
-            const rad = (isFocus ? 6.0 : 3.9) * (0.82 + depthF * 0.24);
+            const rad = (isFocus ? 5.2 : 2.95) * (0.82 + depthF * 0.22);
 
-            const haloR = rad * (isFocus ? 3.3 : 2.4);
+            const haloR = rad * (isFocus ? 2.8 : 1.85);
             const ng = hudCtx.createRadialGradient(sp.x, sp.y, rad * 0.25, sp.x, sp.y, haloR);
-            ng.addColorStop(0, rgbaHex(isLight ? pal.pri : "#FFFFFF", alpha * (isLight ? 0.42 : 0.72)));
+            ng.addColorStop(0, rgbaHex(isLight ? pal.pri : "#FFFFFF", alpha * (isLight ? 0.28 : 0.46)));
             ng.addColorStop(0.5, rgbaHex(pal.hi, alpha * 0.28));
             ng.addColorStop(1, "rgba(0,0,0,0)");
             hudCtx.fillStyle = ng;
             hudCtx.beginPath(); hudCtx.arc(sp.x, sp.y, haloR, 0, Math.PI * 2); hudCtx.fill();
 
             if (isLight) {
-              hudCtx.fillStyle = rgbaHex("#FFFFFF", alpha * 0.95);
-              hudCtx.beginPath(); hudCtx.arc(sp.x, sp.y, rad + 1.5, 0, Math.PI * 2); hudCtx.fill();
+              hudCtx.fillStyle = rgbaHex("#FFFFFF", alpha * 0.88);
+              hudCtx.beginPath(); hudCtx.arc(sp.x, sp.y, rad + 1.0, 0, Math.PI * 2); hudCtx.fill();
               hudCtx.fillStyle = rgbaHex(isFocus ? "#14131C" : pal.pri, alpha);
               hudCtx.beginPath(); hudCtx.arc(sp.x, sp.y, rad, 0, Math.PI * 2); hudCtx.fill();
             } else {
               hudCtx.strokeStyle = rgbaHex(pal.hi, alpha * 0.85);
-              hudCtx.lineWidth = isFocus ? 1.6 : 1.0;
-              hudCtx.beginPath(); hudCtx.arc(sp.x, sp.y, rad + 2.0, 0, Math.PI * 2); hudCtx.stroke();
+              hudCtx.lineWidth = isFocus ? 1.4 : 0.75;
+              hudCtx.beginPath(); hudCtx.arc(sp.x, sp.y, rad + 1.5, 0, Math.PI * 2); hudCtx.stroke();
               hudCtx.fillStyle = rgbaHex("#FFFFFF", alpha);
               hudCtx.beginPath(); hudCtx.arc(sp.x, sp.y, rad, 0, Math.PI * 2); hudCtx.fill();
             }

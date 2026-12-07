@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   try { ["cali_cached_calendar", "cali_last_greeting", "cali_last_weather", "cali_link_notified_ids"].forEach((k) => localStorage.removeItem(k)); } catch {}
-  const APP_VERSION = "1.7.1";
+  const APP_VERSION = "1.7.2";
   window.CALI_APP_VERSION = APP_VERSION;
   window.CALI_NATIVE_VERSION = "";
   const $ = (id) => document.getElementById(id);
@@ -44,7 +44,7 @@
     hasVault: false, bioAvail: false, bioEnrolled: false, importedEnv: null,
     authMode: "unlock",
 
-    obStage: 0, obLiveMode: false, obBusy: false, obDone: false, obChips: [], obName: "", obCity: "", obLang: "English", obTone: "Warm & concise", obPass: "", obK0: "", voiceLog: [], guestMode: false, voiceSpeakerRole: "owner", voiceWhispering: false, wakeActive: false,
+    obStage: 0, obLiveMode: false, obBusy: false, obDone: false, obChips: [], obName: "", obCity: "", obLang: "English", obTone: "Warm & concise", obPass: "", obK0: "", voiceLog: [], guestMode: false, homeMapExpanded: true, voiceSpeakerRole: "owner", voiceWhispering: false, wakeActive: false,
     obMsgs: [
       { role: "cali", text: "Hi, I am Cali. I am here to help you stay organized, remember what matters, and look things up whenever you need." },
       { role: "cali", text: "Let us get acquainted first — what should I call you?" }
@@ -697,7 +697,7 @@
 '      <p class="home-voice-text" style="font-size:16px;font-weight:500;line-height:1.42;margin:0;padding:0 4px;">' + esc(st.greeting || ("Ready whenever you need me" + (b.profile.userName ? ", " + b.profile.userName : "") + ".")) + '</p>',
 '    </section>',
 (!isIos && !isPwa && (st.musicPlaying || st.musicEverActive) ? '<section class="media-card"><div class="flex items-center gap-2" style="min-width:0;"><div style="width:32px;height:32px;border-radius:10px;background:var(--pri-soft);color:var(--hi);display:flex;align-items:center;justify-content:center;flex-shrink:0;"><svg class="ic ic-xs" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div><div class="truncate"><div class="truncate" style="font-size:12.5px;font-weight:600;">' + esc(st.musicTrack || (st.musicPlaying ? "Now Playing" : "Audio Paused")) + '</div><div class="sub-txt truncate" style="font-size:10px;">' + esc(st.musicArtist ? (st.musicArtist + (st.musicVolPct !== null ? (" • " + st.musicVolPct + "%") : "")) : (st.musicPlaying ? "Enable Media Broadcast for song title" : (st.musicVolPct !== null ? ("Paused • Volume " + st.musicVolPct + "%") : "Tap to control audio"))) + '</div></div></div><div class="flex items-center gap-1 shrink-0"><button type="button" data-med="previous" class="btn btn-icon btn-sm" aria-label="Previous"><svg class="ic ic-xs" viewBox="0 0 24 24"><polygon points="18 19 8 12 18 5 18 19"/><line x1="6" y1="19" x2="6" y2="5"/></svg></button><button type="button" data-med="play_pause" class="btn btn-icon btn-primary" aria-label="' + (st.musicPlaying ? "Pause" : "Play") + '">' + (st.musicPlaying ? '<svg class="ic ic-xs" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/></svg>' : '<svg class="ic ic-xs" viewBox="0 0 24 24"><polygon points="7 5 19 12 7 19 7 5"/></svg>') + '</button><button type="button" data-med="next" class="btn btn-icon btn-sm" aria-label="Next"><svg class="ic ic-xs" viewBox="0 0 24 24"><polygon points="6 5 16 12 6 19 6 5"/><line x1="18" y1="5" x2="18" y2="19"/></svg></button><button type="button" data-med="volume_down" class="btn btn-sm" style="padding:0 8px;">-</button><button type="button" data-med="volume_up" class="btn btn-sm" style="padding:0 8px;">+</button></div></section>' : ''),
-      calamityHtml, healthHomeHtml, linkHomeHtml, hbHtml, decHtml,
+      calamityHtml, linkHomeHtml, healthAlertHtml, hbHtml, decHtml,
       '    <section id="home-organizer-card" class="card stack">',
       '      <div class="seg-bar ' + (isPwa ? "grid-3" : "grid-4") + '">' + (isPwa ? [["tasks", "Tasks"], ["notes", "Notes"], ["journal", "Journal"]] : [["tasks", "Tasks"], ["notes", "Notes"], ["calendar", "Calendar"], ["journal", "Journal"]]).map(([k, lbl]) => '<button type="button" class="seg-btn ' + (st.homeTab === k ? "active" : "") + '" data-htab="' + k + '">' + lbl + '</button>').join("") + '</div>',
       '      <div class="stack" style="gap:8px;">' + wsHtml + '</div>',
@@ -814,7 +814,13 @@
         '  <div><div class="s-title">Accessibility</div><div class="sub-txt">Comfort &amp; readability across your phone</div></div>',
         '  <div class="stack" style="gap:4px;"><span class="sub-txt">Text Size</span><div class="seg-bar grid-3">' + [["normal", "Normal"], ["large", "Large"], ["xl", "Extra Large"]].map(([k, l]) => '<button type="button" class="seg-btn ' + ((p.textScale || "normal") === k ? "active" : "") + '" data-tscale="' + k + '">' + l + '</button>').join("") + '</div></div>',
         '  <div class="stack" style="gap:4px;"><span class="sub-txt">Reduce Motion</span><div class="seg-bar grid-3">' + [["auto", "Auto"], ["on", "On"], ["off", "Off"]].map(([k, l]) => '<button type="button" class="seg-btn ' + ((p.reducedMotion || "auto") === k ? "active" : "") + '" data-rmotion="' + k + '">' + l + '</button>').join("") + '</div></div>',
-        (!isPwa && !isIos ? '<div class="flex justify-between items-center" style="padding-top:4px;"><div><div class="s-title">Lock Screen Control Bar</div><div class="sub-txt">Stays on Lock Screen even when Cali is closed</div></div><button id="btn-lock-bar-tog" type="button" class="btn btn-sm ' + (p.lockDeckEnabled !== false ? "btn-primary" : "") + '">' + (p.lockDeckEnabled !== false ? "On" : "Off") + '</button></div>' : '') + '<div class="flex justify-between items-center" style="padding-top:4px;"><div><div class="s-title">High Contrast</div><div class="sub-txt">Sharper borders &amp; brighter secondary text</div></div><button id="btn-hc-tog" type="button" class="btn btn-sm ' + (p.highContrast ? "btn-primary" : "") + '">' + (p.highContrast ? "On" : "Off") + '</button></div>',
+        (!isPwa && !isIos ? '<div class="flex justify-between items-center" style="padding-top:4px;"><div><div class="s-title">Lock Screen Control Bar</div><div class="sub-txt">Stays on Lock Screen even when Cali is closed</div></div><button id="btn-lock-bar-tog" type="button" class="btn btn-sm ' + (p.lockDeckEnabled !== false ? "btn-primary" : "") + '">' + (p.lockDeckEnabled !== false ? "On" : "Off") + '</button></div>' : '') + '  <div class="stack" style="gap:6px;padding-top:8px;border-top:1px solid var(--border-sub);"><div class="s-title">Customize Home Dashboard</div>',
+'    <div class="flex justify-between items-center"><span class="sub-txt">Show Live Pulse (below Media)</span><button type="button" data-hmod="showLivePulse" class="btn btn-sm ' + (p.homeModules && p.homeModules.showLivePulse ? "btn-primary" : "") + '">' + (p.homeModules && p.homeModules.showLivePulse ? "On" : "Off") + '</button></div>',
+'    <div class="flex justify-between items-center"><span class="sub-txt">Show Live Mini-Map in Cali Link</span><button type="button" data-hmod="showLiveMap" class="btn btn-sm ' + (!p.homeModules || p.homeModules.showLiveMap !== false ? "btn-primary" : "") + '">' + (!p.homeModules || p.homeModules.showLiveMap !== false ? "On" : "Off") + '</button></div>',
+'    <div class="flex justify-between items-center"><span class="sub-txt">Show Media Player Strip</span><button type="button" data-hmod="showMediaStrip" class="btn btn-sm ' + (!p.homeModules || p.homeModules.showMediaStrip !== false ? "btn-primary" : "") + '">' + (!p.homeModules || p.homeModules.showMediaStrip !== false ? "On" : "Off") + '</button></div>',
+'    <div class="flex justify-between items-center"><span class="sub-txt">Show Quick Launch Dock</span><button type="button" data-hmod="showQuickDock" class="btn btn-sm ' + (!p.homeModules || p.homeModules.showQuickDock !== false ? "btn-primary" : "") + '">' + (!p.homeModules || p.homeModules.showQuickDock !== false ? "On" : "Off") + '</button></div>',
+'  </div>',
+        '<div class="flex justify-between items-center" style="padding-top:4px;"><div><div class="s-title">High Contrast</div><div class="sub-txt">Sharper borders &amp; brighter secondary text</div></div><button id="btn-hc-tog" type="button" class="btn btn-sm ' + (p.highContrast ? "btn-primary" : "") + '">' + (p.highContrast ? "On" : "Off") + '</button></div>',
         '</div>'
       ].join("");
     } else if (st.setTab === "ai") {
@@ -877,7 +883,7 @@
         '<div class="card stack"><div class="s-title">Voice &amp; Privacy Shields</div><div class="flex justify-between items-center"><div><div style="font-size:0.82rem;font-weight:500;">Ambient Whisper Mode</div><div class="sub-txt">Lowers playback volume when you whisper</div></div><button id="btn-tog-whisper" type="button" class="btn btn-sm ' + (p.whisperMode !== false ? "btn-primary" : "") + '">' + (p.whisperMode !== false ? "On" : "Off") + '</button></div><div class="flex justify-between items-center"><div><div style="font-size:0.82rem;font-weight:500;">In-App &quot;Hey Cali&quot; Wake</div><div class="sub-txt">Hands-free voice trigger while Cali is open</div></div><button id="btn-tog-wake" type="button" class="btn btn-sm ' + (p.wakeWordEnabled ? "btn-primary" : "") + '">' + (p.wakeWordEnabled ? "On" : "Off") + '</button></div><div class="flex justify-between items-center"><div><div style="font-size:0.82rem;font-weight:500;">Outbound Secret Shield</div><div class="sub-txt">Masks API keys, OTPs &amp; cards before cloud AI</div></div><button id="btn-tog-redact" type="button" class="btn btn-sm ' + (p.redactionShield !== false ? "btn-primary" : "") + '">' + (p.redactionShield !== false ? "On" : "Off") + '</button></div><button id="btn-enter-guest" type="button" class="btn btn-sm btn-soft w-full">Enter 1-Tap Guest Mode</button></div>',
         '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Cloud Sync (Android &harr; iPhone)</div><div class="sub-txt">Syncs your encrypted backup across devices</div></div></div><input id="gs-tok" type="text" autocomplete="off" data-1p-ignore="true" class="inp inp-sm secret-masked" value="' + esc((b.keys.gistSync && b.keys.gistSync.token) || "") + '" placeholder="Cloud Sync Token" /><input id="gs-id" class="inp inp-sm" value="' + esc((b.keys.gistSync && b.keys.gistSync.gistId) || "") + '" placeholder="Sync Slot ID (auto-filled after first upload)" /><div class="grid-2"><button id="btn-gist-push" type="button" class="btn btn-sm btn-primary">Upload Sync</button><button id="btn-gist-pull" type="button" class="btn btn-sm btn-soft">Pull Sync</button></div></div>',
         '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Private Backup</div><div class="sub-txt">Encrypted locally on your device</div></div><span class="pill pill-ok">Protected</span></div><div class="grid-2"><label class="btn btn-primary">Restore Backup<input id="inp-v-import" type="file" accept=".json" class="hidden" /></label><button id="btn-v-export" type="button" class="btn">Save Backup</button></div><div class="grid-2"><label class="btn btn-sm">Compare Backup<input id="inp-v-diff" type="file" accept=".json" class="hidden" /></label><button id="btn-v-rot" type="button" class="btn btn-sm">Change Passcode</button></div></div>',
-        '<div class="card stack">' + (!isPwa ? '<div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '<div class="sub-txt">Tip: Save your passcode in Passwords for 1-tap Face ID unlock.</div>') + (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:0.75rem;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : '') + '<div class="grid-2" style="padding-top:6px;"><button id="btn-hb-now" type="button" class="btn btn-sm btn-soft">Run Heartbeat Check</button><button id="btn-diag-copy" type="button" class="btn btn-sm">Copy Diagnostics</button></div><div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div>' + (!isPwa ? '<div class="stack" style="gap:4px;padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">In-App Update Server URL</span><div class="flex gap-15"><input id="inp-ota-url" class="inp inp-sm flex-1" value="' + esc((p.otaBaseUrl) || "") + '" placeholder="https://update-server" /><button id="btn-save-ota-url" type="button" class="btn btn-sm shrink-0">Save</button></div><span class="sub-txt" style="margin-top:6px;">Release Source (owner/repo)</span><div class="flex gap-15"><input id="inp-rel-repo" class="inp inp-sm flex-1" value="' + esc((p.releaseRepo) || "") + '" placeholder="owner/repo (auto-detected)" /><button id="btn-save-rel-repo" type="button" class="btn btn-sm shrink-0">Save</button></div></div>' : '') + '<div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.7.1 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div></div>'
+        '<div class="card stack">' + (!isPwa ? '<div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '<div class="sub-txt">Tip: Save your passcode in Passwords for 1-tap Face ID unlock.</div>') + (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:0.75rem;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : '') + '<div class="grid-2" style="padding-top:6px;"><button id="btn-hb-now" type="button" class="btn btn-sm btn-soft">Run Heartbeat Check</button><button id="btn-diag-copy" type="button" class="btn btn-sm">Copy Diagnostics</button></div><div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div>' + (!isPwa ? '<div class="stack" style="gap:4px;padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">In-App Update Server URL</span><div class="flex gap-15"><input id="inp-ota-url" class="inp inp-sm flex-1" value="' + esc((p.otaBaseUrl) || "") + '" placeholder="https://update-server" /><button id="btn-save-ota-url" type="button" class="btn btn-sm shrink-0">Save</button></div><span class="sub-txt" style="margin-top:6px;">Release Source (owner/repo)</span><div class="flex gap-15"><input id="inp-rel-repo" class="inp inp-sm flex-1" value="' + esc((p.releaseRepo) || "") + '" placeholder="owner/repo (auto-detected)" /><button id="btn-save-rel-repo" type="button" class="btn btn-sm shrink-0">Save</button></div></div>' : '') + '<div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.7.2 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div></div>'
       ].join("");
     }
     const setTabs = isPwa ? [["look", "Look"], ["ai", "AI"], ["privacy", "Privacy"]] : [["look", "Look"], ["ai", "AI"], ["devices", "Devices"], ["privacy", "Privacy"]];
@@ -1139,6 +1145,15 @@
 
   function bindViewportEvents(b) {
     const vp = $("main-viewport");
+    function updateHomeLinkCardPartial() {
+      const hero = $("home-link-hero");
+      if (!hero) { if (st.pillar === "home") render(); return; }
+      const tmp = document.createElement("div");
+      tmp.innerHTML = renderHome(b);
+      const fresh = tmp.querySelector("#home-link-hero");
+      if (fresh) { hero.outerHTML = fresh.outerHTML; bindViewportEvents(b); }
+    }
+    window.__caliUpdateHomeLinkPartial = updateHomeLinkCardPartial;
     function updateHomeOrganizerPartial() {
       const card = $("home-organizer-card");
       if (!card) { render(); return; }
@@ -1237,6 +1252,37 @@
     if ($("btn-guest-chat")) $("btn-guest-chat").addEventListener("click", openChat);
     if ($("btn-guest-voice")) $("btn-guest-voice").addEventListener("click", openVoiceHud);
     if ($("btn-home-health")) $("btn-home-health").addEventListener("click", openHealthSheet);
+    if ($("btn-hl-alert-open")) $("btn-hl-alert-open").addEventListener("click", openHealthSheet);
+    if ($("btn-home-map-tog")) $("btn-home-map-tog").addEventListener("click", () => { st.homeMapExpanded = !st.homeMapExpanded; updateHomeLinkCardPartial(); });
+    if ($("btn-home-nav")) $("btn-home-nav").addEventListener("click", () => openCaliLinkSheet("map"));
+    if ($("home-mini-map") && window.CaliLiveMap && window.CaliLink && window.CaliLink.isPaired()) {
+      const _ls = window.CaliLink.getPartnerStatusSummary();
+      const _loc = b.profile && b.profile.location;
+      const _pal = getPalette();
+      window.CaliLiveMap.renderMiniMap($("home-mini-map"), {
+        isLight: Boolean(_pal.light), pri: _pal.pri,
+        myPos: (_loc && Number.isFinite(Number(_loc.lat))) ? { lat: Number(_loc.lat), lon: Number(_loc.lon), label: "Me" } : null,
+        partnerPos: (_ls && Number.isFinite(_ls.lat)) ? { lat: _ls.lat, lon: _ls.lon, label: _ls.partnerName } : null,
+        partnerSos: Boolean(_ls && _ls.state === "sos"),
+        myTrip: b.workspace.cali_link && b.workspace.cali_link.activeTrip,
+        partnerTrip: _ls && _ls.trip
+      });
+    }
+    if ($("btn-lmsg-map")) $("btn-lmsg-map").addEventListener("click", () => openCaliLinkSheet("map"));
+    if ($("btn-lmsg-reply")) $("btn-lmsg-reply").addEventListener("click", async () => { const lc = b.workspace.cali_link; const m = lc && (lc.messages || []).find((x) => !x.read && x.fromId !== lc.myId); if (m) { m.read = true; await window.CaliVault.seal({ skipDiskSync: true }); } openCaliLinkSheet("overview"); setTimeout(() => { if ($("cl-msg-inp")) $("cl-msg-inp").focus(); }, 120); });
+    if ($("btn-lmsg-sh")) $("btn-lmsg-sh").addEventListener("click", async () => { const lc = b.workspace.cali_link; const m = lc && (lc.messages || []).find((x) => !x.read && x.fromId !== lc.myId); if (m) { m.read = true; await window.CaliLink.updateSharedItem("add", m.text); updateHomeLinkCardPartial(); toast("Added to Shared List"); } });
+    if ($("btn-lmsg-note")) $("btn-lmsg-note").addEventListener("click", async () => { const lc = b.workspace.cali_link; const m = lc && (lc.messages || []).find((x) => !x.read && x.fromId !== lc.myId); if (m) { m.read = true; b.workspace.tasks.unshift({ id: "nt_" + Date.now(), kind: "note", text: m.from + ": " + m.text, due_at: null, done: false, created_at: new Date().toISOString() }); await window.CaliVault.seal(); updateHomeLinkCardPartial(); toast("Saved to Notes"); } });
+    if ($("btn-hm-prev")) $("btn-hm-prev").addEventListener("click", () => window.CaliBrain.controlMediaNative && window.CaliBrain.controlMediaNative("previous").catch(() => {}));
+    if ($("btn-hm-play")) $("btn-hm-play").addEventListener("click", () => window.CaliBrain.controlMediaNative && window.CaliBrain.controlMediaNative("play_pause").catch(() => {}));
+    if ($("btn-hm-next")) $("btn-hm-next").addEventListener("click", () => window.CaliBrain.controlMediaNative && window.CaliBrain.controlMediaNative("next").catch(() => {}));
+    if ($("btn-bento-vitals")) $("btn-bento-vitals").addEventListener("click", openHealthSheet);
+    if ($("btn-bento-auto")) $("btn-bento-auto").addEventListener("click", openAutomationsSheet);
+    if ($("btn-bento-brief")) $("btn-bento-brief").addEventListener("click", () => { st.homeTab = "calendar"; updateHomeOrganizerPartial(); });
+    if ($("btn-bento-resume")) $("btn-bento-resume").addEventListener("click", openChat);
+    if ($("btn-qd-cam")) $("btn-qd-cam").addEventListener("click", () => openSightHud("guide"));
+    if ($("btn-qd-ppg")) $("btn-qd-ppg").addEventListener("click", openPulseScannerSheet);
+    if ($("btn-qd-map")) $("btn-qd-map").addEventListener("click", () => openCaliLinkSheet("map"));
+    if ($("btn-qd-lan")) $("btn-qd-lan").addEventListener("click", () => { st.pillar = "settings"; st.setTab = "devices"; render(); });
     if ($("btn-link-open")) $("btn-link-open").addEventListener("click", () => openCaliLinkSheet("overview"));
     if ($("btn-link-ping")) $("btn-link-ping").addEventListener("click", async () => { toast("Syncing Cali Link..."); await window.CaliLink.publishPresence().catch(() => {}); await window.CaliLink.pullUpdates().catch(() => {}); render(); });
     if ($("btn-link-sh")) $("btn-link-sh").addEventListener("click", () => openCaliLinkSheet("shared"));
@@ -1392,6 +1438,7 @@
       }
       render(); toast(b.profile.prefs.lockDeckEnabled ? "Lock Screen Control Bar enabled" : "Lock Screen Control Bar off");
     });
+    vp.querySelectorAll("[data-hmod]").forEach((btn) => btn.addEventListener("click", async () => { const k = btn.getAttribute("data-hmod"); b.profile.prefs.homeModules = Object.assign({ showLiveMap: true, showMediaStrip: true, showQuickDock: true, showLivePulse: false }, b.profile.prefs.homeModules || {}); b.profile.prefs.homeModules[k] = !b.profile.prefs.homeModules[k]; await window.CaliVault.seal({ skipDiskSync: true }); render(); toast("Home layout updated"); }));
     if ($("btn-hc-tog")) $("btn-hc-tog").addEventListener("click", async () => { b.profile.prefs.highContrast = !b.profile.prefs.highContrast; await window.CaliVault.seal({ skipDiskSync: true }); render(); });
     if ($("btn-diag-copy")) $("btn-diag-copy").addEventListener("click", async () => { const d = window.CaliBrain.generateSanitizedDiagnostics ? window.CaliBrain.generateSanitizedDiagnostics() : "{}"; await window.CaliBrain.copyToClipboardNative(d); toast("Copied sanitized diagnostics (zero secrets)"); });
     if ($("btn-hb-now")) $("btn-hb-now").addEventListener("click", async () => { toast("Checking proactive heartbeat..."); const r = await window.CaliBrain.runProactiveHeartbeat({ force: true }); toast(r.status === "nudge" ? ("New note on Home: " + r.card.title) : ("All quiet (" + (r.reason || "nothing urgent") + ")")); render(); });
@@ -1576,7 +1623,7 @@
   }
 
   function openDetail(title, sub, html) { st.detailOpen = true; $("detail-title").textContent = title; $("detail-sub").textContent = sub || ""; $("detail-body").innerHTML = html; $("overlay-detail").classList.remove("hidden"); }
-  function closeDetail() { st.detailOpen = false; $("overlay-detail").classList.add("hidden"); render(); }
+  function closeDetail() { if (window.CaliPulseScanner) window.CaliPulseScanner.stop(); if (window.__caliMapCtrl) { try { window.__caliMapCtrl.destroy(); } catch {} window.__caliMapCtrl = null; } st.detailOpen = false; $("overlay-detail").classList.add("hidden"); render(); }
 
   function openConfirmSheet(title, message, confirmLabel, onConfirm) {
     const root = $("overlay-picker"); if (!root) return;
@@ -1811,12 +1858,26 @@
           '</div>'
         ].join("");
       } else {
-        const tabsBar = '<div class="seg-bar grid-3">' +
-          [["overview", "Messages"], ["shared", "Shared List (" + shared.filter((x) => !x.done).length + ")"], ["safety", "Safety"]].map(([k, lbl]) =>
+        const tabsBar = '<div class="seg-bar grid-4">' +
+          [["map", "Map"], ["overview", "Messages"], ["shared", "List (" + shared.filter((x) => !x.done).length + ")"], ["safety", "Safety"]].map(([k, lbl]) =>
             '<button type="button" class="seg-btn ' + (activeTab === k ? "active" : "") + '" data-cl-tab="' + k + '">' + lbl + '</button>'
           ).join("") + '</div>';
 
-        if (activeTab === "shared") {
+        if (activeTab === "map") {
+          const _loc = b.profile && b.profile.location;
+          const _myT = cfg.activeTrip;
+          const _pT = stInfo && stInfo.trip;
+          contentHtml = tabsBar + [
+            '<div class="card stack" style="gap:8px;">',
+            '  <div class="flex items-center justify-between gap-2"><div class="s-title">Live Encrypted Map</div><div class="flex gap-1"><button id="cl-map-me" type="button" class="btn btn-sm" style="min-height:26px;padding:0 8px;">Me</button><button id="cl-map-pt" type="button" class="btn btn-sm" style="min-height:26px;padding:0 8px;">' + esc(stInfo.partnerName) + '</button><button id="cl-map-fit" type="button" class="btn btn-sm btn-soft" style="min-height:26px;padding:0 8px;">Both</button></div></div>',
+            '  <div class="full-map-box"><canvas id="cl-full-map" style="width:100%;height:100%;display:block;"></canvas><div style="position:absolute;bottom:8px;right:8px;display:flex;flex-direction:column;gap:4px;"><button id="cl-map-zi" type="button" class="btn btn-sm" style="min-height:30px;width:30px;padding:0;">+</button><button id="cl-map-zo" type="button" class="btn btn-sm" style="min-height:30px;width:30px;padding:0;">&minus;</button></div></div>',
+            '  <div class="sub-txt" style="font-size:0.72rem;"><strong>You:</strong> ' + esc((_loc && (_loc.full_address || _loc.exact_address || _loc.label)) || "Locating...") + '</div>',
+            '  <div class="sub-txt" style="font-size:0.72rem;"><strong>' + esc(stInfo.partnerName) + ':</strong> ' + esc(stInfo.exact_address || stInfo.place || stInfo.label) + (stInfo.battery_pct !== null ? (" • " + stInfo.battery_pct + "%") : "") + '</div>',
+            (_myT ? '<div class="card-sm stack" style="gap:6px;"><div class="text-acc" style="font-size:0.72rem;font-weight:600;">Active Trip -> ' + esc(_myT.destination) + '</div><div class="sub-txt" style="font-size:0.72rem;">' + esc(_myT.commuteAdvice || ("Est. " + (_myT.etaMin || "?") + " min")) + '</div><div class="grid-2"><button id="cl-open-ext-nav" type="button" class="btn btn-sm btn-soft">Open in Maps</button><button id="cl-end-trip" type="button" class="btn btn-sm btn-danger">End Trip</button></div></div>' : '<form id="cl-trip-form" class="stack" style="gap:6px;"><input id="cl-trip-dest" class="inp inp-sm" placeholder="Set navigation destination (shared with partner)..." /><div class="grid-2"><button id="cl-trip-drive" type="button" class="btn btn-sm btn-primary">Drive &amp; Share</button><button id="cl-trip-commute" type="button" class="btn btn-sm btn-soft">Commute &amp; Share</button></div></form>'),
+            (_pT ? '<div class="card-sm sub-txt" style="font-size:0.74rem;"><strong>' + esc(stInfo.partnerName) + ' is heading to:</strong> ' + esc(_pT.destination) + (_pT.etaMin ? (" (est. " + _pT.etaMin + " min)") : "") + '</div>' : ''),
+            '</div>'
+          ].join("");
+        } else if (activeTab === "shared") {
           contentHtml = tabsBar + [
             '<div class="card stack">',
             '  <div><div class="s-title">Shared Household List</div><div class="sub-txt">Synced privately between both phones. Private Journal stays isolated.</div></div>',
@@ -1832,7 +1893,8 @@
             '  <div class="s-title">Places &amp; Safety Settings</div>',
             '  <div class="grid-2"><button id="cl-set-home" type="button" class="btn btn-sm">Set Home Here</button><button id="cl-set-work" type="button" class="btn btn-sm">Set Work Here</button></div>',
             '  <div class="sub-txt">Home: ' + (cfg.homeGeofence ? "Saved" : "Not set") + ' &bull; Work: ' + (cfg.workGeofence ? "Saved" : "Not set") + ' &bull; Offline alert: ' + (cfg.disconnectThresholdMin || 30) + 'm</div>',
-            '  <label class="flex items-center gap-15 sub-txt"><input id="cl-exact-addr" type="checkbox" ' + (cfg.shareExactAddress ? "checked" : "") + ' /><span>Always share exact street address (otherwise SOS only)</span></label>',
+            '  <label class="flex items-center gap-15 sub-txt"><input id="cl-exact-addr" type="checkbox" ' + (cfg.shareExactAddress ? "checked" : "") + ' /><span>Always share complete street address</span></label>',
+            '  <label class="flex items-center gap-15 sub-txt"><input id="cl-keep-alive" type="checkbox" ' + (cfg.keepAliveEnabled !== false ? "checked" : "") + ' /><span>Keep Cali Link connected in background (2-gear battery mode)</span></label>',
             '  <button id="cl-safe-clear" type="button" class="btn btn-sm btn-soft w-full">End Active SOS / Send "I\'m Safe"</button>',
             '  <div class="grid-2"><button id="cl-copy-code" type="button" class="btn btn-sm btn-soft">Copy Pair Code</button><button id="cl-revoke" type="button" class="btn btn-sm btn-danger">Revoke Link</button></div>',
             '</div>'
@@ -1843,7 +1905,7 @@
             '  <div class="flex items-center justify-between gap-2"><div><div class="s-title">' + esc(stInfo.partnerName) + '</div><div class="sub-txt">' + esc(stInfo.place || "Paired") + (stInfo.battery_pct !== null ? (" &bull; " + stInfo.battery_pct + "%" + (stInfo.charging ? boltSvg : "")) : "") + '</div></div><span class="pill ' + (stInfo.disconnected ? "pill-warn" : "pill-ok") + '">' + esc(stInfo.label) + '</span></div>',
             (stInfo.exact_address ? '<div class="sub-txt">Address: ' + esc(stInfo.exact_address) + '</div>' : ''),
             (cfg.sosActive ? '<div class="card-sm flex items-center justify-between gap-2" style="border-color:var(--danger);background:rgba(251,113,133,0.18);"><span style="font-size:0.8rem;font-weight:600;color:var(--danger);">Emergency SOS Active</span><button id="cl-end-sos-top" type="button" class="btn btn-sm btn-danger shrink-0">End SOS</button></div>' : '') + (stInfo && stInfo.state === "sos" ? '<div class="card-sm flex items-center justify-between gap-2" style="border-color:var(--danger);"><span style="font-size:0.78rem;font-weight:600;color:var(--danger);">Partner SOS Alert Active</span><button id="cl-clr-partner-sos" type="button" class="btn btn-sm shrink-0">Clear Alert</button></div>' : '') + '  <form id="cl-msg-form" class="flex gap-15"><input id="cl-msg-inp" class="inp inp-sm flex-1" placeholder="Send encrypted note to ' + esc(stInfo.partnerName) + '..." /><button type="submit" class="btn btn-sm btn-primary shrink-0">Send</button></form>',
-            '  <div class="grid-3"><button id="cl-sync-now" type="button" class="btn btn-sm btn-soft">Check In</button><button id="cl-pause" type="button" class="btn btn-sm">' + (cfg.paused ? "Resume" : "Pause") + '</button><button id="cl-sos-btn" type="button" class="btn btn-sm btn-danger">' + (cfg.sosActive ? "Stop SOS" : "SOS") + '</button></div>',
+            '  <div class="grid-3"><button id="cl-sync-now" type="button" class="btn btn-sm btn-soft">Check In</button><button id="cl-pause" type="button" class="btn btn-sm">' + (cfg.paused ? "Resume" : "Pause") + '</button>' + (!cfg.sosActive ? '<button id="cl-sos-btn" type="button" class="btn btn-sm btn-danger">SOS</button>' : '') + '</div>',
             (msgs.length ? '<div class="stack" style="gap:6px;padding-top:6px;border-top:1px solid var(--border-sub);">' + msgs.map((m) => '<div class="row-item"><div class="flex-1"><div style="font-size:0.78rem;font-weight:600;">' + esc(m.from) + '</div><div class="sub-txt">' + esc(m.text) + '</div></div></div>').join("") + '</div>' : '<p class="sub-txt">No messages yet. Send a quick note above.</p>'),
             '</div>'
           ].join("");
@@ -1883,6 +1945,38 @@
       $("detail-body").querySelectorAll("[data-sh-del]").forEach((el) => el.onclick = async () => { await window.CaliLink.updateSharedItem("delete", el.getAttribute("data-sh-del")); draw(); });
       if ($("cl-set-home")) $("cl-set-home").onclick = async () => { const loc = await window.CaliBrain.getNativeLocation(b, true); if (loc && loc.ok && loc.location) { cfg.homeGeofence = loc.location.lat + "," + loc.location.lon + ",220"; await window.CaliVault.seal(); await window.CaliLink.syncNativeBackgroundWorker(); toast("Home spot saved"); draw(); } else toast("Enable GPS to save Home"); };
       if ($("cl-set-work")) $("cl-set-work").onclick = async () => { const loc = await window.CaliBrain.getNativeLocation(b, true); if (loc && loc.ok && loc.location) { cfg.workGeofence = loc.location.lat + "," + loc.location.lon + ",220"; await window.CaliVault.seal(); await window.CaliLink.syncNativeBackgroundWorker(); toast("Work spot saved"); draw(); } else toast("Enable GPS to save Work"); };
+      if ($("cl-full-map") && window.CaliLiveMap) {
+        if (window.__caliMapCtrl) { try { window.__caliMapCtrl.destroy(); } catch {} }
+        window.__caliMapCtrl = window.CaliLiveMap.mountInteractive($("cl-full-map"), () => {
+          const curL = b.profile && b.profile.location;
+          const curS = window.CaliLink.getPartnerStatusSummary();
+          const curP = getPalette();
+          return {
+            isLight: Boolean(curP.light), pri: curP.pri,
+            myPos: (curL && Number.isFinite(Number(curL.lat))) ? { lat: Number(curL.lat), lon: Number(curL.lon), label: "Me" } : null,
+            partnerPos: (curS && Number.isFinite(curS.lat)) ? { lat: curS.lat, lon: curS.lon, label: curS.partnerName } : null,
+            partnerSos: Boolean(curS && curS.state === "sos"),
+            myTrip: b.workspace.cali_link && b.workspace.cali_link.activeTrip,
+            partnerTrip: curS && curS.trip
+          };
+        });
+        if ($("cl-map-zi")) $("cl-map-zi").onclick = () => window.__caliMapCtrl.zoomIn();
+        if ($("cl-map-zo")) $("cl-map-zo").onclick = () => window.__caliMapCtrl.zoomOut();
+        if ($("cl-map-fit")) $("cl-map-fit").onclick = () => window.__caliMapCtrl.fitAll();
+        if ($("cl-map-me")) $("cl-map-me").onclick = () => { const l = b.profile && b.profile.location; if (l) window.__caliMapCtrl.focus(Number(l.lat), Number(l.lon), 16); };
+        if ($("cl-map-pt")) $("cl-map-pt").onclick = () => { const s = window.CaliLink.getPartnerStatusSummary(); if (s && Number.isFinite(s.lat)) window.__caliMapCtrl.focus(s.lat, s.lon, 16); };
+      }
+      const startTripUi = async (mode) => {
+        const dest = ($("cl-trip-dest") && $("cl-trip-dest").value || "").trim();
+        if (!dest) return toast("Enter a destination");
+        toast("Plotting route & sharing trip...");
+        try { await window.CaliBrain.planAndShareTrip({ destination: dest, mode }); toast("Trip shared!"); draw(); } catch (err) { toast(err.message); }
+      };
+      if ($("cl-trip-drive")) $("cl-trip-drive").onclick = () => startTripUi("drive");
+      if ($("cl-trip-commute")) $("cl-trip-commute").onclick = () => startTripUi("commute");
+      if ($("cl-end-trip")) $("cl-end-trip").onclick = async () => { await window.CaliLink.endSharedTrip(true); toast("Trip ended"); draw(); };
+      if ($("cl-open-ext-nav")) $("cl-open-ext-nav").onclick = () => { const t = cfg.activeTrip; if (t && Number.isFinite(t.destLat)) { const u = "https://www.google.com/maps/dir/?api=1&destination=" + t.destLat + "," + t.destLon + "&travelmode=" + (t.mode === "commute" ? "transit" : "driving"); window.CaliBrain.openUrlNative(u); } };
+      if ($("cl-keep-alive")) $("cl-keep-alive").onchange = async () => { cfg.keepAliveEnabled = $("cl-keep-alive").checked; await window.CaliVault.seal(); await window.CaliLink.syncNativeBackgroundWorker(); toast(cfg.keepAliveEnabled ? "Background link keep-alive enabled" : "Background link keep-alive off"); };
       if ($("cl-exact-addr")) $("cl-exact-addr").onchange = async () => { cfg.shareExactAddress = $("cl-exact-addr").checked; await window.CaliVault.seal(); toast("Updated"); };
       if ($("cl-end-sos-top")) $("cl-end-sos-top").onclick = async () => { await window.CaliLink.stopEmergencySos(); toast("Emergency SOS ended — partner notified"); draw(); render(); };
       if ($("cl-clr-partner-sos")) $("cl-clr-partner-sos").onclick = async () => { await window.CaliLink.clearPartnerSosBanner(); toast("Partner SOS alert cleared"); draw(); render(); };
@@ -2080,6 +2174,54 @@
     draw();
   }
 
+  function openPulseScannerSheet() {
+    if (!window.CaliPulseScanner) return toast("Pulse scanner unavailable");
+    const pal = getPalette();
+    const html = [
+      '<div class="card stack">',
+      '  <div><div class="s-title">In-App Optical Pulse Scanner</div><div class="sub-txt">Gently cover your rear camera lens and flash with your fingertip for 12 seconds. Works on Android &amp; iPhone.</div></div>',
+      '  <div class="ppg-wave-box"><canvas id="ppg-wave-cvs" style="width:100%;height:100%;display:block;"></canvas></div>',
+      '  <div class="flex items-center justify-between"><span id="ppg-stat" class="sub-txt">Ready to scan</span><strong id="ppg-bpm" style="font-size:1.15rem;">-- bpm</strong></div>',
+      '  <div class="grid-2"><button id="ppg-go" type="button" class="btn btn-primary">Start 12s Scan</button><button id="ppg-stop" type="button" class="btn btn-soft">Stop</button></div>',
+      '  <div id="ppg-advice" class="sub-txt" style="font-size:0.78rem;"></div>',
+      '</div>'
+    ].join("");
+    openDetail("Live Pulse Scan", "Optical Camera Photoplethysmography", html);
+
+    if ($("ppg-stop")) $("ppg-stop").onclick = () => { window.CaliPulseScanner.stop(); if ($("ppg-stat")) $("ppg-stat").textContent = "Scan stopped"; };
+    if ($("ppg-go")) $("ppg-go").onclick = async () => {
+      if ($("ppg-stat")) $("ppg-stat").textContent = "Place fingertip over rear camera + flash...";
+      try {
+        await window.CaliPulseScanner.start({
+          canvas: $("ppg-wave-cvs"),
+          strokeColor: pal.hi || "#CBD5E1",
+          durationMs: 12000,
+          onProgress(info) {
+            if ($("ppg-stat")) $("ppg-stat").textContent = info.fingerOk ? ("Measuring... " + Math.round(info.progress * 100) + "%") : "Cover rear camera lens & flash gently";
+            if (info.liveBpm && $("ppg-bpm")) $("ppg-bpm").textContent = info.liveBpm + " bpm";
+          },
+          async onComplete(res) {
+            if (!res || res.error || !res.bpm) {
+              if ($("ppg-stat")) $("ppg-stat").textContent = (res && res.error) || "Could not read pulse. Try again gently.";
+              return;
+            }
+            if ($("ppg-bpm")) $("ppg-bpm").textContent = res.bpm + " bpm" + (res.hrv ? (" • HRV " + res.hrv + "ms") : "");
+            if ($("ppg-stat")) $("ppg-stat").textContent = "Saved privately to encrypted vault";
+            await window.CaliBrain.ingestHealthTelemetry({ hr: res.bpm, hrv: res.hrv || undefined, source: "camera_ppg" });
+            const alertObj = window.CaliBrain.getActiveHealthAlert ? window.CaliBrain.getActiveHealthAlert() : null;
+            if ($("ppg-advice")) {
+              $("ppg-advice").textContent = alertObj ? (alertObj.title + ": " + alertObj.advice) : "Pulse looks within a steady range for your current baseline.";
+            }
+            toast("Pulse saved: " + res.bpm + " bpm");
+            render();
+          }
+        });
+      } catch (err) {
+        if ($("ppg-stat")) $("ppg-stat").textContent = err.message || "Camera permission required";
+      }
+    };
+  }
+
   function openHealthSheet() {
     const b = window.CaliVault.getBrain(); if (!b) return;
     const draw = () => {
@@ -2088,7 +2230,7 @@
       const shortcutUrl = "cali://health?hr=[HeartRate]&rhr=[RestingHR]&spo2=[SpO2]&steps=[Steps]&sleep_min=[SleepMin]&kcal=[ActiveEnergy]";
       const html = [
         '<div class="card stack">',
-        '  <div class="s-title">Latest Synced Biometrics</div>',
+        '  <div class="flex items-center justify-between gap-2"><div class="s-title">Latest Biometrics</div><button id="hl-scan-ppg" type="button" class="btn btn-sm btn-primary shrink-0">Scan Pulse (Camera)</button></div>',
         l ? [
           '  <div class="grid-2">',
           '    <div class="card-sm"><div class="sub-txt">Heart Rate</div><div style="font-size:1.1rem;font-weight:600;">' + (l.hr !== null ? (l.hr + ' bpm') : '--') + '</div></div>',
@@ -2114,6 +2256,7 @@
         '</div>'
       ].join("");
       openDetail("Smartwatch Health", "Zero-Knowledge Encrypted Biometrics", html);
+      if ($("hl-scan-ppg")) $("hl-scan-ppg").onclick = openPulseScannerSheet;
       if ($("hl-sos")) $("hl-sos").onchange = async () => { ht.shareInSos = $("hl-sos").checked; b.workspace.health_telemetry = ht; await window.CaliVault.seal(); toast("Updated"); };
       if ($("hl-home")) $("hl-home").onchange = async () => { ht.showHomeVitals = $("hl-home").checked; b.workspace.health_telemetry = ht; await window.CaliVault.seal(); render(); };
       if ($("hl-copy-sc")) $("hl-copy-sc").onclick = async () => { await window.CaliBrain.copyToClipboardNative(shortcutUrl); toast("Copied Shortcuts template"); };
@@ -2557,7 +2700,7 @@
         st.weather = wx.weather; st.calamity = wx.calamity;
 
         const wxBtn = $("btn-wx-refresh");
-        if (wxBtn) { const sp = wxBtn.querySelector("span"); if (sp) sp.textContent = wx.weather.location + " • " + wx.weather.temp + "°C " + wx.weather.status; }
+        if (wxBtn) { const sp = wxBtn.querySelector("span"); if (sp) sp.textContent = ((b.profile && b.profile.location && (b.profile.location.full_address || b.profile.location.exact_address)) || wx.weather.location) + " • " + wx.weather.temp + "°C " + wx.weather.status; }
       }
     }).catch(() => {});
     window.CaliBrain.getNativeLocation(b, false).then((locRes) => {
@@ -2633,7 +2776,8 @@
     if (st.hudWakeLock) { try { await st.hudWakeLock.release(); } catch {} st.hudWakeLock = null; toast("Screen Stay-On Off"); }
     else if (navigator.wakeLock) { try { st.hudWakeLock = await navigator.wakeLock.request("screen"); toast("Screen will stay awake"); } catch { toast("Unavailable"); } }
     if (typeof window.__caliRedrawLinkSheet === "function") window.__caliRedrawLinkSheet();
-    render();
+    if (st.pillar === "home" && typeof window.__caliUpdateHomeLinkPartial === "function") window.__caliUpdateHomeLinkPartial();
+    else if (st.pillar !== "memory") render();
   });
 
   let holdT = null, held = false;
@@ -2775,6 +2919,7 @@
         }
         return;
       }
+      if (lowU.includes("cali://sync-link")) { if (window.CaliLink && window.CaliLink.isPaired()) { await window.CaliLink.publishPresence().catch(() => {}); await window.CaliLink.pullUpdates().catch(() => {}); toast("Cali Link synced"); } return; }
       if (lowU.includes("cali://run-automation")) {
         if (window.CaliVault && window.CaliVault.isUnlocked() && window.CaliBrain.evaluateDueAutomations) {
           const r = await window.CaliBrain.evaluateDueAutomations({ force: true }).catch(() => []);

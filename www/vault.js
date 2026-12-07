@@ -352,6 +352,7 @@
           whisperMode: pref.whisperMode !== false,
           wakeWordEnabled: Boolean(pref.wakeWordEnabled),
           redactionShield: pref.redactionShield !== false,
+          homeModules: Object.assign({ showLiveMap: true, showMediaStrip: true, showQuickDock: true, showLivePulse: false }, (pref.homeModules && typeof pref.homeModules === "object") ? pref.homeModules : {}),
           voiceOverlayStyle: ["living", "cadence", "halo"].includes(pref.voiceOverlayStyle) ? pref.voiceOverlayStyle : "living",
           widgetStyle: typeof pref.widgetStyle === "string" && pref.widgetStyle.trim() ? pref.widgetStyle.trim() : "unified"
         }
@@ -1056,7 +1057,10 @@
       partnerPresence: null,
       messages: [],
       sharedItems: [],
-      notifiedIds: []
+      notifiedIds: [],
+      keepAliveEnabled: true,
+      activeTrip: null,
+      partnerTrip: null
     };
     for (const k of Object.keys(defs)) {
       if (typeof c[k] === "undefined") c[k] = defs[k];
