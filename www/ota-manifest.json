@@ -1,7 +1,7 @@
 {
-  "version": "1.7.3",
+  "version": "1.7.4",
   "nativeVersion": "1.7.2",
-  "updatedAt": "2026-12-07T03:55:17.064Z",
+  "updatedAt": "2026-12-07T04:08:04.635Z",
   "files": [
     {
       "path": "index.html",
@@ -45,12 +45,12 @@
     },
     {
       "path": "livemap.js",
-      "sha256": "5a2a355dc0e4097737d3ac0aa28678fc92c40b3687007e28accfa6ae44f0cb18",
-      "size": 11356
+      "sha256": "1f043750b53c77699374b1af916769a11d0a1de4ea0a68346720c96e95d7f41a",
+      "size": 12928
     },
     {
       "path": "app.js",
-      "sha256": "c0762ec4d7b1edf134f7df14b8e01fc462df1e0fc17fc452a20756b0f591b0e4",
+      "sha256": "917f4b76da1de2ce44ed9fd4943bef6daf7b0a8ad5b5ea7bf44c35c9ce3042dd",
       "size": 290502
     },
     {
@@ -65,7 +65,7 @@
     },
     {
       "path": "version.json",
-      "sha256": "5b41d73709c055bf6599be56a37132e59a685ccfe72d13e6ed1efada223f2b87",
+      "sha256": "358921fbfa9c958f183b08e4f015227a46661cfa303a7dbaf95b5a7edae74b82",
       "size": 104
     },
     {

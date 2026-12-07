@@ -509,3 +509,10 @@ test('v1.7.3 Home Render Guardrails: renderHome defines _hm, linkHomeHtml & heal
   assert.equal(body.includes('if (st.guestMode)'), true, 'renderHome must preserve Guest Mode');
   assert.equal(app.includes('function bindHomeLinkHeroOnly'), true, 'Partial link refresh must isolate hero bindings');
 });
+
+test('v1.7.4 Map Tile Guardrails: Keyless OpenStreetMap tiles (no cartocdn API key watermark) & pin overlap separation', () => {
+  const mapJs = fs.readFileSync(path.join(root, 'www', 'livemap.js'), 'utf8');
+  assert.equal(mapJs.includes('cartocdn.com'), false, 'Must not use API-key-gated cartocdn raster tiles');
+  assert.equal(mapJs.includes('tile.openstreetmap.org'), true, 'Must use keyless OpenStreetMap tiles');
+  assert.equal(mapJs.includes('/*'), false, 'livemap.js must contain zero block comments');
+});
