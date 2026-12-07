@@ -5052,3 +5052,133 @@
     return out;
   };
 })();
+
+(function () {
+  "use strict";
+  const B = window.CaliBrain;
+  if (!B) return;
+
+  function getPlugins() {
+    return (window.Capacitor && window.Capacitor.Plugins) ? window.Capacitor.Plugins : {};
+  }
+
+  function isNewerSemverV171(cur, latest) {
+    const a = String(cur || "0.0.0").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+    const b = String(latest || "0.0.0").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+    for (let i = 0; i < 3; i++) {
+      if ((b[i] || 0) > (a[i] || 0)) return true;
+      if ((b[i] || 0) < (a[i] || 0)) return false;
+    }
+    return false;
+  }
+
+  async function discoverReleaseRepoWithToken(token, extRx) {
+    if (!token) return "";
+    const headers = { Accept: "application/vnd.github+json", Authorization: "Bearer " + token };
+    try {
+      const r = await fetch("https://api.github.com/user/repos?sort=updated&per_page=20&affiliation=owner,collaborator", { headers });
+      if (!r.ok) return "";
+      const repos = await r.json();
+      if (!Array.isArray(repos)) return "";
+      const sorted = repos.slice().sort((a, b) => {
+        const aHit = /cali/i.test(String(a && a.name || "")) ? 1 : 0;
+        const bHit = /cali/i.test(String(b && b.name || "")) ? 1 : 0;
+        return bHit - aHit;
+      });
+      for (const repo of sorted.slice(0, 6)) {
+        const full = String(repo && repo.full_name || "").trim();
+        if (!full) continue;
+        try {
+          const rr = await fetch("https://api.github.com/repos/" + full + "/releases?per_page=8", { headers });
+          if (!rr.ok) continue;
+          const rels = await rr.json();
+          if (Array.isArray(rels) && rels.some((rel) => Array.isArray(rel.assets) && rel.assets.some((as) => extRx.test(as.name || "") || /\.(apk|ipa)$/i.test(as.name || "")))) {
+            return full;
+          }
+        } catch {}
+      }
+    } catch {}
+    return "";
+  }
+
+  const prevHybridV171 = B.checkHybridUpdate;
+  B.checkHybridUpdate = async function (curVer) {
+    const { CaliNative } = getPlugins();
+    if (!window.CALI_NATIVE_VERSION && CaliNative && CaliNative.getAppBuildInfo) {
+      try {
+        const bi = await CaliNative.getAppBuildInfo();
+        if (bi && bi.nativeVersion) window.CALI_NATIVE_VERSION = String(bi.nativeVersion).trim();
+      } catch {}
+    }
+
+    const out = prevHybridV171 ? await prevHybridV171(curVer) : { ok: true, hasUpdate: false };
+    const brain = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    const cap = window.Capacitor || {};
+    const isIosPlat = (typeof cap.getPlatform === "function" && cap.getPlatform() === "ios") || /iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const extRx = isIosPlat ? /\.ipa$/i : /\.apk$/i;
+    const platPrefix = isIosPlat ? /^ios-v/i : /^android-v/i;
+    const ghToken = String((brain && brain.keys && ((brain.keys.gistSync && brain.keys.gistSync.token) || brain.keys.github_pat)) || "").trim();
+    const nativeCur = String(window.CALI_NATIVE_VERSION || curVer || "1.7.0").replace(/^v/i, "");
+
+    out.hasGhToken = Boolean(ghToken);
+    out.nativeCurrentVersion = nativeCur;
+
+    if (!out.nativeAssetUrl && brain && brain.profile && brain.profile.prefs) {
+      let repoSlug = String(brain.profile.prefs.releaseRepo || "").trim();
+      if (!repoSlug && ghToken) {
+        repoSlug = await discoverReleaseRepoWithToken(ghToken, extRx);
+        if (repoSlug) {
+          brain.profile.prefs.releaseRepo = repoSlug;
+          await window.CaliVault.seal({ skipDiskSync: true }).catch(() => {});
+        }
+      }
+      out.releaseRepo = repoSlug;
+
+      if (repoSlug && /^[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+$/.test(repoSlug)) {
+        try {
+          const headers = { Accept: "application/vnd.github+json" };
+          if (ghToken) headers["Authorization"] = "Bearer " + ghToken;
+          const r = await fetch("https://api.github.com/repos/" + repoSlug + "/releases?per_page=15", { headers });
+          if (r.ok) {
+            const list = await r.json();
+            const matchRel = Array.isArray(list)
+              ? list.find((rel) => Array.isArray(rel.assets) && rel.assets.some((as) => extRx.test(as.name || "")))
+              : null;
+            if (matchRel) {
+              const relVer = String(matchRel.tag_name || matchRel.name || "").replace(platPrefix, "").replace(/^v/i, "").trim();
+              const asset = matchRel.assets.find((as) => extRx.test(as.name || ""));
+              if (asset && isNewerSemverV171(nativeCur, relVer)) {
+                out.hasNativeUpdate = true;
+                out.hasUpdate = true;
+                out.latestNativeVersion = relVer;
+                if (isNewerSemverV171(out.latestVersion, relVer)) out.latestVersion = relVer;
+                out.nativeAssetUrl = ghToken ? asset.url : asset.browser_download_url;
+                out.nativeFilename = asset.name;
+                out.releaseUrl = asset.browser_download_url || matchRel.html_url || "";
+              } else if (asset && !isNewerSemverV171(nativeCur, relVer)) {
+                out.hasNativeUpdate = false;
+              }
+            } else {
+              out.nativeNote = "No matching release file found yet in " + repoSlug;
+            }
+          } else if (r.status === 401 || r.status === 403 || r.status === 404) {
+            out.nativeNote = ghToken
+              ? "Token needs repo scope to read releases from " + repoSlug
+              : "Save your Cloud Sync token (with repo scope) to download releases";
+          }
+        } catch {}
+      } else if (!ghToken) {
+        out.nativeNote = "Save your Cloud Sync token (with repo scope) to download native builds";
+      } else {
+        out.nativeNote = "Enter Release Source (owner/repo) in Settings -> Privacy or ensure token has repo scope";
+      }
+    }
+
+    if (!out.hasWebOta && !out.hasNativeUpdate) {
+      out.hasUpdate = false;
+      out.note = "You are on the latest version (v" + out.activeWebVersion + ").";
+    }
+    return out;
+  };
+  B.checkGithubReleaseUpdate = B.checkHybridUpdate;
+})();

@@ -1,7 +1,7 @@
 {
-  "version": "1.7.0",
+  "version": "1.7.1",
   "nativeVersion": "1.7.0",
-  "updatedAt": "2026-12-07T00:21:27.398Z",
+  "updatedAt": "2026-12-07T00:48:44.979Z",
   "files": [
     {
       "path": "index.html",
@@ -30,8 +30,8 @@
     },
     {
       "path": "brain.js",
-      "sha256": "f9f03de9d3a4279d373a30578a63e00b3968eca881f3542a3d299a42521cfd2a",
-      "size": 307744
+      "sha256": "ee72e6bcd919a4a4d1087d5e86bf88ec1c9583de1c22d146a15b5ee6690bdd21",
+      "size": 313789
     },
     {
       "path": "core-gl.js",
@@ -40,8 +40,8 @@
     },
     {
       "path": "app.js",
-      "sha256": "4df636cc478abd6149a542eed8df2801be510f09319e63a17803ff6451bfb7ed",
-      "size": 266630
+      "sha256": "f5b364fd1a13e3793a7dd055501157433c2f7ee49c54281cd51a27dac271f798",
+      "size": 267278
     },
     {
       "path": "pcm-worklet.js",
@@ -55,7 +55,7 @@
     },
     {
       "path": "version.json",
-      "sha256": "0336d43bbe7edde84076e1ac7717be353dffef18c2157bf0b2497972eb4f0d22",
+      "sha256": "84d03000fd999d39f39bf425c8e603b7a678d6952466e45ce7263258fb4075b3",
       "size": 104
     },
     {

@@ -453,3 +453,14 @@ test('v1.7.0 Guardrails: Android OTA Cold-Start Persist, iOS Safe-Area & Font Sc
   assert.equal(brain.includes('scanSkillForPoisoning'), true, 'Skill Security & Poisoning Scanner must be present');
   assert.equal(app.includes('function openDictionarySheet'), true, 'Personal Dictionary manager UI must be present');
 });
+
+test('v1.7.1 Web OTA Guardrails: Private Release Auto-Discovery & Release Source Input (Zero SPI)', () => {
+  const brain = fs.readFileSync(path.join(root, 'www', 'brain.js'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'www', 'app.js'), 'utf8');
+  const vWeb = JSON.parse(fs.readFileSync(path.join(root, 'versions', 'web.json'), 'utf8'));
+  const ota = JSON.parse(fs.readFileSync(path.join(root, 'www', 'ota-manifest.json'), 'utf8'));
+  assert.match(vWeb.version, /^\d+\.\d+\.\d+$/);
+  assert.equal(ota.version, vWeb.version);
+  assert.equal(brain.includes('discoverReleaseRepoWithToken'), true, 'Updater must auto-discover private release repo using saved token');
+  assert.equal(app.includes('id="inp-rel-repo"'), true, 'Release Source (owner/repo) setting must be present');
+});
