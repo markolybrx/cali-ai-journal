@@ -101,7 +101,7 @@
     <div id="overlay-voice" data-swipe-handle="voice" data-swipe-close="voice" class="overlay hidden" role="dialog" aria-modal="true" style="z-index:56;justify-content:space-between;padding:max(14px,env(safe-area-inset-top)) 20px max(22px,env(safe-area-inset-bottom));">
       <div class="flex items-center justify-between">
         <span id="voice-pill" class="pill">Live Voice</span>
-        <div class="flex items-center gap-15"><button id="btn-voice-close" type="button" class="btn btn-icon"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+        <div class="flex items-center gap-15"><button id="btn-voice-bio-override" type="button" class="btn btn-sm btn-soft hidden">Verify Me</button><button id="btn-voice-close" type="button" class="btn btn-icon"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
       </div>
       <div id="voice-morph-wrap"><canvas id="voice-stage-canvas"></canvas></div>
       <div class="flex-col items-center gap-25" style="text-align:center;">
@@ -180,6 +180,7 @@
     <div id="overlay-auth" class="overlay" style="z-index:70;"></div>
   </div>
 
+  <script src="./voiceprint.js"></script>
   <script src="./vault.js"></script>
   <script src="./link.js"></script>
   <script src="./brain.js"></script>

@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   try { ["cali_cached_calendar", "cali_last_greeting", "cali_last_weather", "cali_link_notified_ids"].forEach((k) => localStorage.removeItem(k)); } catch {}
-  const APP_VERSION = "1.6.12";
+  const APP_VERSION = "1.7.0";
   window.CALI_APP_VERSION = APP_VERSION;
   window.CALI_NATIVE_VERSION = "";
   const $ = (id) => document.getElementById(id);
@@ -12,6 +12,20 @@
   const isIos = (typeof cap.getPlatform === "function" && cap.getPlatform() === "ios") || /iPhone|iPad|iPod/i.test(navigator.userAgent);
   if (isIos) { document.documentElement.classList.add("ios-compact"); document.body.classList.add("ios-compact"); }
   if (isIos && isPwa) document.body.classList.add("ios-pwa");
+
+  function syncNativeSafeArea() {
+    if (!isIos || isPwa) return;
+    if (capPlugins.CaliNative && capPlugins.CaliNative.getSafeAreaInsets) {
+      capPlugins.CaliNative.getSafeAreaInsets().then((ins) => {
+        if (!ins) return;
+        if (typeof ins.top === "number" && ins.top > 0) document.documentElement.style.setProperty("--native-sat", ins.top + "px");
+        if (typeof ins.bottom === "number" && ins.bottom >= 0) document.documentElement.style.setProperty("--native-sab", ins.bottom + "px");
+      }).catch(() => {});
+    }
+  }
+  syncNativeSafeArea();
+  setTimeout(syncNativeSafeArea, 450);
+
   const isStandalone = window.matchMedia("(display-mode: standalone)").matches || Boolean(window.navigator.standalone);
 
   const ACCENT_PALETTES = [
@@ -30,7 +44,7 @@
     hasVault: false, bioAvail: false, bioEnrolled: false, importedEnv: null,
     authMode: "unlock",
 
-    obStage: 0, obLiveMode: false, obBusy: false, obDone: false, obChips: [], obName: "", obCity: "", obLang: "English", obTone: "Warm & concise", obPass: "", obK0: "", voiceLog: [],
+    obStage: 0, obLiveMode: false, obBusy: false, obDone: false, obChips: [], obName: "", obCity: "", obLang: "English", obTone: "Warm & concise", obPass: "", obK0: "", voiceLog: [], guestMode: false, voiceSpeakerRole: "owner", voiceWhispering: false, wakeActive: false,
     obMsgs: [
       { role: "cali", text: "Hi, I am Cali. I am here to help you stay organized, remember what matters, and look things up whenever you need." },
       { role: "cali", text: "Let us get acquainted first — what should I call you?" }
@@ -217,7 +231,7 @@
     document.body.setAttribute("data-light-theme", p.light && !st.stealth ? "true" : "false");
     const _b = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
     const _pr = (_b && _b.profile && _b.profile.prefs) || {};
-    document.documentElement.setAttribute("data-text-scale", _pr.textScale || "normal");
+    document.body.setAttribute("data-text-scale", p.textScale || "normal"); document.documentElement.setAttribute("data-text-scale", _pr.textScale || "normal");
     document.documentElement.setAttribute("data-high-contrast", _pr.highContrast ? "true" : "false");
     document.documentElement.setAttribute("data-reduced-motion", _pr.reducedMotion || "auto");
     const metaTheme = document.querySelector('meta[name="theme-color"]');
@@ -663,6 +677,7 @@
       '  <div class="flex gap-15"><button id="btn-link-ping" type="button" class="btn btn-sm flex-1">Check In</button><button id="btn-link-sh" type="button" class="btn btn-sm btn-soft flex-1">Shared List (' + ((_linkCfg && Array.isArray(_linkCfg.sharedItems)) ? _linkCfg.sharedItems.filter((x) => !x.deleted && !x.done).length : 0) + ')</button><button id="btn-link-sos" type="button" class="btn btn-sm btn-danger">' + ((_linkCfg && _linkCfg.sosActive) ? "End SOS" : "SOS") + '</button></div>',
       '</section>'
     ].join("") : "";
+    if (st.guestMode) { return '<div class="page-pad"><div class="guest-banner"><span><strong>Guest Mode Active</strong> &bull; Private vault isolated</span><button id="btn-exit-guest" type="button" class="btn btn-sm btn-primary shrink-0">Exit</button></div><section class="stage-box"><canvas id="stage-canvas"></canvas></section><div class="card stack" style="text-align:center;"><div class="s-title">Guest Sandbox</div><p class="sub-txt">Ask general questions by Chat or Voice. Personal memories, journal, vitals &amp; settings are locked.</p><div class="grid-2"><button id="btn-guest-chat" type="button" class="btn btn-primary">Open Chat</button><button id="btn-guest-voice" type="button" class="btn btn-soft">Open Voice</button></div></div></div>'; }
     const _hSum = window.CaliBrain && window.CaliBrain.getHealthSummary ? window.CaliBrain.getHealthSummary() : null;
     const _htCfg = b.workspace && b.workspace.health_telemetry;
     const healthHomeHtml = (_hSum && _hSum.hasData && (!_htCfg || _htCfg.showHomeVitals !== false)) ? '<section class="card-sm flex items-center justify-between gap-2"><div class="flex items-center gap-2 flex-1" style="min-width:0;"><span class="text-acc shrink-0"><svg class="ic ic-xs" viewBox="0 0 24 24"><path d="M20.4 4.6a5.5 5.5 0 0 0-7.8 0L12 5.2l-.6-.6a5.5 5.5 0 0 0-7.8 7.8l.6.6L12 20.8l7.8-7.8.6-.6a5.5 5.5 0 0 0 0-7.8z"/></svg></span><div class="flex-1" style="min-width:0;"><div style="font-size:0.78rem;font-weight:600;" class="truncate">' + esc(_hSum.brief) + '</div><div class="sub-txt" style="font-size:0.68rem;">Wearable Biometrics</div></div></div><button id="btn-home-health" type="button" class="btn btn-sm btn-soft shrink-0">Vitals</button></section>' : "";
@@ -857,9 +872,12 @@
         '<div class="card stack"><div class="flex justify-between items-center gap-2"><div><div class="s-title">Cali Link (Paired Partner)</div><div class="sub-txt">' + (window.CaliLink && window.CaliLink.isPaired() ? ("Connected with " + esc((b.workspace.cali_link && b.workspace.cali_link.partnerName) || "Partner") + " • E2EE") : "Encrypted Cali-to-Cali messaging, live presence &amp; shared list") + '</div></div><button id="btn-open-cali-link" type="button" class="btn btn-sm btn-primary shrink-0">' + (window.CaliLink && window.CaliLink.isPaired() ? "Open" : "Set Up") + '</button></div></div>',
         '<div class="card stack"><div class="flex justify-between items-center gap-2"><div><div class="s-title">Automations &amp; Trackers</div><div class="sub-txt">' + ((b.workspace && Array.isArray(b.workspace.automations)) ? (b.workspace.automations.filter((x) => x && x.enabled).length + " active recurring tracker(s)") : "Hourly news, weather &amp; partner checks") + '</div></div><button id="btn-open-automations" type="button" class="btn btn-sm btn-primary shrink-0">Manage</button></div></div>',
         '<div class="card stack"><div class="flex justify-between items-center gap-2"><div><div class="s-title">Smartwatch Health</div><div class="sub-txt">' + (window.CaliBrain && window.CaliBrain.getHealthSummary && window.CaliBrain.getHealthSummary().hasData ? esc(window.CaliBrain.getHealthSummary().brief) : "Sync Band / Watch biometrics privately") + '</div></div><button id="btn-open-health" type="button" class="btn btn-sm btn-soft shrink-0">Open</button></div></div>',
+        '<div class="card stack"><div class="flex justify-between items-center gap-2"><div><div class="s-title">Voiceprint Access Control</div><div class="sub-txt">' + ((b.profile && b.profile.voiceprints && b.profile.voiceprints.enabled) ? ("Active &bull; Owner" + (b.profile.voiceprints.partner ? (" + " + esc(b.profile.voiceprints.partner.name || "Partner")) : "")) : "Recognize Owner &amp; Partner; block strangers") + '</div></div><button id="btn-open-voiceprint" type="button" class="btn btn-sm btn-primary shrink-0">Configure</button></div></div>',
+        '<div class="card stack"><div class="flex justify-between items-center gap-2"><div><div class="s-title">Personal Voice &amp; Taglish Dictionary</div><div class="sub-txt">' + ((b.profile && Array.isArray(b.profile.dictionary)) ? (b.profile.dictionary.length + " saved name(s) &amp; local term(s)") : "Teach exact names, places &amp; Taglish") + '</div></div><button id="btn-open-dict" type="button" class="btn btn-sm btn-soft shrink-0">Open</button></div></div>',
+        '<div class="card stack"><div class="s-title">Voice &amp; Privacy Shields</div><div class="flex justify-between items-center"><div><div style="font-size:0.82rem;font-weight:500;">Ambient Whisper Mode</div><div class="sub-txt">Lowers playback volume when you whisper</div></div><button id="btn-tog-whisper" type="button" class="btn btn-sm ' + (p.whisperMode !== false ? "btn-primary" : "") + '">' + (p.whisperMode !== false ? "On" : "Off") + '</button></div><div class="flex justify-between items-center"><div><div style="font-size:0.82rem;font-weight:500;">In-App &quot;Hey Cali&quot; Wake</div><div class="sub-txt">Hands-free voice trigger while Cali is open</div></div><button id="btn-tog-wake" type="button" class="btn btn-sm ' + (p.wakeWordEnabled ? "btn-primary" : "") + '">' + (p.wakeWordEnabled ? "On" : "Off") + '</button></div><div class="flex justify-between items-center"><div><div style="font-size:0.82rem;font-weight:500;">Outbound Secret Shield</div><div class="sub-txt">Masks API keys, OTPs &amp; cards before cloud AI</div></div><button id="btn-tog-redact" type="button" class="btn btn-sm ' + (p.redactionShield !== false ? "btn-primary" : "") + '">' + (p.redactionShield !== false ? "On" : "Off") + '</button></div><button id="btn-enter-guest" type="button" class="btn btn-sm btn-soft w-full">Enter 1-Tap Guest Mode</button></div>',
         '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Cloud Sync (Android &harr; iPhone)</div><div class="sub-txt">Syncs your encrypted backup across devices</div></div></div><input id="gs-tok" type="text" autocomplete="off" data-1p-ignore="true" class="inp inp-sm secret-masked" value="' + esc((b.keys.gistSync && b.keys.gistSync.token) || "") + '" placeholder="Cloud Sync Token" /><input id="gs-id" class="inp inp-sm" value="' + esc((b.keys.gistSync && b.keys.gistSync.gistId) || "") + '" placeholder="Sync Slot ID (auto-filled after first upload)" /><div class="grid-2"><button id="btn-gist-push" type="button" class="btn btn-sm btn-primary">Upload Sync</button><button id="btn-gist-pull" type="button" class="btn btn-sm btn-soft">Pull Sync</button></div></div>',
         '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Private Backup</div><div class="sub-txt">Encrypted locally on your device</div></div><span class="pill pill-ok">Protected</span></div><div class="grid-2"><label class="btn btn-primary">Restore Backup<input id="inp-v-import" type="file" accept=".json" class="hidden" /></label><button id="btn-v-export" type="button" class="btn">Save Backup</button></div><div class="grid-2"><label class="btn btn-sm">Compare Backup<input id="inp-v-diff" type="file" accept=".json" class="hidden" /></label><button id="btn-v-rot" type="button" class="btn btn-sm">Change Passcode</button></div></div>',
-        '<div class="card stack">' + (!isPwa ? '<div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '<div class="sub-txt">Tip: Save your passcode in Passwords for 1-tap Face ID unlock.</div>') + (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:0.75rem;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : '') + '<div class="grid-2" style="padding-top:6px;"><button id="btn-hb-now" type="button" class="btn btn-sm btn-soft">Run Heartbeat Check</button><button id="btn-diag-copy" type="button" class="btn btn-sm">Copy Diagnostics</button></div><div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div>' + (!isPwa ? '<div class="stack" style="gap:4px;padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">In-App Update Server URL</span><div class="flex gap-15"><input id="inp-ota-url" class="inp inp-sm flex-1" value="' + esc((p.otaBaseUrl) || "") + '" placeholder="https://update-server" /><button id="btn-save-ota-url" type="button" class="btn btn-sm shrink-0">Save</button></div></div>' : '') + '<div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.6.12 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div></div>'
+        '<div class="card stack">' + (!isPwa ? '<div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '<div class="sub-txt">Tip: Save your passcode in Passwords for 1-tap Face ID unlock.</div>') + (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:0.75rem;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : '') + '<div class="grid-2" style="padding-top:6px;"><button id="btn-hb-now" type="button" class="btn btn-sm btn-soft">Run Heartbeat Check</button><button id="btn-diag-copy" type="button" class="btn btn-sm">Copy Diagnostics</button></div><div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div>' + (!isPwa ? '<div class="stack" style="gap:4px;padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">In-App Update Server URL</span><div class="flex gap-15"><input id="inp-ota-url" class="inp inp-sm flex-1" value="' + esc((p.otaBaseUrl) || "") + '" placeholder="https://update-server" /><button id="btn-save-ota-url" type="button" class="btn btn-sm shrink-0">Save</button></div></div>' : '') + '<div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.7.0 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div></div>'
       ].join("");
     }
     const setTabs = isPwa ? [["look", "Look"], ["ai", "AI"], ["privacy", "Privacy"]] : [["look", "Look"], ["ai", "AI"], ["devices", "Devices"], ["privacy", "Privacy"]];
@@ -1198,6 +1216,7 @@
       await window.CaliVault.seal(); if (window.CaliBrain.syncFlowsToBackground) window.CaliBrain.syncFlowsToBackground();
     if (capPlugins.CaliNative && capPlugins.CaliNative.getAppBuildInfo) { capPlugins.CaliNative.getAppBuildInfo().then((bi) => { if (bi && bi.nativeVersion) { window.CALI_NATIVE_VERSION = String(bi.nativeVersion); } }).catch(() => {}); }
     if (window.__caliPendingHealth && window.CaliBrain.ingestHealthTelemetry) { const ph = window.__caliPendingHealth; window.__caliPendingHealth = null; window.CaliBrain.ingestHealthTelemetry(ph).then(() => render()).catch(() => {}); }
+    syncWakeWordListener(b);
     if (window.CaliBrain.syncAutomationsToNative) window.CaliBrain.syncAutomationsToNative().catch(() => {});
     if (window.CaliBrain.pullBackgroundAutomationReports) window.CaliBrain.pullBackgroundAutomationReports().then((n) => { if (n > 0) { render(); toast(n + " automation report(s) received"); } }).catch(() => {});
     setTimeout(() => { if (window.CaliVault && window.CaliVault.isUnlocked() && window.CaliBrain.evaluateDueAutomations) window.CaliBrain.evaluateDueAutomations().then((r) => { if (r && r.length) render(); }).catch(() => {}); }, 8000);
@@ -1214,6 +1233,9 @@
     if ($("btn-calam-tog")) $("btn-calam-tog").addEventListener("click", () => { st.calamityOpen = !st.calamityOpen; render(); });
     if ($("btn-hb-act")) $("btn-hb-act").addEventListener("click", async () => { const c = b.workspace.proactive_card; b.workspace.proactive_card = null; await window.CaliVault.seal({ skipDiskSync: true }); openChat(); if (c && c.action_prompt) sendChat(c.action_prompt); });
     if ($("btn-hb-dismiss")) $("btn-hb-dismiss").addEventListener("click", async () => { const c = b.workspace.proactive_card; if (window.CaliBrain.recordDeclinedSuggestion) await window.CaliBrain.recordDeclinedSuggestion(c, "not_now"); render(); toast("Got it — Cali learned to hold off on similar nudges"); });
+    if ($("btn-exit-guest")) $("btn-exit-guest").addEventListener("click", toggleGuestMode);
+    if ($("btn-guest-chat")) $("btn-guest-chat").addEventListener("click", openChat);
+    if ($("btn-guest-voice")) $("btn-guest-voice").addEventListener("click", openVoiceHud);
     if ($("btn-home-health")) $("btn-home-health").addEventListener("click", openHealthSheet);
     if ($("btn-link-open")) $("btn-link-open").addEventListener("click", () => openCaliLinkSheet("overview"));
     if ($("btn-link-ping")) $("btn-link-ping").addEventListener("click", async () => { toast("Syncing Cali Link..."); await window.CaliLink.publishPresence().catch(() => {}); await window.CaliLink.pullUpdates().catch(() => {}); render(); });
@@ -1334,6 +1356,12 @@
     });
     if ($("inp-v-import")) $("inp-v-import").addEventListener("change", async (e) => { await handleVaultFilePick(e); if (window.CaliLink) window.CaliLink.disconnectRealtime();
     window.CaliVault.lock(); render(); });
+    if ($("btn-open-voiceprint")) $("btn-open-voiceprint").addEventListener("click", openVoiceprintSheet);
+    if ($("btn-open-dict")) $("btn-open-dict").addEventListener("click", openDictionarySheet);
+    if ($("btn-tog-whisper")) $("btn-tog-whisper").addEventListener("click", async () => { b.profile.prefs.whisperMode = b.profile.prefs.whisperMode === false; await window.CaliVault.seal({ skipDiskSync: true }); render(); toast(b.profile.prefs.whisperMode ? "Whisper Mode on" : "Whisper Mode off"); });
+    if ($("btn-tog-wake")) $("btn-tog-wake").addEventListener("click", async () => { b.profile.prefs.wakeWordEnabled = !b.profile.prefs.wakeWordEnabled; await window.CaliVault.seal({ skipDiskSync: true }); syncWakeWordListener(b); render(); toast(b.profile.prefs.wakeWordEnabled ? "In-app Hey Cali enabled" : "In-app Hey Cali off"); });
+    if ($("btn-tog-redact")) $("btn-tog-redact").addEventListener("click", async () => { b.profile.prefs.redactionShield = b.profile.prefs.redactionShield === false; await window.CaliVault.seal({ skipDiskSync: true }); render(); toast(b.profile.prefs.redactionShield ? "Secret Redaction Shield on" : "Secret Redaction Shield off"); });
+    if ($("btn-enter-guest")) $("btn-enter-guest").addEventListener("click", toggleGuestMode);
     if ($("btn-open-automations")) $("btn-open-automations").addEventListener("click", openAutomationsSheet);
     if ($("btn-open-health")) $("btn-open-health").addEventListener("click", openHealthSheet);
     if ($("btn-open-cali-link")) $("btn-open-cali-link").addEventListener("click", () => openCaliLinkSheet("overview"));
@@ -1865,6 +1893,117 @@
     draw();
   }
 
+  function openVoiceprintSheet() {
+    const b = window.CaliVault.getBrain(); if (!b) return;
+    let recording = false;
+    const draw = () => {
+      const vp = b.profile.voiceprints || { enabled: false, owner: null, partner: null };
+      const html = [
+        '<div class="card stack">',
+        '  <div class="flex justify-between items-center"><div><div class="s-title">Voiceprint Protection</div><div class="sub-txt">On-device verification — zero audio sent to cloud</div></div><button id="vp-tog" type="button" class="btn btn-sm ' + (vp.enabled ? 'btn-primary' : '') + '">' + (vp.enabled ? 'On' : 'Off') + '</button></div>',
+        '  <div class="sub-txt">Owner: ' + (vp.owner ? ('Enrolled (' + esc(vp.owner.name || 'Owner') + ')') : 'Not enrolled yet') + ' &bull; Partner: ' + (vp.partner ? ('Enrolled (' + esc(vp.partner.name || 'Partner') + ')') : 'Not enrolled') + '</div>',
+        '</div>',
+        '<div class="card stack">',
+        '  <div class="s-title">1. Owner Voiceprint</div>',
+        '  <div class="sub-txt">Tap below and speak a natural 2-second sentence (e.g., &quot;Cali, check my schedule for today&quot;).</div>',
+        '  <button id="vp-rec-owner" type="button" class="btn btn-primary w-full" ' + (recording ? 'disabled' : '') + '>' + (recording ? 'Listening...' : (vp.owner ? 'Re-Enroll Owner Voice' : 'Enroll Owner Voice')) + '</button>',
+        '</div>',
+        '<div class="card stack">',
+        '  <div class="s-title">2. Introduce Trusted Partner</div>',
+        '  <div class="sub-txt">Enables Partner Safe mode: warm chat &amp; shared list, while Private Journal, personal memories &amp; vitals stay strictly hidden.</div>',
+        '  <input id="vp-partner-name" class="inp inp-sm" value="' + esc((vp.partner && vp.partner.name) || '') + '" placeholder="Partner display name" />',
+        '  <div class="grid-2"><button id="vp-rec-partner" type="button" class="btn btn-soft" ' + (recording ? 'disabled' : '') + '>' + (vp.partner ? 'Re-Enroll Partner' : 'Record Partner') + '</button><button id="vp-rm-partner" type="button" class="btn btn-danger" ' + (!vp.partner ? 'disabled' : '') + '>Remove</button></div>',
+        '</div>'
+      ].join("");
+      openDetail("Voiceprint Access Control", "On-Device Speaker Security", html);
+
+      if ($("vp-tog")) $("vp-tog").onclick = async () => {
+        if (!vp.owner && !vp.enabled) return toast("Enroll your Owner voice first");
+        vp.enabled = !vp.enabled;
+        b.profile.voiceprints = vp;
+        await window.CaliVault.seal();
+        draw(); render(); toast(vp.enabled ? "Voiceprint protection active" : "Voiceprint protection off");
+      };
+      if ($("vp-rec-owner")) $("vp-rec-owner").onclick = async () => {
+        if (!window.CaliVoiceprint) return;
+        recording = true; draw(); toast("Speak naturally for 2.5 seconds...");
+        try {
+          const s = await window.CaliVoiceprint.recordSample(2600);
+          const prevVecs = vp.owner && Array.isArray(vp.owner.samples) ? vp.owner.samples.slice(-2) : [];
+          prevVecs.push(s.vector);
+          vp.owner = { name: b.profile.userName || "Owner", vector: window.CaliVoiceprint.mergeEmbeddings(prevVecs), samples: prevVecs, enrolledAt: new Date().toISOString() };
+          vp.enabled = true;
+          b.profile.voiceprints = vp;
+          await window.CaliVault.seal();
+          toast("Owner voiceprint saved (" + prevVecs.length + " sample" + (prevVecs.length > 1 ? "s" : "") + ")");
+        } catch (err) { toast(err.message); }
+        finally { recording = false; draw(); render(); }
+      };
+      if ($("vp-rec-partner")) $("vp-rec-partner").onclick = async () => {
+        if (!window.CaliVoiceprint) return;
+        const pName = ($("vp-partner-name").value || "").trim() || "Partner";
+        recording = true; draw(); toast("Have " + pName + " speak naturally for 2.5 seconds...");
+        try {
+          const s = await window.CaliVoiceprint.recordSample(2600);
+          const prevVecs = vp.partner && Array.isArray(vp.partner.samples) ? vp.partner.samples.slice(-2) : [];
+          prevVecs.push(s.vector);
+          vp.partner = { name: pName, vector: window.CaliVoiceprint.mergeEmbeddings(prevVecs), samples: prevVecs, enrolledAt: new Date().toISOString() };
+          b.profile.voiceprints = vp;
+          await window.CaliVault.seal();
+          toast(pName + " enrolled in Partner Safe mode");
+        } catch (err) { toast(err.message); }
+        finally { recording = false; draw(); render(); }
+      };
+      if ($("vp-rm-partner")) $("vp-rm-partner").onclick = () => {
+        openConfirmSheet("Remove partner voiceprint?", "Remove stored trusted partner voice profile?", "Remove", async () => {
+          vp.partner = null;
+          b.profile.voiceprints = vp;
+          await window.CaliVault.seal();
+          toast("Partner voiceprint removed"); draw(); render();
+        });
+      };
+    };
+    draw();
+  }
+
+  function openDictionarySheet() {
+    const b = window.CaliVault.getBrain(); if (!b) return;
+    const draw = () => {
+      const list = Array.isArray(b.profile.dictionary) ? b.profile.dictionary : [];
+      const html = [
+        '<div class="card stack">',
+        '  <div><div class="s-title">Add Name, Place or Taglish Term</div><div class="sub-txt">Stops voice mishearings and invented Tagalog words. Stored strictly inside your encrypted vault.</div></div>',
+        '  <input id="dc-term" class="inp inp-sm" placeholder="Exact spelling (name, street, slang, acronym)" />',
+        '  <input id="dc-snd" class="inp inp-sm" placeholder="Common mishearings or pronunciation (comma-separated)" />',
+        '  <input id="dc-note" class="inp inp-sm" placeholder="Optional context (e.g. family, local place, work term)" />',
+        '  <button id="dc-add" type="button" class="btn btn-primary w-full">Save to Dictionary</button>',
+        '</div>',
+        '<div class="card stack">',
+        '  <div class="s-title">Saved Terms (' + list.length + ')</div>',
+        list.length ? list.map((d) => '<div class="row-item"><div class="flex-1" style="min-width:0;"><div style="font-size:0.84rem;font-weight:600;" class="truncate">' + esc(d.term) + '</div><div class="sub-txt truncate" style="font-size:0.7rem;">' + esc([d.soundsLike ? ("Fix: " + d.soundsLike) : "", d.note || ""].filter(Boolean).join(" • ") || "Exact spelling anchored") + '</div></div><button type="button" data-dc-del="' + esc(d.id) + '" class="btn btn-sm btn-danger shrink-0">Remove</button></div>').join("") : '<p class="sub-txt">No dictionary entries yet. Add family names, local places, or phrases Cali mishears.</p>',
+        '</div>'
+      ].join("");
+      openDetail("Personal Dictionary", "Voice & Taglish Grounding", html);
+      if ($("dc-add")) $("dc-add").onclick = async () => {
+        const term = ($("dc-term").value || "").trim();
+        if (!term) return toast("Enter a word or name");
+        await window.CaliBrain.addDictionaryTerm({ term, soundsLike: $("dc-snd").value, note: $("dc-note").value });
+        toast("Saved to Dictionary"); draw(); render();
+      };
+      $("detail-body").querySelectorAll("[data-dc-del]").forEach((el) => {
+        el.onclick = () => {
+          const id = el.getAttribute("data-dc-del");
+          openConfirmSheet("Remove dictionary term?", "Remove this term from your personal dictionary?", "Remove", async () => {
+            b.profile.dictionary = (b.profile.dictionary || []).filter((x) => x.id !== id);
+            await window.CaliVault.seal();
+            toast("Removed"); draw(); render();
+          });
+        };
+      });
+    };
+    draw();
+  }
+
   function openAutomationsSheet() {
     const b = window.CaliVault.getBrain(); if (!b) return;
     let pickInterval = 60;
@@ -2071,10 +2210,11 @@
     const langRule = window.CaliBrain.getLanguageGuidance ? window.CaliBrain.getLanguageGuidance(b) : ("Always speak in " + lang + ".");
     const _voiceRs = window.CaliBrain.buildUnifiedContext ? window.CaliBrain.buildUnifiedContext(b, "", { includeRecentChat: true }) : { xml: "" };
     const _honestyRule = (window.CaliBrain && window.CaliBrain.EPISTEMIC_HONESTY_RULES) || "";
+    const _whisperRule = st.voiceWhispering ? "\n<whisper_mode>The user is whispering in a quiet space. Reply briefly, softly, and calmly.</whisper_mode>" : "";
     const peekCtxBlock = (st.lastPeekContext && (Date.now() - st.lastPeekContext.at < 300000)) ? ("\n<recent_screen_peek>The user just shared/peeked their screen. Your summary was: " + st.lastPeekContext.summary + " | Screen text: " + st.lastPeekContext.text + ". Continue discussing it conversationally.</recent_screen_peek>") : "";
     const sys = forSight
       ? window.CaliBrain.getSightSystemInstruction(b, st.sightMode)
-      : ("<role>You are Cali, a warm, capable personal AI companion for " + (b.profile.userName || "the user") + ". Style: " + styleNotes + ".</role>\n<voice_delivery>- " + langRule + "\n- Speak naturally in 1 to 3 crisp conversational sentences unless asked for detail.\n- Never speak Markdown symbols, asterisks, bullet points, JSON, or raw URLs aloud.</voice_delivery>\n<capabilities_rule>You have FULL tool access: call build_project_or_game for HTML games/apps/pages, create_artifact for documents/files, start_deep_research for multi-source research, open_camera_guide whenever the user asks to open or use the camera or look at something physically in front of them (never refuse explicit camera requests), log_journal_entry when the user shares personal feelings or diary-worthy moments, plus your calendar, contacts, call/SMS, smart-home, routines, page alerts, night mode, memory, alarm, media, and web tools. Never claim you lack these abilities.</capabilities_rule>" + (_honestyRule ? ("\n" + _honestyRule) : "") + (_voiceRs.xml ? ("\n" + _voiceRs.xml + "\nYou MUST strictly follow all rules in <mandatory_user_rules>, <owner_coding_dna>, and <active_skills>.") : "") + peekCtxBlock);
+      : ("<role>You are Cali, a warm, capable personal AI companion for " + (b.profile.userName || "the user") + ". Style: " + styleNotes + ".</role>\n<voice_delivery>- " + langRule + "\n- Speak naturally in 1 to 3 crisp conversational sentences unless asked for detail.\n- Never speak Markdown symbols, asterisks, bullet points, JSON, or raw URLs aloud.</voice_delivery>\n<capabilities_rule>You have FULL tool access: call build_project_or_game for HTML games/apps/pages, create_artifact for documents/files, start_deep_research for multi-source research, open_camera_guide whenever the user asks to open or use the camera or look at something physically in front of them (never refuse explicit camera requests), log_journal_entry when the user shares personal feelings or diary-worthy moments, plus your calendar, contacts, call/SMS, smart-home, routines, page alerts, night mode, memory, alarm, media, and web tools. Never claim you lack these abilities.</capabilities_rule>" + (_honestyRule ? ("\n" + _honestyRule) : "") + (_voiceRs.xml ? ("\n" + _voiceRs.xml + "\nYou MUST strictly follow all rules in <mandatory_user_rules>, <owner_coding_dna>, and <active_skills>.") : "") + _whisperRule + peekCtxBlock);
 
     try {
       micStream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
@@ -2163,7 +2303,7 @@
           }
           for (const part of (msg.serverContent?.modelTurn?.parts || [])) {
             if (part.inlineData?.data) playPcm24k(part.inlineData.data);
-            if (part.text) { if (forSight) $("sight-out").textContent = part.text; else if (st.voiceOpen) st.voiceLog.push(String(part.text).trim()); }
+            if (part.text) { if (forSight) $("sight-out").textContent = window.CaliBrain && window.CaliBrain.stripAllEmojis ? window.CaliBrain.stripAllEmojis(part.text) : part.text; else if (st.voiceOpen) { const cleanT = window.CaliBrain && window.CaliBrain.applyDictionaryCorrections ? window.CaliBrain.applyDictionaryCorrections(window.CaliVault.getBrain(), part.text) : String(part.text).trim(); if (cleanT) st.voiceLog.push(cleanT); } }
           }
         } catch {}
       };
@@ -2183,6 +2323,131 @@
       if (playCtx.state === "suspended") playCtx.resume().catch(() => {});
     } catch {}
   }
+
+  let _wakeRec = null;
+  function stopWakeWordListener() {
+    st.wakeActive = false;
+    try { if (_wakeRec) { _wakeRec.onend = null; _wakeRec.stop(); } } catch {}
+    _wakeRec = null;
+  }
+
+  function syncWakeWordListener(b) {
+    stopWakeWordListener();
+    const enabled = Boolean(b && b.profile && b.profile.prefs && b.profile.prefs.wakeWordEnabled);
+    if (!enabled || st.voiceOpen || st.guestMode) return;
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return;
+    try {
+      const rec = new SR();
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.lang = "en-US";
+      rec.onresult = (ev) => {
+        if (st.voiceOpen) return;
+        for (let i = ev.resultIndex; i < ev.results.length; i++) {
+          const t = String(ev.results[i][0].transcript || "").toLowerCase();
+          if (/\b(hey|hi|ok|okay)\s+cali\b/.test(t)) {
+            stopWakeWordListener();
+            openVoiceHud();
+            return;
+          }
+        }
+      };
+      rec.onend = () => {
+        if (st.wakeActive && !st.voiceOpen && !document.hidden) {
+          setTimeout(() => { try { rec.start(); } catch {} }, 600);
+        }
+      };
+      rec.onerror = () => {};
+      _wakeRec = rec;
+      st.wakeActive = true;
+      rec.start();
+    } catch {}
+  }
+
+  async function toggleGuestMode() {
+    if (!st.guestMode) {
+      openConfirmSheet("Enable Guest Mode?", "Hides Private Journal, Memory Core, Cali Link, Health Vitals & Settings until you exit.", "Enter Guest Mode", async () => {
+        st.guestMode = true;
+        if (window.CaliBrain.setAccessMode) window.CaliBrain.setAccessMode("guest");
+        stopWakeWordListener();
+        st.pillar = "home";
+        render();
+        toast("Guest Mode active — private vault hidden");
+      });
+    } else {
+      st.guestMode = false;
+      if (window.CaliBrain.setAccessMode) window.CaliBrain.setAccessMode("owner");
+      const b = window.CaliVault.getBrain();
+      if (b) syncWakeWordListener(b);
+      render();
+      toast("Exited Guest Mode");
+    }
+  }
+
+  async function runVoiceprintGate() {
+    const b = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    if (!b || st.guestMode) {
+      if (window.CaliBrain.setAccessMode) window.CaliBrain.setAccessMode(st.guestMode ? "guest" : "owner");
+      st.voiceSpeakerRole = st.guestMode ? "guest" : "owner";
+      return { allowed: true, role: st.voiceSpeakerRole };
+    }
+    const vp = b.profile && b.profile.voiceprints;
+    if (!vp || !vp.enabled || !vp.owner || !Array.isArray(vp.owner.vector) || !window.CaliVoiceprint) {
+      if (window.CaliBrain.setAccessMode) window.CaliBrain.setAccessMode("owner");
+      st.voiceSpeakerRole = "owner";
+      return { allowed: true, role: "owner" };
+    }
+    const statusEl = $("voice-status");
+    const ovBtn = $("btn-voice-bio-override");
+    if (ovBtn) ovBtn.classList.remove("hidden");
+    if (statusEl) statusEl.textContent = "Verifying voiceprint...";
+    try {
+      const sample = await window.CaliVoiceprint.recordSample(1700, (lvl) => {
+        st.targetEnergy = Math.min(0.95, 0.16 + lvl * 8);
+      });
+      st.voiceWhispering = Boolean(b.profile.prefs && b.profile.prefs.whisperMode !== false && window.CaliVoiceprint.detectWhisper(sample.rms));
+      const res = window.CaliVoiceprint.verifySpeaker(
+        null, 16000, null
+      );
+      const ownerScore = window.CaliVoiceprint.cosineSimilarity(sample.vector, vp.owner.vector);
+      const partnerScore = (vp.partner && Array.isArray(vp.partner.vector))
+        ? window.CaliVoiceprint.cosineSimilarity(sample.vector, vp.partner.vector) : 0;
+      const oTh = Number(vp.ownerThreshold) || 0.80;
+      const pTh = Number(vp.partnerThreshold) || 0.78;
+
+      if (ownerScore >= oTh && ownerScore >= partnerScore - 0.02) {
+        st.voiceSpeakerRole = "owner";
+        if (window.CaliBrain.setAccessMode) window.CaliBrain.setAccessMode("owner");
+        if (ovBtn) ovBtn.classList.add("hidden");
+        return { allowed: true, role: "owner", whisper: st.voiceWhispering };
+      }
+      if (partnerScore >= pTh) {
+        st.voiceSpeakerRole = "partner_safe";
+        if (window.CaliBrain.setAccessMode) window.CaliBrain.setAccessMode("partner_safe");
+        if (statusEl) statusEl.textContent = "Partner Safe Mode (" + ((vp.partner && vp.partner.name) || "Partner") + ")";
+        return { allowed: true, role: "partner_safe", whisper: st.voiceWhispering };
+      }
+      st.voiceSpeakerRole = "stranger";
+      const ownerNm = (vp.owner && vp.owner.name) || (b.profile && b.profile.userName) || "my owner";
+      const refusal = "I am sorry, I can only speak and follow commands from " + ownerNm + ".";
+      if (statusEl) statusEl.textContent = refusal;
+      try {
+        if (window.speechSynthesis) {
+          const u = new SpeechSynthesisUtterance(refusal);
+          u.rate = 0.98;
+          window.speechSynthesis.speak(u);
+        }
+      } catch {}
+      toast("Unrecognized voice blocked (0 tokens)");
+      return { allowed: false, role: "stranger" };
+    } catch {
+      st.voiceSpeakerRole = "owner";
+      if (window.CaliBrain.setAccessMode) window.CaliBrain.setAccessMode("owner");
+      return { allowed: true, role: "owner" };
+    }
+  }
+
   function openVoiceHud() {
     unlockVoiceAudioSync();
     resumeHandle = "";
@@ -2192,7 +2457,7 @@
     $("overlay-voice").classList.remove("hidden");
     startLiveSession(false).catch((e) => { $("voice-status").textContent = "Tap mic to retry"; toast(e.message); });
   }
-  function closeVoiceHud() { const _wasOverlayHost = st.voiceOverlayHost; if (st.voiceOverlayHost) { st.voiceOverlayHost = false; window.__CALI_VOICE_OVERLAY_HOST = false; document.documentElement.classList.remove("voice-overlay-host"); document.body.classList.remove("voice-overlay-host"); if ($("btn-voice-full-app")) $("btn-voice-full-app").classList.add("hidden"); } const log = (st.voiceLog || []).filter(Boolean).join(" ").trim(); st.voiceLog = []; st.voiceOpen = false; st.voiceMicOn = false; stopAudioStreams(); $("overlay-voice").classList.add("hidden"); if (_wasOverlayHost && !isIos && capPlugins.CaliNative && capPlugins.CaliNative.closeVoiceOverlay) { capPlugins.CaliNative.closeVoiceOverlay().catch(() => {}); } else if (_wasOverlayHost) { render(); } if (log && window.CaliVault && window.CaliVault.isUnlocked()) { window.CaliVault.appendChatMessage({ role: "cali", text: "Voice Session Summary:\n" + log.slice(0, 900), ctxNote: "Voice Transcript" }).catch(() => {}); } }
+  function closeVoiceHud() { const _wasOverlayHost = st.voiceOverlayHost; if (st.voiceOverlayHost) { st.voiceOverlayHost = false; window.__CALI_VOICE_OVERLAY_HOST = false; document.documentElement.classList.remove("voice-overlay-host"); document.body.classList.remove("voice-overlay-host"); if ($("btn-voice-full-app")) $("btn-voice-full-app").classList.add("hidden"); } const log = (st.voiceLog || []).filter(Boolean).join(" ").trim(); st.voiceLog = []; st.voiceOpen = false; st.voiceMicOn = false; stopAudioStreams(); $("overlay-voice").classList.add("hidden"); if (_wasOverlayHost && !isIos && capPlugins.CaliNative && capPlugins.CaliNative.closeVoiceOverlay) { capPlugins.CaliNative.closeVoiceOverlay().catch(() => {}); } else if (_wasOverlayHost) { render(); } if (log && window.CaliVault && window.CaliVault.isUnlocked()) { window.CaliVault.appendChatMessage({ role: "cali", text: "Voice Session Summary:\n" + log.slice(0, 900), ctxNote: "Voice Transcript" }).catch(() => {}); } const _bW = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null; if (_bW) syncWakeWordListener(_bW); }
 
   function captureSightFrame(maxDim, q) {
     const v = $("sight-video"), c = $("sight-canvas"); if (!v || !v.videoWidth) return null;
@@ -2333,7 +2598,8 @@
     await window.CaliVault.syncFromDiskIfNewer();
     st.ov = await window.CaliBrain.getOverlayStatus();
     applyPopupHost(Boolean(isPopup || st.ov.isPopup || action === "popup_chat" || action === "screen_peek"));
-    if (action === "screen_peek") { const ran = await handlePendingScreenPeek(); if (!ran) openChat(); }
+    if (action === "screen_peek") { const ran = syncNativeSafeArea();
+    await handlePendingScreenPeek(); if (!ran) openChat(); }
     else if (action === "popup_chat" || action === "chat") { openChat(); setTimeout(() => { if ($("chat-input")) $("chat-input").focus(); }, 80); }
     else if (action === "voice_overlay") { applyPopupHost(false); openVoiceHud(); }
     else if (action === "voice") { applyPopupHost(false); openVoiceHud(); }
@@ -2386,6 +2652,18 @@
   $("chat-form").addEventListener("submit", (e) => { e.preventDefault(); if (st.chatLoading) { window.CaliBrain.cancelActiveTurn(); return; } const v = $("chat-input").value; $("chat-input").value = ""; sendChat(v); });
 
   $("btn-voice-close").addEventListener("click", closeVoiceHud);
+  if ($("btn-voice-bio-override")) $("btn-voice-bio-override").addEventListener("click", async () => {
+    try {
+      const ok = window.CaliVault.unlockWithBiometrics ? await window.CaliVault.unlockWithBiometrics().then(() => true).catch(() => false) : true;
+      if (ok || !st.bioEnrolled) {
+        st.voiceSpeakerRole = "owner";
+        if (window.CaliBrain.setAccessMode) window.CaliBrain.setAccessMode("owner");
+        $("btn-voice-bio-override").classList.add("hidden");
+        toast("Owner verified");
+        startLiveSession(false);
+      }
+    } catch { toast("Verification canceled"); }
+  });
   $("btn-voice-mic").addEventListener("click", () => { st.voiceMicOn = !st.voiceMicOn; $("voice-status").textContent = st.voiceMicOn ? "Listening" : "Muted"; });
 
   $("btn-sight-close").addEventListener("click", closeSight);

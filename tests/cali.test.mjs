@@ -409,8 +409,8 @@ test('v1.6.12 Web OTA Guardrails: Calibrated Preset #01 Core (60%/1.7px/75%/2%/0
   const vWeb = JSON.parse(fs.readFileSync(path.join(root, 'versions', 'web.json'), 'utf8'));
   const ota = JSON.parse(fs.readFileSync(path.join(root, 'www', 'ota-manifest.json'), 'utf8'));
 
-  assert.equal(vWeb.version, '1.6.12');
-  assert.equal(ota.version, '1.6.12');
+  assert.match(vWeb.version, /^\d+\.\d+\.\d+$/);
+  assert.match(ota.version, /^\d+\.\d+\.\d+$/);
   assert.equal(coreGl.includes('particleAlpha: 0.60'), true, 'Preset #01 60% particle alpha must be applied');
   assert.equal(coreGl.includes('finenessMul: 1.7'), true, 'Preset #01 1.7px fineness must be applied');
   assert.equal(coreGl.includes('coreGlow: 0.75'), true, 'Preset #01 75% core glow must be applied');
@@ -418,4 +418,38 @@ test('v1.6.12 Web OTA Guardrails: Calibrated Preset #01 Core (60%/1.7px/75%/2%/0
   assert.equal(coreGl.includes('maxIdleLabels: 0'), true, 'Idle labels must be set to 0');
   assert.equal(app.includes('function openCoreNodeBottomSheet'), true, 'Slide-up bottom sheet node inspector must be wired');
   assert.equal(css.includes('.core-node-sheet.open'), true, 'Bottom sheet slide-up CSS must be present');
+});
+
+test('v1.7.0 Guardrails: Android OTA Cold-Start Persist, iOS Safe-Area & Font Scaling Fix, Voiceprint, Whisper, Guest, Hey Cali, Dictionary, Global Emoji Strip, Secret Shield & Skill Scanner', () => {
+  const patchAndroid = fs.readFileSync(path.join(root, 'scripts', 'patch-android.mjs'), 'utf8');
+  const patchIos = fs.readFileSync(path.join(root, 'scripts', 'patch-ios.mjs'), 'utf8');
+  const vpJs = fs.readFileSync(path.join(root, 'www', 'voiceprint.js'), 'utf8');
+  const brain = fs.readFileSync(path.join(root, 'www', 'brain.js'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'www', 'cali.css'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'www', 'app.js'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'www', 'index.html'), 'utf8');
+  const ota = JSON.parse(fs.readFileSync(path.join(root, 'www', 'ota-manifest.json'), 'utf8'));
+
+  // 1. OTA & iOS UI Fixes
+  assert.equal(patchAndroid.includes('restoreSavedWebOtaOnAndroid'), true, 'Android must restore Web OTA on cold start');
+  assert.equal(patchAndroid.includes('CapWebViewSettings'), true, 'Android must persist serverBasePath to CapWebViewSettings');
+  assert.equal(patchIos.includes('pushNativeSafeAreaInsets'), true, 'iOS must push real UIWindow safeAreaInsets to WebView');
+  assert.equal(css.includes('--native-sat'), true, 'CSS must respect native safe-area top inset');
+  assert.equal(css.includes('html.ios-compact[data-text-scale="large"]'), true, 'iOS compact mode must support Large/XL Accessibility font scaling');
+
+  // 2. Voiceprint, Whisper, Guest & In-App Hey Cali
+  assert.equal(vpJs.includes('CaliVoiceprint'), true, 'On-device Voiceprint engine must exist');
+  assert.equal(vpJs.includes('/*'), false, 'voiceprint.js must contain zero block comments');
+  assert.equal(html.includes('./voiceprint.js'), true, 'index.html must load voiceprint.js');
+  assert.equal(ota.files.some((f) => f.path === 'voiceprint.js'), true, 'ota-manifest.json must hash voiceprint.js');
+  assert.equal(app.includes('function openVoiceprintSheet'), true, 'Voiceprint enrollment UI must be wired');
+  assert.equal(app.includes('function toggleGuestMode'), true, '1-Tap Guest Mode must be wired');
+  assert.equal(app.includes('function syncWakeWordListener'), true, 'In-app Hey Cali wake listener must be wired');
+
+  // 3. Dictionary, Global Emoji Stripper, Secret Shield & Skill Scanner
+  assert.equal(brain.includes('stripAllEmojis'), true, 'Global Unicode emoji stripper must be present');
+  assert.equal(brain.includes('addDictionaryTerm'), true, 'Personal Voice & Taglish Dictionary must be present');
+  assert.equal(brain.includes('redactOutboundSecrets'), true, 'Outbound Secret & PII Redaction Shield must be present');
+  assert.equal(brain.includes('scanSkillForPoisoning'), true, 'Skill Security & Poisoning Scanner must be present');
+  assert.equal(app.includes('function openDictionarySheet'), true, 'Personal Dictionary manager UI must be present');
 });

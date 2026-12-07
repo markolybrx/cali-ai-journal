@@ -1,22 +1,27 @@
 {
-  "version": "1.6.12",
-  "nativeVersion": "1.6.11",
-  "updatedAt": "2026-12-06T23:44:57.661Z",
+  "version": "1.7.0",
+  "nativeVersion": "1.7.0",
+  "updatedAt": "2026-12-07T00:21:27.398Z",
   "files": [
     {
       "path": "index.html",
-      "sha256": "a53add526b77ff608681b94fb69b773de4b2e64023d94cb26c73aabc6986e000",
-      "size": 17739
+      "sha256": "ce98ac696df44dedd13289de16d74163744a5bc114998b604b75f2f5ad9e5a3c",
+      "size": 17884
     },
     {
       "path": "cali.css",
-      "sha256": "6fde1694e4a4ed12bbb4c18f6d89b62c68d8f6aecaedf27cdf3e1cc103121ae0",
-      "size": 35515
+      "sha256": "09ab13924443eca4586653611ff2316230cdde6ddfa9f25a3f0956062779fec2",
+      "size": 37351
+    },
+    {
+      "path": "voiceprint.js",
+      "sha256": "9b339e4452941ad2becf01eefa3a4a4f052fb9b184f02110d10c786019058054",
+      "size": 7835
     },
     {
       "path": "vault.js",
-      "sha256": "ac555b58a804c5310d4dce8b00dd0f3610b8a99cf1e8726c63ffbd479cf4302e",
-      "size": 50658
+      "sha256": "ce6f8cbcb1c926dc32c7aa10055fe44123bb0007cb3908faf68266e7c28b4beb",
+      "size": 52094
     },
     {
       "path": "link.js",
@@ -25,8 +30,8 @@
     },
     {
       "path": "brain.js",
-      "sha256": "13e561e9a8cbaf8c71102eb6c7d434f2b6d8629dffd287a32fc158304daab4fd",
-      "size": 296958
+      "sha256": "f9f03de9d3a4279d373a30578a63e00b3968eca881f3542a3d299a42521cfd2a",
+      "size": 307744
     },
     {
       "path": "core-gl.js",
@@ -35,8 +40,8 @@
     },
     {
       "path": "app.js",
-      "sha256": "1c948c99e4ea08466c564147d27262a773a82770d1e747a63b6bbafc8d887246",
-      "size": 247037
+      "sha256": "4df636cc478abd6149a542eed8df2801be510f09319e63a17803ff6451bfb7ed",
+      "size": 266630
     },
     {
       "path": "pcm-worklet.js",
@@ -50,8 +55,8 @@
     },
     {
       "path": "version.json",
-      "sha256": "438881a4c5a1d87eb50dbf38eda591a6f8e4156f0bec0c8fb1905d10ef8eca9b",
-      "size": 107
+      "sha256": "0336d43bbe7edde84076e1ac7717be353dffef18c2157bf0b2497972eb4f0d22",
+      "size": 104
     },
     {
       "path": "fonts/poppins-400.woff2",

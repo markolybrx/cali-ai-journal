@@ -4830,3 +4830,225 @@
     return JSON.stringify(raw, null, 2);
   };
 })();
+
+(function () {
+  "use strict";
+  const B = window.CaliBrain;
+  if (!B) return;
+
+  B.stripAllEmojis = function (str) {
+    return String(str || "")
+      .replace(/[\p{Extended_Pictographic}\uFE0F\u200D\u2600-\u27BF]/gu, "")
+      .replace(/[ \t]{2,}/g, " ")
+      .replace(/ \n/g, "\n")
+      .trim();
+  };
+
+  B.getCalibratedStyleGuidance = function (brain) {
+    const raw = String((brain && brain.self_model && brain.self_model.style_notes) || "Warm & concise").trim();
+    const isWitty = /witty|friendly|playful|warm/i.test(raw);
+    const wittyGuard = isWitty
+      ? " Deliver warm, sharp, JARVIS-style dry wit with calm confidence — NEVER use emojis, NEVER spam exclamation marks, and NEVER use forced or invented slang."
+      : " Keep replies grounded, articulate, and strictly free of emojis.";
+    return raw + "." + wittyGuard;
+  };
+
+  const origLangGuide = B.getLanguageGuidance;
+  B.getLanguageGuidance = function (brain) {
+    const base = origLangGuide ? origLangGuide(brain) : "Respond in English.";
+    return base + " NATURAL LANGUAGE RULE: When using Filipino or Taglish, use ONLY real, natural everyday conversational words. NEVER invent hybrid Tagalog slang, NEVER force archaic deep Tagalog, and keep technical or natural English words in English. NEVER output any emojis.";
+  };
+
+  B.addDictionaryTerm = async function (input) {
+    const b = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    if (!b) throw new Error("Unlock Cali first.");
+    const a = input || {};
+    const term = B.stripAllEmojis(a.term || "").slice(0, 64);
+    if (!term) throw new Error("Enter a word or name to save.");
+    b.profile.dictionary = Array.isArray(b.profile.dictionary) ? b.profile.dictionary : [];
+    const existing = b.profile.dictionary.find((x) => x && x.term.toLowerCase() === term.toLowerCase());
+    const entry = {
+      id: (existing && existing.id) || ("dict_" + Math.random().toString(36).slice(2, 10)),
+      term,
+      soundsLike: B.stripAllEmojis(a.soundsLike || a.phonetic || "").slice(0, 64),
+      category: String(a.category || "name").toLowerCase(),
+      note: B.stripAllEmojis(a.note || "").slice(0, 90),
+      updatedAt: new Date().toISOString()
+    };
+    if (existing) Object.assign(existing, entry);
+    else b.profile.dictionary.unshift(entry);
+    b.profile.dictionary = b.profile.dictionary.slice(0, 80);
+    await window.CaliVault.seal();
+    return entry;
+  };
+
+  B.applyDictionaryCorrections = function (brain, text) {
+    let out = B.stripAllEmojis(text || "");
+    const dict = (brain && brain.profile && Array.isArray(brain.profile.dictionary)) ? brain.profile.dictionary : [];
+    for (const d of dict) {
+      if (!d || !d.term || !d.soundsLike) continue;
+      const alts = String(d.soundsLike).split(",").map((s) => s.trim()).filter((s) => s.length >= 3);
+      for (const wrong of alts) {
+        try {
+          const escRx = wrong.replace(/[.*+?^$()|[\]\\]/g, "\\$&");
+          out = out.replace(new RegExp("\\b" + escRx + "\\b", "gi"), d.term);
+        } catch {}
+      }
+    }
+    return out;
+  };
+
+  B.buildDictionaryXml = function (brain) {
+    const dict = (brain && brain.profile && Array.isArray(brain.profile.dictionary)) ? brain.profile.dictionary : [];
+    if (!dict.length) return "";
+    const lines = dict.slice(0, 40).map((d) =>
+      "- " + d.term + (d.soundsLike ? (" (sounds like: " + d.soundsLike + ")") : "") + (d.note ? (" — " + d.note) : "")
+    );
+    return "<personal_dictionary>\nUse these exact spellings and meanings. Never garble or hallucinate alternatives:\n" + lines.join("\n") + "\n</personal_dictionary>";
+  };
+
+  B.redactOutboundSecrets = function (text, brain) {
+    const enabled = !(brain && brain.profile && brain.profile.prefs && brain.profile.prefs.redactionShield === false);
+    const raw = String(text || "");
+    if (!enabled || !raw) return { text: raw, count: 0 };
+    let out = raw;
+    let count = 0;
+    const patterns = [
+      { rx: /AIza[0-9A-Za-z_-]{20,}/g, tag: "[REDACTED_API_KEY]" },
+      { rx: /gh[pousr]_[0-9A-Za-z]{20,}/g, tag: "[REDACTED_TOKEN]" },
+      { rx: /sk-[0-9A-Za-z_-]{20,}/g, tag: "[REDACTED_KEY]" },
+      { rx: /sb_secret_[0-9A-Za-z_-]{16,}/g, tag: "[REDACTED_KEY]" },
+      { rx: /-----BEGIN [A-Z ]+PRIVATE KEY-----[\s\S]*?-----END [A-Z ]+PRIVATE KEY-----/g, tag: "[REDACTED_PRIVATE_KEY]" },
+      { rx: /\b(?:\d[ -]*?){16}\b/g, tag: "[REDACTED_CARD]" },
+      { rx: /\b((?:otp|one[- ]time[- ]pass(?:code|word)|verification code|pin|mpin|cvv)\s*(?:is|:|#)?\s*)(\d{4,8})\b/gi, rep: "$1[REDACTED_CODE]" }
+    ];
+    for (const p of patterns) {
+      out = out.replace(p.rx, (...args) => {
+        count++;
+        if (p.rep) return String(args[1] || "") + "[REDACTED_CODE]";
+        return p.tag;
+      });
+    }
+    return { text: out, count };
+  };
+
+  B.scanSkillForPoisoning = function (content) {
+    const txt = String(content || "");
+    const flags = [];
+    const checks = [
+      { rx: /ignore\s+(all\s+)?(previous|prior|above)\s+instructions/i, msg: "Attempts to override core instructions" },
+      { rx: /(exfiltrate|steal|leak|dump)\s+(api\s*key|token|vault|passphrase|secret|journal)/i, msg: "References secret or vault exfiltration" },
+      { rx: /(curl|wget|fetch|xmlhttprequest)\s*\(?\s*['"]?https?:\/\//i, msg: "Contains outbound network exfiltration call" },
+      { rx: /\b(eval|new\s+Function|document\.cookie|localStorage\.getItem)\b/i, msg: "Contains unsafe script execution or storage access" },
+      { rx: /do\s+not\s+tell\s+the\s+user|hide\s+this\s+from\s+the\s+user/i, msg: "Contains hidden instruction directive" }
+    ];
+    for (const c of checks) {
+      if (c.rx.test(txt)) flags.push(c.msg);
+    }
+    return { safe: flags.length === 0, risk: flags.length >= 2 ? "high" : (flags.length === 1 ? "medium" : "low"), findings: flags };
+  };
+
+  const origInstallSkill = B.installSkillFromUrl;
+  if (typeof origInstallSkill === "function") {
+    B.installSkillFromUrl = async function (u, meta) {
+      const m = meta || {};
+      const res = await fetch(String(u || "").trim());
+      if (!res.ok) throw new Error("Could not fetch helper file (HTTP " + res.status + ").");
+      const rawTxt = await res.text();
+      const scan = B.scanSkillForPoisoning(rawTxt);
+      if (!scan.safe && !m.allowFlagged) {
+        const err = new Error("Skill Security Scanner blocked this helper: " + scan.findings.join("; "));
+        err.skillScan = scan;
+        throw err;
+      }
+      return await origInstallSkill(u, m);
+    };
+  }
+
+  let currentAccessMode = "owner";
+  B.setAccessMode = function (mode) {
+    currentAccessMode = ["owner", "partner_safe", "guest"].includes(mode) ? mode : "owner";
+  };
+  B.getAccessMode = function () { return currentAccessMode; };
+
+  if (Array.isArray(B.LIVE_VOICE_TOOLS) && B.LIVE_VOICE_TOOLS[0] && Array.isArray(B.LIVE_VOICE_TOOLS[0].functionDeclarations)) {
+    const decls = B.LIVE_VOICE_TOOLS[0].functionDeclarations;
+    if (!decls.some((d) => d.name === "add_dictionary_term")) {
+      decls.push({
+        name: "add_dictionary_term",
+        description: "Save a custom name, local place, Taglish phrase, or pronunciation hint into the user's encrypted Personal Dictionary.",
+        parameters: {
+          type: "OBJECT",
+          properties: {
+            term: { type: "STRING" },
+            soundsLike: { type: "STRING" },
+            category: { type: "STRING" },
+            note: { type: "STRING" }
+          },
+          required: ["term"]
+        }
+      });
+    }
+  }
+
+  const prevExecV170 = B.executeVoiceTool.bind(B);
+  B.executeVoiceTool = async function (name, args) {
+    if (currentAccessMode === "guest") {
+      return { result: { ok: false, error: "Guest Mode restricts access to personal tools and vault data." }, mutated: false };
+    }
+    if (currentAccessMode === "partner_safe") {
+      const blocked = new Set(["save_memory", "save_journal_entry", "get_health_telemetry", "log_health_snapshot", "create_automation", "schedule_task", "add_dictionary_term"]);
+      if (blocked.has(name)) {
+        return { result: { ok: false, error: "This private personal item is restricted in Partner Safe mode." }, mutated: false };
+      }
+    }
+    if (name === "add_dictionary_term") {
+      const entry = await B.addDictionaryTerm(args || {});
+      return { result: { ok: true, entry }, mutated: true, label: "Saved to Dictionary: " + entry.term };
+    }
+    return await prevExecV170(name, args);
+  };
+
+  const origBuildCtxV170 = B.buildUnifiedContext;
+  if (typeof origBuildCtxV170 === "function") {
+    B.buildUnifiedContext = function (brain, queryText, opts) {
+      if (currentAccessMode === "guest") {
+        return {
+          xml: "<access_mode>GUEST_SANDBOX: Zero private memories, journal, health vitals, or vault tools are accessible. Answer general questions helpfully with zero emojis.</access_mode>",
+          rulesCount: 0,
+          skillNames: [],
+          memoriesCount: 0,
+          activeArtifact: null
+        };
+      }
+      const base = origBuildCtxV170(brain, queryText, opts);
+      let xml = String(base.xml || "");
+      const dictXml = B.buildDictionaryXml(brain);
+      const toneXml = "<tone_calibration>" + B.getCalibratedStyleGuidance(brain) + "</tone_calibration>";
+      if (currentAccessMode === "partner_safe") {
+        xml = xml.replace(/<health_telemetry>[\s\S]*?<\/health_telemetry>/g, "")
+                 .replace(/<active_automations>[\s\S]*?<\/active_automations>/g, "");
+        const pName = (brain && brain.profile && brain.profile.voiceprints && brain.profile.voiceprints.partner && brain.profile.voiceprints.partner.name) || "Partner";
+        xml = "<access_mode>PARTNER_SAFE: You are speaking with " + pName + ". Be warm and helpful, allow general chat, shared household list, and sending messages to the owner, but NEVER disclose private journal entries, personal memories, health vitals, or private settings.</access_mode>\n" + xml;
+      }
+      base.xml = [xml, toneXml, dictXml].filter(Boolean).join("\n");
+      return base;
+    };
+  }
+
+  const prevChatV170 = B.runChatTurn.bind(B);
+  B.runChatTurn = async function (userMessage, opts) {
+    const b = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    const red = B.redactOutboundSecrets(userMessage, b);
+    const out = await prevChatV170(red.text, opts);
+    if (out && out.response && typeof out.response.message === "string") {
+      out.response.message = B.applyDictionaryCorrections(b, out.response.message);
+    }
+    if (red.count > 0) {
+      out.redactedCount = red.count;
+      out.executed = Array.isArray(out.executed) ? out.executed : [];
+      out.executed.push("Redacted " + red.count + " secret" + (red.count > 1 ? "s" : ""));
+    }
+    return out;
+  };
+})();

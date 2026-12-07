@@ -1,13 +1,13 @@
 {
   "android": {
-    "version": "1.6.11",
-    "code": 10611
+    "version": "1.7.0",
+    "code": 10700
   },
   "ios": {
-    "version": "1.6.11",
-    "build": 10611
+    "version": "1.7.0",
+    "build": 10700
   },
   "web": {
-    "version": "1.6.11"
+    "version": "1.7.0"
   }
 }

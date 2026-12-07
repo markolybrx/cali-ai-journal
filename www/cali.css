@@ -1101,3 +1101,59 @@ body[data-light-theme="true"] .core-node-sheet {
   opacity: 0;
   pointer-events: none;
 }
+:root {
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--native-sat, 0px));
+  --safe-bot: max(env(safe-area-inset-bottom, 0px), var(--native-sab, 0px));
+}
+body.ios-compact:not(.ios-pwa) {
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--native-sat, 48px));
+  --safe-bot: max(env(safe-area-inset-bottom, 0px), var(--native-sab, 22px));
+}
+#app-header,
+.overlay-head {
+  padding-top: calc(var(--safe-top) + 10px) !important;
+}
+body.ios-compact #app-header,
+body.ios-compact .overlay-head {
+  padding-top: calc(var(--safe-top) + 8px) !important;
+}
+#bottom-nav,
+.composer {
+  padding-bottom: max(12px, var(--safe-bot)) !important;
+}
+html.ios-compact[data-text-scale="large"] {
+  font-size: 15.6px !important;
+}
+html.ios-compact[data-text-scale="xl"] {
+  font-size: 18.2px !important;
+}
+body.ios-compact {
+  font-size: 1rem !important;
+}
+body.ios-compact .cali-wordmark { font-size: 1.25rem !important; }
+body.ios-compact .s-title { font-size: 0.98rem !important; }
+body.ios-compact .sub-txt { font-size: 0.86rem !important; }
+body.ios-compact .btn { font-size: 0.90rem !important; }
+body.ios-compact .btn-sm { font-size: 0.82rem !important; }
+body.ios-compact .seg-btn { font-size: 0.82rem !important; }
+body.ios-compact .bubble { font-size: 0.98rem !important; }
+body.ios-compact .home-voice-text { font-size: 1.08rem !important; }
+body.ios-compact:not(.ios-pwa) input,
+body.ios-compact:not(.ios-pwa) textarea,
+body.ios-compact:not(.ios-pwa) select,
+body.ios-compact:not(.ios-pwa) .inp,
+body.ios-compact:not(.ios-pwa) .inp-sm {
+  font-size: 1.02rem !important;
+}
+.guest-banner {
+  margin: 6px 12px 0;
+  padding: 7px 12px;
+  border-radius: 14px;
+  background: var(--pri-soft);
+  border: 1px solid var(--border-strong);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.78rem;
+}

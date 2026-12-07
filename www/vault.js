@@ -349,6 +349,9 @@
           otaBaseUrl: typeof pref.otaBaseUrl === "string" ? pref.otaBaseUrl.trim() : "",
           releaseRepo: typeof pref.releaseRepo === "string" ? pref.releaseRepo.trim() : "",
           lockDeckEnabled: pref.lockDeckEnabled !== false,
+          whisperMode: pref.whisperMode !== false,
+          wakeWordEnabled: Boolean(pref.wakeWordEnabled),
+          redactionShield: pref.redactionShield !== false,
           voiceOverlayStyle: ["living", "cadence", "halo"].includes(pref.voiceOverlayStyle) ? pref.voiceOverlayStyle : "living",
           widgetStyle: typeof pref.widgetStyle === "string" && pref.widgetStyle.trim() ? pref.widgetStyle.trim() : "unified"
         }
@@ -1098,4 +1101,33 @@
   V.initialize = async function (pass, seed) { return ensureV1611Schema(await prevInit(pass, seed)); };
   V.unlock = async function (pass, env) { return ensureV1611Schema(await prevUnlock(pass, env)); };
   V.seal = async function (opts) { const b = V.getBrain(); if (b) ensureV1611Schema(b); return await prevSeal(opts); };
+})();
+
+(function () {
+  "use strict";
+  const V = window.CaliVault;
+  if (!V) return;
+
+  function ensureV170Schema(brain) {
+    if (!brain || typeof brain !== "object") return brain;
+    brain.profile = brain.profile || {};
+    if (!Array.isArray(brain.profile.dictionary)) brain.profile.dictionary = [];
+    if (!brain.profile.voiceprints || typeof brain.profile.voiceprints !== "object") {
+      brain.profile.voiceprints = {};
+    }
+    const vp = brain.profile.voiceprints;
+    if (typeof vp.enabled !== "boolean") vp.enabled = false;
+    if (typeof vp.ownerThreshold !== "number") vp.ownerThreshold = 0.80;
+    if (typeof vp.partnerThreshold !== "number") vp.partnerThreshold = 0.78;
+    if (typeof vp.owner === "undefined") vp.owner = null;
+    if (typeof vp.partner === "undefined") vp.partner = null;
+    return brain;
+  }
+
+  const prevInit = V.initialize.bind(V);
+  const prevUnlock = V.unlock.bind(V);
+  const prevSeal = V.seal.bind(V);
+  V.initialize = async function (pass, seed) { return ensureV170Schema(await prevInit(pass, seed)); };
+  V.unlock = async function (pass, env) { return ensureV170Schema(await prevUnlock(pass, env)); };
+  V.seal = async function (opts) { const b = V.getBrain(); if (b) ensureV170Schema(b); return await prevSeal(opts); };
 })();
