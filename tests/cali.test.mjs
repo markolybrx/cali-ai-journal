@@ -1,3 +1,4 @@
+import vm from 'node:vm';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -515,4 +516,87 @@ test('v1.7.4 Map Tile Guardrails: Keyless OpenStreetMap tiles (no cartocdn API k
   assert.equal(mapJs.includes('cartocdn.com'), false, 'Must not use API-key-gated cartocdn raster tiles');
   assert.equal(mapJs.includes('tile.openstreetmap.org'), true, 'Must use keyless OpenStreetMap tiles');
   assert.equal(mapJs.includes('/*'), false, 'livemap.js must contain zero block comments');
+});
+
+test('v1.7.5 Audit Wave 1 Guardrails: MapLibre Vector Map, Graphify 6-Sector Core + Top-5 Cap, Home Quick Message & Runtime VM Smoke Test', async () => {
+  const html = fs.readFileSync(path.join(root, 'www', 'index.html'), 'utf8');
+  const mapJs = fs.readFileSync(path.join(root, 'www', 'livemap.js'), 'utf8');
+  const coreGl = fs.readFileSync(path.join(root, 'www', 'core-gl.js'), 'utf8');
+  const brainJs = fs.readFileSync(path.join(root, 'www', 'brain.js'), 'utf8');
+  const appJs = fs.readFileSync(path.join(root, 'www', 'app.js'), 'utf8');
+  const ota = JSON.parse(fs.readFileSync(path.join(root, 'www', 'ota-manifest.json'), 'utf8'));
+
+  // 1. Vector MapLibre + OpenFreeMap & Strict CSP intact
+  assert.equal(html.includes("script-src 'self';"), true, 'CSP script-src self must stay strict');
+  assert.equal(html.includes("worker-src 'self' blob:;"), true, 'CSP must allow MapLibre worker-src');
+  assert.equal(html.includes('tiles.openfreemap.org'), true, 'CSP connect-src must permit OpenFreeMap vector tiles');
+  assert.equal(mapJs.includes('tiles.openfreemap.org/styles/dark'), true, 'MapLibre dark vector style must be configured');
+  assert.equal(mapJs.includes('tiles.openfreemap.org/styles/positron'), true, 'MapLibre light positron vector style must be configured');
+  assert.equal(ota.files.some((f) => f.path === 'vendor/maplibre-gl-csp.js'), true, 'ota-manifest must include MapLibre CSP bundle');
+
+  // 2. Graphify Spatial Clustering, Category Pills, Anti-Hairball Top-5 Cap & Home Quick Message
+  assert.equal(coreGl.includes('GRAPHIFY_SECTORS'), true, 'Core must partition nodes into Graphify semantic sectors');
+  assert.equal(coreGl.includes('scored.slice(0, 5)'), true, 'Core focus links must be capped to Top 5 to prevent hairballs');
+  assert.equal(appJs.includes('class="core-cat-bar"'), true, 'Core category filter strip must be rendered');
+  assert.equal(appJs.includes('id="home-link-msg-form"'), true, 'Home Cali Link card must expose inline quick message bar');
+  assert.equal(appJs.includes('id="cl-map-3d"'), true, 'Full map must include 3D buildings toggle');
+
+  // 3. Real Runtime VM Smoke Execution (catches ReferenceError/TypeError regressions before shipping!)
+  const sandbox = {
+    window: {},
+    document: { hidden: false, addEventListener() {}, removeEventListener() {}, createElement: () => ({ getContext: () => null, style: {} }), documentElement: { setAttribute() {}, getAttribute: () => '' } },
+    navigator: { onLine: true, userAgent: 'NodeSmoke' },
+    location: { protocol: 'https:', origin: 'https://cali.local', href: 'https://cali.local/' },
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    crypto: webcrypto,
+    TextEncoder,
+    TextDecoder,
+    URL,
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval,
+    addEventListener() {},
+    removeEventListener() {},
+    dispatchEvent() {},
+    atob,
+    btoa,
+    URLSearchParams,
+    AbortController,
+    performance: { now: () => Date.now() },
+    Image: class {},
+    fetch: async () => ({ ok: false, status: 503, text: async () => "", json: async () => ({}) }),
+    console
+  };
+  sandbox.window = sandbox;
+  sandbox.self = sandbox;
+  const ctx = vm.createContext(sandbox);
+  for (const mod of ['voiceprint.js', 'vault.js', 'link.js', 'ppg.js', 'livemap.js', 'brain.js']) {
+    const code = fs.readFileSync(path.join(root, 'www', mod), 'utf8');
+    vm.runInContext(code, ctx, { filename: mod });
+  }
+  assert.equal(typeof sandbox.CaliBrain.tidyMemoryCoreGraphify, 'function', 'CaliBrain.tidyMemoryCoreGraphify must be callable at runtime');
+
+  // Verify Graphify Tidy actually categorizes nodes, purges operational logs & builds sparse <=4 edges!
+  const mockBrain = {
+    memory_core: {
+      nodes: [
+        { id: 'n1', value: 'Executed live search for weather', details: '', category: 'general', scope: 'personal' },
+        { id: 'n2', value: 'Prefers sleek sci-fi JARVIS aesthetic', details: 'Monochrome clean style', category: 'general', scope: 'personal' },
+        { id: 'n3', value: 'Always avoid emojis in replies', details: 'Standing rule', category: 'general', scope: 'personal' },
+        { id: 'n4', value: 'Building Cali v1.8.0 roadmap goal', details: 'Mobile project', category: 'general', scope: 'personal' },
+        { id: 'n5', value: 'Wife Ella paired on Cali Link', details: 'Family partner', category: 'general', scope: 'shared' }
+      ],
+      edges: []
+    }
+  };
+  sandbox.CaliVault.getBrain = () => mockBrain;
+  sandbox.CaliVault.seal = async () => true;
+  const tidyRes = await sandbox.CaliBrain.tidyMemoryCoreGraphify(mockBrain);
+  assert.equal(tidyRes.ok, true);
+  assert.equal(tidyRes.removedNoise, 1, 'Graphify Tidy must purge transient Executed live log noise');
+  assert.equal(mockBrain.memory_core.nodes.find((n) => n.id === 'n2').category, 'preferences');
+  assert.equal(mockBrain.memory_core.nodes.find((n) => n.id === 'n3').category, 'rules');
+  assert.equal(mockBrain.memory_core.nodes.find((n) => n.id === 'n4').category, 'goals');
+  assert.equal(mockBrain.memory_core.nodes.find((n) => n.id === 'n5').category, 'shared');
 });

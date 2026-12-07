@@ -278,6 +278,16 @@
         activeController.setSelected(nodeId || null);
       }
     },
+    setCategoryFilter(cat) {
+      if (activeController && typeof activeController.setCategoryFilter === "function") {
+        activeController.setCategoryFilter(cat || "all");
+      }
+    },
+    rebuildClusters() {
+      if (activeController && typeof activeController.rebuildClusters === "function") {
+        activeController.rebuildClusters();
+      }
+    },
 
     pulse(amount) {
       if (activeController && typeof activeController.pulse === "function") {
@@ -455,17 +465,58 @@
       let hitNodes = [];
       let animT = 0, rafId = 0, alive = true;
 
+      const GRAPHIFY_SECTORS = {
+        rules: { lat: 0.45, lon: 0.25, rad: 0.56 },
+        identity: { lat: -0.35, lon: 2.35, rad: 0.54 },
+        people: { lat: 0.48, lon: 1.05, rad: 0.88 },
+        shared: { lat: 0.42, lon: 1.35, rad: 0.90 },
+        goals: { lat: 0.36, lon: 2.85, rad: 0.88 },
+        preferences: { lat: -0.32, lon: 4.15, rad: 0.88 },
+        routines: { lat: -0.36, lon: 5.45, rad: 0.88 },
+        general: { lat: -0.68, lon: 1.75, rad: 0.90 }
+      };
+      function normGraphCat(n) {
+        if (!n) return "general";
+        if (n.scope === "shared") return "shared";
+        const raw = String(n.category || n.type || "").toLowerCase();
+        if (raw.includes("rule")) return "rules";
+        if (raw.includes("ident")) return "identity";
+        if (raw.includes("peop") || raw.includes("fam") || raw.includes("part")) return "people";
+        if (raw.includes("goal") || raw.includes("proj") || raw.includes("work")) return "goals";
+        if (raw.includes("pref") || raw.includes("style") || raw.includes("like")) return "preferences";
+        if (raw.includes("rout") || raw.includes("habit") || raw.includes("sched") || raw.includes("health")) return "routines";
+        return "general";
+      }
       const worldMap = new Map();
-      function syncWorldMap(list) {
-        const total = Math.max(1, list.length);
-        list.forEach((n, i) => {
-          if (!n || worldMap.has(n.id)) return;
-          const isCore = n.category === "rules" || n.type === "standing_rule" || n.category === "identity";
-          const rad = isCore ? 0.64 : (0.86 + (i % 3) * 0.06);
-          worldMap.set(n.id, fibPoint(i, total, rad));
+      let activeCategoryFilter = "all";
+      function syncWorldMap(list, forceRebuild) {
+        if (forceRebuild) worldMap.clear();
+        const buckets = new Map();
+        list.forEach((n) => {
+          if (!n || !n.id) return;
+          const c = normGraphCat(n);
+          if (!buckets.has(c)) buckets.set(c, []);
+          buckets.get(c).push(n);
+        });
+        buckets.forEach((items, cat) => {
+          const sec = GRAPHIFY_SECTORS[cat] || GRAPHIFY_SECTORS.general;
+          const count = Math.max(1, items.length);
+          items.forEach((n, idx) => {
+            if (!forceRebuild && worldMap.has(n.id)) return;
+            const ringA = (idx / count) * Math.PI * 2 + seeded(idx, cat.length * 7) * 0.45;
+            const spread = count === 1 ? 0 : (0.14 + Math.min(0.28, (idx % 4) * 0.075));
+            const lat = Math.max(-1.25, Math.min(1.25, sec.lat + Math.sin(ringA) * spread));
+            const lon = sec.lon + Math.cos(ringA) * spread * 1.25;
+            const r = sec.rad + ((idx % 3) - 1) * 0.045;
+            worldMap.set(n.id, [
+              Math.cos(lat) * Math.cos(lon) * r,
+              Math.sin(lat) * r,
+              Math.cos(lat) * Math.sin(lon) * r
+            ]);
+          });
         });
       }
-      syncWorldMap(getNodes());
+      syncWorldMap(getNodes(), true);
 
       activeController = {
         setSelected(id) {
@@ -475,6 +526,16 @@
         },
         pulse(amt) {
           st.pulse = Math.max(st.pulse, Number(amt) || 0.85);
+        },
+        setCategoryFilter(cat) {
+          activeCategoryFilter = String(cat || "all").toLowerCase();
+          st.selectedId = null;
+          st.targetYShift = 0.0;
+          st.pulse = 0.5;
+        },
+        rebuildClusters() {
+          syncWorldMap(getNodes(), true);
+          st.pulse = 0.8;
         }
       };
 
@@ -694,11 +755,12 @@
 
           const nodes = getNodes();
           const edges = getEdges();
-          syncWorldMap(nodes);
+          syncWorldMap(nodes, false);
 
           const projected = [];
           const projMap = new Map();
-          nodes.slice(0, 48).forEach((n) => {
+          const filteredNodes = activeCategoryFilter === "all" ? nodes : nodes.filter((n) => normGraphCat(n) === activeCategoryFilter);
+          filteredNodes.slice(0, 48).forEach((n) => {
             const wp = worldMap.get(n.id);
             if (!wp) return;
             const sp = project3D(wp[0], wp[1], wp[2], mvp, W, H);
@@ -707,17 +769,26 @@
 
           const focusLinks = new Set();
           if (st.selectedId) {
+            const selNode = projMap.get(st.selectedId) && projMap.get(st.selectedId).n;
+            const selCat = normGraphCat(selNode);
+            const scored = [];
             edges.forEach((e) => {
-              if (e.source_id === st.selectedId) focusLinks.add(e.target_id);
-              else if (e.target_id === st.selectedId) focusLinks.add(e.source_id);
+              const otherId = e.source_id === st.selectedId ? e.target_id : (e.target_id === st.selectedId ? e.source_id : null);
+              if (!otherId || !projMap.has(otherId)) return;
+              const oNode = projMap.get(otherId).n;
+              const sameC = normGraphCat(oNode) === selCat ? 2.0 : 0.0;
+              const wt = Number(e.weight || 1.0) + sameC;
+              scored.push({ id: otherId, wt });
             });
+            scored.sort((a, b) => b.wt - a.wt);
+            scored.slice(0, 5).forEach((item) => focusLinks.add(item.id));
             const srcE = projMap.get(st.selectedId);
             if (srcE) {
               focusLinks.forEach((lid) => {
                 const dstE = projMap.get(lid);
                 if (!dstE) return;
-                hudCtx.strokeStyle = rgbaHex(isLight ? pal.pri : "#FFFFFF", 0.65);
-                hudCtx.lineWidth = 1.2;
+                hudCtx.strokeStyle = rgbaHex(isLight ? pal.pri : "#FFFFFF", 0.72);
+                hudCtx.lineWidth = 1.25;
                 hudCtx.beginPath(); hudCtx.moveTo(srcE.sp.x, srcE.sp.y); hudCtx.lineTo(dstE.sp.x, dstE.sp.y); hudCtx.stroke();
               });
             }

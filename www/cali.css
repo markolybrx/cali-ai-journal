@@ -1291,3 +1291,39 @@ body[data-light-theme="true"] .bento-tile,
 body[data-light-theme="true"] .card {
   border-color: rgba(20, 18, 30, 0.12);
 }
+.core-cat-bar {
+  position: absolute;
+  top: 52px;
+  left: 10px;
+  right: 10px;
+  z-index: 25;
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.core-cat-bar::-webkit-scrollbar { display: none; }
+.core-cat-chip {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-sub);
+  background: rgba(10, 10, 16, 0.72);
+  color: var(--text-sec);
+  font-size: 0.66rem;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.core-cat-chip.active {
+  background: var(--pri);
+  color: var(--ink);
+  border-color: transparent;
+  font-weight: 600;
+}
+body[data-light-theme="true"] .core-cat-chip:not(.active) {
+  background: rgba(255, 255, 255, 0.88);
+  color: #3F3F46;
+}
+.maplibregl-ctrl-attrib, .maplibregl-ctrl-logo { display: none !important; }

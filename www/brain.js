@@ -5425,3 +5425,93 @@
     };
   }
 })();
+
+(function () {
+  "use strict";
+  const B = window.CaliBrain;
+  if (!B) return;
+
+  const LOG_NOISE_RX = /^(executed live|checked |ran |fetched |searched |opened |triggered |polled |synced )/i;
+
+  B.classifyMemoryCategory = function (node) {
+    const txt = (String((node && node.value) || "") + " " + String((node && node.details) || "") + " " + String((node && node.key) || "")).toLowerCase();
+    const cur = String((node && node.category) || "").toLowerCase();
+    if (node && node.scope === "shared") return "shared";
+    if (node && node.type === "standing_rule") return "rules";
+    if (/\b(always|never|strictly|standing rule|rule:|must not|zero emoji|verbatim|do not|don't use)\b/i.test(txt)) return "rules";
+    if (/\b(wife|husband|partner|mom|dad|family|brother|sister|daughter|son|friend|boss|colleague|ella|baby)\b/i.test(txt)) return "people";
+    if (/\b(build|building|ship|shipping|roadmap|goal|project|milestone|expand|launch|develop|optimize|explore|plan|v1\.|v2\.)\b/i.test(txt)) return "goals";
+    if (/\b(every morning|every night|every hour|daily|weekly|weekday|routine|schedule|alarm|briefing|sleep|coffee|workout|commute|watch|band)\b/i.test(txt)) return "routines";
+    if (/\b(prefer|prefers|like|likes|style|aesthetic|theme|tone|witty|jarvis|font|poppins|monochrome|dark mode|light mode|sci-fi|clean|minimal)\b/i.test(txt)) return "preferences";
+    if (/\b(lives in|based in|city|phone|iphone|xiaomi|android|name is|owner|device|job|work at)\b/i.test(txt)) return "identity";
+    if (["rules", "identity", "people", "goals", "preferences", "routines", "shared"].includes(cur)) return cur;
+    return "preferences";
+  };
+
+  function tokenizeMem(n) {
+    const raw = (String(n.value || "") + " " + String(n.details || "")).toLowerCase().replace(/[^a-z0-9\s]/g, " ");
+    const stop = new Set(["the", "and", "for", "with", "that", "this", "from", "into", "about", "your", "their", "have", "will", "wants", "using", "mark", "cali"]);
+    return new Set(raw.split(/\s+/).filter((w) => w.length > 3 && !stop.has(w)));
+  }
+
+  B.tidyMemoryCoreGraphify = async function (brain) {
+    const b = brain || (window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null);
+    if (!b || !b.memory_core) return { ok: false, removedNoise: 0, categorized: 0, edgesCount: 0 };
+    const origNodes = Array.isArray(b.memory_core.nodes) ? b.memory_core.nodes : [];
+    const kept = [];
+    const seenKeys = new Set();
+    let removedNoise = 0;
+    let categorized = 0;
+
+    for (const n of origNodes) {
+      if (!n || !n.id) continue;
+      const val = String(n.value || "").trim();
+      if (!val || LOG_NOISE_RX.test(val)) {
+        removedNoise++;
+        continue;
+      }
+      const normKey = val.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 36);
+      if (seenKeys.has(normKey)) {
+        removedNoise++;
+        continue;
+      }
+      seenKeys.add(normKey);
+      const nextCat = B.classifyMemoryCategory(n);
+      if (n.category !== nextCat) categorized++;
+      n.category = nextCat;
+      kept.push(n);
+    }
+
+    const tokMap = new Map(kept.map((n) => [n.id, tokenizeMem(n)]));
+    const deg = new Map(kept.map((n) => [n.id, 0]));
+    const candidates = [];
+
+    for (let i = 0; i < kept.length; i++) {
+      for (let j = i + 1; j < kept.length; j++) {
+        const a = kept[i], c = kept[j];
+        const ta = tokMap.get(a.id), tc = tokMap.get(c.id);
+        let shared = 0;
+        ta.forEach((w) => { if (tc.has(w)) shared++; });
+        const sameCat = a.category === c.category;
+        const score = (sameCat ? 1.4 : 0) + shared * 1.15;
+        if (score >= 1.4) {
+          candidates.push({ source_id: a.id, target_id: c.id, weight: Number(score.toFixed(2)), relation: sameCat ? a.category : "semantic" });
+        }
+      }
+    }
+
+    candidates.sort((x, y) => y.weight - x.weight);
+    const sparseEdges = [];
+    for (const e of candidates) {
+      if ((deg.get(e.source_id) || 0) >= 4 || (deg.get(e.target_id) || 0) >= 4) continue;
+      sparseEdges.push(e);
+      deg.set(e.source_id, (deg.get(e.source_id) || 0) + 1);
+      deg.set(e.target_id, (deg.get(e.target_id) || 0) + 1);
+    }
+
+    b.memory_core.nodes = kept;
+    b.memory_core.edges = sparseEdges;
+    await window.CaliVault.seal();
+    return { ok: true, totalNodes: kept.length, removedNoise, categorized, edgesCount: sparseEdges.length };
+  };
+})();

@@ -1,17 +1,17 @@
 {
-  "version": "1.7.4",
+  "version": "1.7.5",
   "nativeVersion": "1.7.2",
-  "updatedAt": "2026-12-07T04:08:04.635Z",
+  "updatedAt": "2026-12-07T04:29:27.378Z",
   "files": [
     {
       "path": "index.html",
-      "sha256": "7391216c288ec0a6a20256811466a7672ffcded856f7b56ef10bc73085f2c619",
-      "size": 17990
+      "sha256": "61f9414a8212d0207a55870619fff22e798dcaf563262fc21698b79dc9e7e20e",
+      "size": 18159
     },
     {
       "path": "cali.css",
-      "sha256": "4b168c811c88ee9285c1ce90478199bc21870f67c7c82db4b1d784c00fb7bf6e",
-      "size": 40344
+      "sha256": "dc24c69007f4888267f6a15c512a5aceb937b632adde4008b6064059f91602be",
+      "size": 41170
     },
     {
       "path": "voiceprint.js",
@@ -30,13 +30,13 @@
     },
     {
       "path": "brain.js",
-      "sha256": "18c9d64f3064be762226d4f2d7ad99f9e39f8d6e0346417e41f09d1f59dfd0ad",
-      "size": 326188
+      "sha256": "aa42657d4af52758a38336d8b7abd8deb590592c24429555d5893fa17b48f213",
+      "size": 330563
     },
     {
       "path": "core-gl.js",
-      "sha256": "f06a0827efa5333101fb3a969cce7384bca19eacae7bd693e47fe7b37db9b13a",
-      "size": 35672
+      "sha256": "0b7b70ab121c85db8706a295743629d3dd10621062ae4a5e25c409ad5802beb6",
+      "size": 39122
     },
     {
       "path": "ppg.js",
@@ -45,13 +45,13 @@
     },
     {
       "path": "livemap.js",
-      "sha256": "1f043750b53c77699374b1af916769a11d0a1de4ea0a68346720c96e95d7f41a",
-      "size": 12928
+      "sha256": "f65b3e35cd3bc7204f365a6b84c90ca57a30073a5c09c1606218c35301b98161",
+      "size": 16939
     },
     {
       "path": "app.js",
-      "sha256": "917f4b76da1de2ce44ed9fd4943bef6daf7b0a8ad5b5ea7bf44c35c9ce3042dd",
-      "size": 290502
+      "sha256": "aea9c9e3fa10a128557a91ae80c788fb4ebf474c9c5355603321847e219cb711",
+      "size": 292481
     },
     {
       "path": "pcm-worklet.js",
@@ -65,8 +65,23 @@
     },
     {
       "path": "version.json",
-      "sha256": "358921fbfa9c958f183b08e4f015227a46661cfa303a7dbaf95b5a7edae74b82",
+      "sha256": "779b3c2c70509c35011ab12e9a063a0947ca8ed937339d9698d964e3cabaff62",
       "size": 104
+    },
+    {
+      "path": "vendor/maplibre-gl.css",
+      "sha256": "576b085fdd9487a65a19215328c1e086c07ce5bf6da09b666b3806d3d008dae9",
+      "size": 65534
+    },
+    {
+      "path": "vendor/maplibre-gl-csp.js",
+      "sha256": "55557346a86db282433469a8ca1ff0b4889bfc2809547c809c780171bd4553cf",
+      "size": 731469
+    },
+    {
+      "path": "vendor/maplibre-gl-csp-worker.js",
+      "sha256": "86f6a52cae3b4dfb7141480ec8ed66a8cd6b763cd16d48a2dd7342d245094f98",
+      "size": 351603
     },
     {
       "path": "fonts/poppins-400.woff2",
