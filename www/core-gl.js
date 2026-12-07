@@ -465,30 +465,38 @@
       let hitNodes = [];
       let animT = 0, rafId = 0, alive = true;
 
-      const GRAPHIFY_SECTORS = {
-        rules: { lat: 0.45, lon: 0.25, rad: 0.56 },
-        identity: { lat: -0.35, lon: 2.35, rad: 0.54 },
-        people: { lat: 0.48, lon: 1.05, rad: 0.88 },
-        shared: { lat: 0.42, lon: 1.35, rad: 0.90 },
-        goals: { lat: 0.36, lon: 2.85, rad: 0.88 },
-        preferences: { lat: -0.32, lon: 4.15, rad: 0.88 },
-        routines: { lat: -0.36, lon: 5.45, rad: 0.88 },
-        general: { lat: -0.68, lon: 1.75, rad: 0.90 }
+      const ORTHO_POLES = {
+        rules:       { dir: [0,  1,  0], rotY:  0.25, rotX: -0.92 },
+        identity:    { dir: [0,  1,  0], rotY:  0.25, rotX: -0.92 },
+        people:      { dir: [1,  0,  0], rotY: -1.57, rotX:  0.10 },
+        goals:       { dir: [0,  0,  1], rotY:  0.00, rotX:  0.10 },
+        preferences: { dir: [-1, 0,  0], rotY:  1.57, rotX:  0.10 },
+        routines:    { dir: [0,  0, -1], rotY:  3.14, rotX:  0.10 },
+        shared:      { dir: [0, -1,  0], rotY:  0.25, rotX:  0.92 },
+        general:     { dir: [0,  0,  1], rotY:  0.00, rotX:  0.10 }
       };
       function normGraphCat(n) {
-        if (!n) return "general";
+        if (!n) return "preferences";
         if (n.scope === "shared") return "shared";
         const raw = String(n.category || n.type || "").toLowerCase();
-        if (raw.includes("rule")) return "rules";
-        if (raw.includes("ident")) return "identity";
+        if (raw.includes("rule") || raw.includes("ident")) return "rules";
         if (raw.includes("peop") || raw.includes("fam") || raw.includes("part")) return "people";
         if (raw.includes("goal") || raw.includes("proj") || raw.includes("work")) return "goals";
-        if (raw.includes("pref") || raw.includes("style") || raw.includes("like")) return "preferences";
         if (raw.includes("rout") || raw.includes("habit") || raw.includes("sched") || raw.includes("health")) return "routines";
-        return "general";
+        if (raw.includes("pref") || raw.includes("style") || raw.includes("like")) return "preferences";
+        return "preferences";
+      }
+      function tangentBasis(d) {
+        const up = Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+        const u = [up[1] * d[2] - up[2] * d[1], up[2] * d[0] - up[0] * d[2], up[0] * d[1] - up[1] * d[0]];
+        const ul = Math.hypot(u[0], u[1], u[2]) || 1;
+        u[0] /= ul; u[1] /= ul; u[2] /= ul;
+        const v = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]];
+        return { u, v };
       }
       const worldMap = new Map();
       let activeCategoryFilter = "all";
+      let targetRotY = null, targetRotX = null;
       function syncWorldMap(list, forceRebuild) {
         if (forceRebuild) worldMap.clear();
         const buckets = new Map();
@@ -499,20 +507,26 @@
           buckets.get(c).push(n);
         });
         buckets.forEach((items, cat) => {
-          const sec = GRAPHIFY_SECTORS[cat] || GRAPHIFY_SECTORS.general;
+          const pole = ORTHO_POLES[cat] || ORTHO_POLES.preferences;
+          const d = pole.dir;
+          const { u, v } = tangentBasis(d);
           const count = Math.max(1, items.length);
           items.forEach((n, idx) => {
             if (!forceRebuild && worldMap.has(n.id)) return;
-            const ringA = (idx / count) * Math.PI * 2 + seeded(idx, cat.length * 7) * 0.45;
-            const spread = count === 1 ? 0 : (0.14 + Math.min(0.28, (idx % 4) * 0.075));
-            const lat = Math.max(-1.25, Math.min(1.25, sec.lat + Math.sin(ringA) * spread));
-            const lon = sec.lon + Math.cos(ringA) * spread * 1.25;
-            const r = sec.rad + ((idx % 3) - 1) * 0.045;
-            worldMap.set(n.id, [
-              Math.cos(lat) * Math.cos(lon) * r,
-              Math.sin(lat) * r,
-              Math.cos(lat) * Math.sin(lon) * r
-            ]);
+            const ringIdx = idx === 0 ? 0 : (idx <= 6 ? 1 : 2);
+            const localR = ringIdx === 0 ? 0.0 : (ringIdx === 1 ? 0.15 : 0.24);
+            const slotTotal = ringIdx === 1 ? Math.min(6, count - 1) : Math.max(1, count - 7);
+            const slotNum = ringIdx === 1 ? (idx - 1) : (idx - 7);
+            const ang = (slotNum / Math.max(1, slotTotal)) * Math.PI * 2 + (ringIdx === 2 ? 0.45 : 0);
+            const offU = Math.cos(ang) * localR;
+            const offV = Math.sin(ang) * localR;
+            const baseDist = 0.88;
+            const px = d[0] * baseDist + u[0] * offU + v[0] * offV;
+            const py = d[1] * baseDist + u[1] * offU + v[1] * offV;
+            const pz = d[2] * baseDist + u[2] * offU + v[2] * offV;
+            const len = Math.hypot(px, py, pz) || 1;
+            const finalR = cat === "rules" ? 0.80 : 0.90;
+            worldMap.set(n.id, [(px / len) * finalR, (py / len) * finalR, (pz / len) * finalR]);
           });
         });
       }
@@ -531,7 +545,14 @@
           activeCategoryFilter = String(cat || "all").toLowerCase();
           st.selectedId = null;
           st.targetYShift = 0.0;
-          st.pulse = 0.5;
+          st.pulse = 0.55;
+          if (activeCategoryFilter !== "all" && ORTHO_POLES[activeCategoryFilter]) {
+            targetRotY = ORTHO_POLES[activeCategoryFilter].rotY;
+            targetRotX = ORTHO_POLES[activeCategoryFilter].rotX;
+            st.velY = 0; st.velX = 0;
+          } else {
+            targetRotY = null; targetRotX = null;
+          }
         },
         rebuildClusters() {
           syncWorldMap(getNodes(), true);
@@ -577,6 +598,7 @@
         }
         const dx = x - st.lastX, dy = y - st.lastY;
         if (Math.hypot(x - st.downX, y - st.downY) > 6) st.dragMoved = true;
+        targetRotY = null; targetRotX = null;
         st.rotY += dx * 0.0085;
         st.rotX = Math.max(-1.25, Math.min(1.25, st.rotX + dy * 0.0075));
         st.velY = dx * 0.006;
@@ -681,10 +703,18 @@
           const reduced = document.documentElement.getAttribute("data-reduced-motion") === "on";
           animT += reduced ? 0.004 : 0.016;
           if (pointers.size === 0) {
-            st.rotY += reduced ? 0.0005 : st.velY;
-            st.rotX = Math.max(-1.25, Math.min(1.25, st.rotX + st.velX));
-            st.velY += (0.0018 - st.velY) * 0.04;
-            st.velX *= 0.92;
+            if (targetRotY !== null && targetRotX !== null) {
+              let dY = ((targetRotY - st.rotY + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+              let dX = targetRotX - st.rotX;
+              st.rotY += dY * 0.14;
+              st.rotX += dX * 0.14;
+              if (Math.abs(dY) < 0.015 && Math.abs(dX) < 0.015) { targetRotY = null; targetRotX = null; st.velY = 0.0008; }
+            } else {
+              st.rotY += reduced ? 0.0005 : st.velY;
+              st.rotX = Math.max(-1.25, Math.min(1.25, st.rotX + st.velX));
+              st.velY += (0.0018 - st.velY) * 0.04;
+              st.velX *= 0.92;
+            }
           }
           st.zoom += (st.targetZoom - st.zoom) * 0.14;
           st.yShift += (st.targetYShift - st.yShift) * 0.12;
@@ -780,8 +810,9 @@
               const wt = Number(e.weight || 1.0) + sameC;
               scored.push({ id: otherId, wt });
             });
-            scored.sort((a, b) => b.wt - a.wt);
-            scored.slice(0, 5).forEach((item) => focusLinks.add(item.id));
+            const sameOnly = scored.filter((x) => x.wt >= 2.0).sort((a, b) => b.wt - a.wt);
+            const crossOnly = scored.filter((x) => x.wt < 2.0 && x.wt >= 3.0).sort((a, b) => b.wt - a.wt);
+            sameOnly.slice(0, 4).concat(crossOnly.slice(0, 1)).forEach((item) => focusLinks.add(item.id));
             const srcE = projMap.get(st.selectedId);
             if (srcE) {
               focusLinks.forEach((lid) => {

@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   try { ["cali_cached_calendar", "cali_last_greeting", "cali_last_weather", "cali_link_notified_ids"].forEach((k) => localStorage.removeItem(k)); } catch {}
-  const APP_VERSION = "1.7.5";
+  const APP_VERSION = "1.7.6";
   window.CALI_APP_VERSION = APP_VERSION;
   window.CALI_NATIVE_VERSION = "";
   const $ = (id) => document.getElementById(id);
@@ -693,7 +693,7 @@
       '    <div class="sub-txt truncate">' + esc([_partnerAddr, _linkSt.battery_pct !== null ? (_linkSt.battery_pct + "%") : "", typeof _linkSt.minsAgo === "number" ? (_linkSt.minsAgo === 0 ? "Just now" : (_linkSt.minsAgo + "m ago")) : ""].filter(Boolean).join(" • ") || "Connected") + '</div></div>',
       '    <div class="flex gap-1 shrink-0">' + (_hm.showLiveMap !== false ? '<button id="btn-home-map-tog" type="button" class="btn btn-sm">' + (st.homeMapExpanded ? "Hide Map" : "Map") + '</button>' : '') + '<button id="btn-link-open" type="button" class="btn btn-sm btn-soft">Open</button></div>',
       '  </div>',
-      (_showMiniMap ? '<div class="mini-map-box"><canvas id="home-mini-map" style="width:100%;height:100%;display:block;"></canvas><div class="map-float-pill">' + esc(_myTrip ? ("To " + _myTrip.destination + (_myTrip.etaMin ? (" • " + _myTrip.etaMin + "m") : "")) : (_pTrip ? (_linkSt.partnerName + " -> " + _pTrip.destination) : "Live Encrypted Map")) + '</div><button id="btn-home-nav" type="button" class="btn btn-sm btn-primary map-float-btn" style="min-height:28px;padding:0 10px;">Navigate</button></div>' : ''),
+      (_showMiniMap ? '<div class="mini-map-box"><canvas id="home-mini-map" style="width:100%;height:100%;display:block;"></canvas><div class="map-float-pill">' + esc(_myTrip ? ("To " + _myTrip.destination + (_myTrip.etaMin ? (" • " + _myTrip.etaMin + "m") : "")) : (_pTrip ? (_linkSt.partnerName + " -> " + _pTrip.destination) : "Live Encrypted Map")) + '</div><div class="map-float-btn flex gap-1"><button id="btn-home-map-fs" type="button" class="btn btn-sm" style="min-height:28px;padding:0 9px;background:rgba(10,10,16,0.82);color:#FFF;border:1px solid rgba(255,255,255,0.16);">Full</button><button id="btn-home-nav" type="button" class="btn btn-sm btn-primary" style="min-height:28px;padding:0 10px;">Navigate</button></div></div>' : ''),
       (_sosActive ? '<div class="card-sm flex items-center justify-between gap-2" style="border-color:var(--danger);background:rgba(251,113,133,0.18);"><span style="font-size:0.78rem;font-weight:600;color:var(--danger);">Emergency SOS Active</span><button id="btn-link-stop-sos" type="button" class="btn btn-sm btn-danger shrink-0">End Emergency SOS</button></div>' : ''),
       (_unreadMsg ? '<div class="card-sm stack" style="gap:6px;"><div class="text-acc" style="font-size:0.7rem;font-weight:600;">' + (_msgKind === "emergency" ? "EMERGENCY ALERT from " : "From ") + esc(_unreadMsg.from) + '</div><div style="font-size:0.82rem;">' + esc(_unreadMsg.text) + '</div>' + _msgCtaHtml + '</div>' : ''),
       '  <form id="home-link-msg-form" class="flex gap-15"><input id="home-link-msg-inp" class="inp inp-sm flex-1" placeholder="Quick note to ' + esc(_linkSt.partnerName) + '..." autocomplete="off" /><button type="submit" class="btn btn-sm btn-primary shrink-0">Send</button></form>',
@@ -725,6 +725,21 @@
       '    </section>',
       resHtml,
       '  </div>',
+            (_hm.showMediaStrip !== false ? '<section class="home-recess flex items-center justify-between gap-2"><div class="flex items-center gap-2 flex-1" style="min-width:0;"><svg class="ic ic-xs shrink-0" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><div class="flex-1 truncate" style="font-size:0.78rem;font-weight:500;">' + esc((st.telemetry && st.telemetry.mediaTitle) || "Media Controller") + '</div></div><div class="flex gap-1 shrink-0"><button id="btn-hm-prev" type="button" class="btn btn-sm" style="min-height:28px;padding:0 8px;">Prev</button><button id="btn-hm-play" type="button" class="btn btn-sm btn-primary" style="min-height:28px;padding:0 10px;">Play/Pause</button><button id="btn-hm-next" type="button" class="btn btn-sm" style="min-height:28px;padding:0 8px;">Next</button></div></section>' : ''),
+      (_hm.showLivePulse === true ? (() => {
+        const _hs = window.CaliBrain && window.CaliBrain.getHealthSummary ? window.CaliBrain.getHealthSummary() : { hasData: false, latest: null };
+        const _hl = _hs && _hs.latest;
+        const _auto0 = (b.workspace && Array.isArray(b.workspace.automations)) ? b.workspace.automations.find((x) => x && x.enabled) : null;
+        const _ev0 = Array.isArray(st.calEvents) && st.calEvents[0];
+        const _th0 = (b.workspace && Array.isArray(b.workspace.chats)) ? b.workspace.chats[0] : null;
+        return '<div class="home-sec-kicker">Live Pulse</div><section class="bento-2x2">' +
+          '<button id="btn-bento-vitals" type="button" class="bento-tile"><div class="flex justify-between items-center"><span class="sub-txt" style="font-size:0.68rem;">Live Pulse</span><svg class="ic ic-xs text-acc" viewBox="0 0 24 24"><path d="M20.4 4.6a5.5 5.5 0 0 0-7.8 0L12 5.2l-.6-.6a5.5 5.5 0 0 0-7.8 7.8l.6.6L12 20.8l7.8-7.8.6-.6a5.5 5.5 0 0 0 0-7.8z"/></svg></div><div style="font-size:1.02rem;font-weight:600;">' + (_hl && _hl.hr !== null ? (_hl.hr + ' bpm') : 'Scan Pulse') + '</div><div class="sub-txt truncate" style="font-size:0.68rem;">' + (_hl ? ([_hl.spo2 !== null ? (_hl.spo2 + '% SpO2') : '', _hl.sleepMin !== null ? ((_hl.sleepMin / 60).toFixed(1) + 'h sleep') : ''].filter(Boolean).join(' • ') || 'Tap to scan or view') : 'Camera PPG &amp; Band 9') + '</div></button>' +
+          '<button id="btn-bento-auto" type="button" class="bento-tile"><div class="flex justify-between items-center"><span class="sub-txt" style="font-size:0.68rem;">Hourly Tracker</span><svg class="ic ic-xs text-acc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg></div><div class="truncate" style="font-size:0.82rem;font-weight:600;">' + esc(_auto0 ? _auto0.name : 'Set Tracker') + '</div><div class="sub-txt truncate" style="font-size:0.68rem;">' + esc(_auto0 && _auto0.lastSummary ? _auto0.lastSummary : 'No active sweep yet') + '</div></button>' +
+          '<button id="btn-bento-brief" type="button" class="bento-tile"><div class="flex justify-between items-center"><span class="sub-txt" style="font-size:0.68rem;">Next Up</span><svg class="ic ic-xs text-acc" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></div><div class="truncate" style="font-size:0.82rem;font-weight:600;">' + esc(_ev0 ? _ev0.title : 'Schedule Clear') + '</div><div class="sub-txt truncate" style="font-size:0.68rem;">' + esc(st.weather ? (st.weather.temp + 'C ' + st.weather.status) : 'Check forecast') + '</div></button>' +
+          '<button id="btn-bento-resume" type="button" class="bento-tile"><div class="flex justify-between items-center"><span class="sub-txt" style="font-size:0.68rem;">Jump Back In</span><svg class="ic ic-xs text-acc" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H8l-4 3V6a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z"/></svg></div><div class="truncate" style="font-size:0.82rem;font-weight:600;">' + esc(_th0 ? _th0.title : 'Start Chat') + '</div><div class="sub-txt truncate" style="font-size:0.68rem;">Resume conversation</div></button>' +
+          '</section>';
+      })() : ''),
+      (_hm.showQuickDock !== false ? '<section class="quick-dock-4"><button id="btn-qd-cam" type="button" class="quick-dock-btn"><svg class="ic ic-xs" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg><span>Camera</span></button><button id="btn-qd-ppg" type="button" class="quick-dock-btn"><svg class="ic ic-xs" viewBox="0 0 24 24"><path d="M20.4 4.6a5.5 5.5 0 0 0-7.8 0L12 5.2l-.6-.6a5.5 5.5 0 0 0-7.8 7.8l.6.6L12 20.8l7.8-7.8.6-.6a5.5 5.5 0 0 0 0-7.8z"/></svg><span>Pulse</span></button><button id="btn-qd-map" type="button" class="quick-dock-btn"><svg class="ic ic-xs" viewBox="0 0 24 24"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/></svg><span>Live Map</span></button><button id="btn-qd-lan" type="button" class="quick-dock-btn"><svg class="ic ic-xs" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>Devices</span></button></section>' : ''),
       '</div>'
     ].join("");
   }
@@ -904,7 +919,7 @@
         '<div class="card stack"><div class="s-title">Voice &amp; Privacy Shields</div><div class="flex justify-between items-center"><div><div style="font-size:0.82rem;font-weight:500;">Ambient Whisper Mode</div><div class="sub-txt">Lowers playback volume when you whisper</div></div><button id="btn-tog-whisper" type="button" class="btn btn-sm ' + (p.whisperMode !== false ? "btn-primary" : "") + '">' + (p.whisperMode !== false ? "On" : "Off") + '</button></div><div class="flex justify-between items-center"><div><div style="font-size:0.82rem;font-weight:500;">In-App &quot;Hey Cali&quot; Wake</div><div class="sub-txt">Hands-free voice trigger while Cali is open</div></div><button id="btn-tog-wake" type="button" class="btn btn-sm ' + (p.wakeWordEnabled ? "btn-primary" : "") + '">' + (p.wakeWordEnabled ? "On" : "Off") + '</button></div><div class="flex justify-between items-center"><div><div style="font-size:0.82rem;font-weight:500;">Outbound Secret Shield</div><div class="sub-txt">Masks API keys, OTPs &amp; cards before cloud AI</div></div><button id="btn-tog-redact" type="button" class="btn btn-sm ' + (p.redactionShield !== false ? "btn-primary" : "") + '">' + (p.redactionShield !== false ? "On" : "Off") + '</button></div><button id="btn-enter-guest" type="button" class="btn btn-sm btn-soft w-full">Enter 1-Tap Guest Mode</button></div>',
         '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Cloud Sync (Android &harr; iPhone)</div><div class="sub-txt">Syncs your encrypted backup across devices</div></div></div><input id="gs-tok" type="text" autocomplete="off" data-1p-ignore="true" class="inp inp-sm secret-masked" value="' + esc((b.keys.gistSync && b.keys.gistSync.token) || "") + '" placeholder="Cloud Sync Token" /><input id="gs-id" class="inp inp-sm" value="' + esc((b.keys.gistSync && b.keys.gistSync.gistId) || "") + '" placeholder="Sync Slot ID (auto-filled after first upload)" /><div class="grid-2"><button id="btn-gist-push" type="button" class="btn btn-sm btn-primary">Upload Sync</button><button id="btn-gist-pull" type="button" class="btn btn-sm btn-soft">Pull Sync</button></div></div>',
         '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Private Backup</div><div class="sub-txt">Encrypted locally on your device</div></div><span class="pill pill-ok">Protected</span></div><div class="grid-2"><label class="btn btn-primary">Restore Backup<input id="inp-v-import" type="file" accept=".json" class="hidden" /></label><button id="btn-v-export" type="button" class="btn">Save Backup</button></div><div class="grid-2"><label class="btn btn-sm">Compare Backup<input id="inp-v-diff" type="file" accept=".json" class="hidden" /></label><button id="btn-v-rot" type="button" class="btn btn-sm">Change Passcode</button></div></div>',
-        '<div class="card stack">' + (!isPwa ? '<div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '<div class="sub-txt">Tip: Save your passcode in Passwords for 1-tap Face ID unlock.</div>') + (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:0.75rem;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : '') + '<div class="grid-2" style="padding-top:6px;"><button id="btn-hb-now" type="button" class="btn btn-sm btn-soft">Run Heartbeat Check</button><button id="btn-diag-copy" type="button" class="btn btn-sm">Copy Diagnostics</button></div><div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div>' + (!isPwa ? '<div class="stack" style="gap:4px;padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">In-App Update Server URL</span><div class="flex gap-15"><input id="inp-ota-url" class="inp inp-sm flex-1" value="' + esc((p.otaBaseUrl) || "") + '" placeholder="https://update-server" /><button id="btn-save-ota-url" type="button" class="btn btn-sm shrink-0">Save</button></div><span class="sub-txt" style="margin-top:6px;">Release Source (owner/repo)</span><div class="flex gap-15"><input id="inp-rel-repo" class="inp inp-sm flex-1" value="' + esc((p.releaseRepo) || "") + '" placeholder="owner/repo (auto-detected)" /><button id="btn-save-rel-repo" type="button" class="btn btn-sm shrink-0">Save</button></div></div>' : '') + '<div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.7.5 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div></div>'
+        '<div class="card stack">' + (!isPwa ? '<div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '<div class="sub-txt">Tip: Save your passcode in Passwords for 1-tap Face ID unlock.</div>') + (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:0.75rem;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : '') + '<div class="grid-2" style="padding-top:6px;"><button id="btn-hb-now" type="button" class="btn btn-sm btn-soft">Run Heartbeat Check</button><button id="btn-diag-copy" type="button" class="btn btn-sm">Copy Diagnostics</button></div><div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div>' + (!isPwa ? '<div class="stack" style="gap:4px;padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">In-App Update Server URL</span><div class="flex gap-15"><input id="inp-ota-url" class="inp inp-sm flex-1" value="' + esc((p.otaBaseUrl) || "") + '" placeholder="https://update-server" /><button id="btn-save-ota-url" type="button" class="btn btn-sm shrink-0">Save</button></div><span class="sub-txt" style="margin-top:6px;">Release Source (owner/repo)</span><div class="flex gap-15"><input id="inp-rel-repo" class="inp inp-sm flex-1" value="' + esc((p.releaseRepo) || "") + '" placeholder="owner/repo (auto-detected)" /><button id="btn-save-rel-repo" type="button" class="btn btn-sm shrink-0">Save</button></div></div>' : '') + '<div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.7.6 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div></div>'
       ].join("");
     }
     const setTabs = isPwa ? [["look", "Look"], ["ai", "AI"], ["privacy", "Privacy"]] : [["look", "Look"], ["ai", "AI"], ["devices", "Devices"], ["privacy", "Privacy"]];
@@ -948,6 +963,26 @@
   function startCoreCanvas(b) {
     if (coreRafId) { cancelAnimationFrame(coreRafId); coreRafId = null; }
     const cvs = $("jarvis-core-canvas"); if (!cvs) return;
+    const bindCoreCategoryChips = () => {
+      const bar = document.querySelector(".core-cat-bar");
+      if (!bar) return;
+      bar.onpointerdown = (e) => e.stopPropagation();
+      bar.ontouchstart = (e) => e.stopPropagation();
+      bar.querySelectorAll("[data-core-cat]").forEach((btn) => {
+        btn.onpointerdown = (e) => e.stopPropagation();
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          bar.querySelectorAll("[data-core-cat]").forEach((x) => x.classList.remove("active"));
+          btn.classList.add("active");
+          const cat = btn.getAttribute("data-core-cat") || "all";
+          closeCoreNodeBottomSheet();
+          if (window.CaliHarmonicCore && window.CaliHarmonicCore.setCategoryFilter) {
+            window.CaliHarmonicCore.setCategoryFilter(cat);
+          }
+        };
+      });
+    };
+    bindCoreCategoryChips();
     if (window.CaliHarmonicCore && window.CaliHarmonicCore.mount) {
       const mounted = window.CaliHarmonicCore.mount({
         container: cvs.parentElement,
@@ -1171,6 +1206,7 @@
       if (!hero) return;
       const q = (id) => hero.querySelector("#" + id);
       if (q("btn-home-map-tog")) q("btn-home-map-tog").onclick = () => { st.homeMapExpanded = !st.homeMapExpanded; updateHomeLinkCardPartial(); };
+      if (q("btn-home-map-fs")) q("btn-home-map-fs").onclick = openFullScreenMap;
       if (q("btn-home-nav")) q("btn-home-nav").onclick = () => openCaliLinkSheet("map");
       if (q("home-link-msg-form")) q("home-link-msg-form").onsubmit = async (e) => { e.preventDefault(); const inp = q("home-link-msg-inp"); const v = (inp && inp.value || "").trim(); if (!v) return; inp.value = ""; try { await window.CaliLink.sendMessage(v); toast("Encrypted note sent"); } catch (err) { toast(err.message); } };
       if (q("btn-link-open")) q("btn-link-open").onclick = () => openCaliLinkSheet("overview");
@@ -1195,7 +1231,9 @@
           partnerPos: (_ls && Number.isFinite(_ls.lat)) ? { lat: _ls.lat, lon: _ls.lon, label: _ls.partnerName } : null,
           partnerSos: Boolean(_ls && _ls.state === "sos"),
           myTrip: b.workspace.cali_link && b.workspace.cali_link.activeTrip,
-          partnerTrip: _ls && _ls.trip
+          partnerTrip: _ls && _ls.trip,
+        homeGeofence: b.workspace.cali_link && b.workspace.cali_link.homeGeofence,
+        workGeofence: b.workspace.cali_link && b.workspace.cali_link.workGeofence
         });
       }
     }
@@ -1308,6 +1346,7 @@
     if ($("btn-home-health")) $("btn-home-health").addEventListener("click", openHealthSheet);
     if ($("btn-hl-alert-open")) $("btn-hl-alert-open").addEventListener("click", openHealthSheet);
     if ($("btn-home-map-tog")) $("btn-home-map-tog").addEventListener("click", () => { st.homeMapExpanded = !st.homeMapExpanded; updateHomeLinkCardPartial(); });
+    if ($("btn-home-map-fs")) $("btn-home-map-fs").addEventListener("click", openFullScreenMap);
     if ($("btn-home-nav")) $("btn-home-nav").addEventListener("click", () => openCaliLinkSheet("map"));
     if ($("home-mini-map") && window.CaliLiveMap && window.CaliLink && window.CaliLink.isPaired()) {
       const _ls = window.CaliLink.getPartnerStatusSummary();
@@ -1319,7 +1358,9 @@
         partnerPos: (_ls && Number.isFinite(_ls.lat)) ? { lat: _ls.lat, lon: _ls.lon, label: _ls.partnerName } : null,
         partnerSos: Boolean(_ls && _ls.state === "sos"),
         myTrip: b.workspace.cali_link && b.workspace.cali_link.activeTrip,
-        partnerTrip: _ls && _ls.trip
+        partnerTrip: _ls && _ls.trip,
+        homeGeofence: b.workspace.cali_link && b.workspace.cali_link.homeGeofence,
+        workGeofence: b.workspace.cali_link && b.workspace.cali_link.workGeofence
       });
     }
     if ($("btn-lmsg-map")) $("btn-lmsg-map").addEventListener("click", () => openCaliLinkSheet("map"));
@@ -1335,7 +1376,7 @@
     if ($("btn-bento-resume")) $("btn-bento-resume").addEventListener("click", openChat);
     if ($("btn-qd-cam")) $("btn-qd-cam").addEventListener("click", () => openSightHud("guide"));
     if ($("btn-qd-ppg")) $("btn-qd-ppg").addEventListener("click", openPulseScannerSheet);
-    if ($("btn-qd-map")) $("btn-qd-map").addEventListener("click", () => openCaliLinkSheet("map"));
+    if ($("btn-qd-map")) $("btn-qd-map").addEventListener("click", openFullScreenMap);
     if ($("btn-qd-lan")) $("btn-qd-lan").addEventListener("click", () => { st.pillar = "settings"; st.setTab = "devices"; render(); });
     if ($("home-link-msg-form")) $("home-link-msg-form").addEventListener("submit", async (e) => { e.preventDefault(); const inp = $("home-link-msg-inp"); const v = (inp && inp.value || "").trim(); if (!v) return; inp.value = ""; try { await window.CaliLink.sendMessage(v); toast("Encrypted note sent"); } catch (err) { toast(err.message); } });
     if ($("btn-link-open")) $("btn-link-open").addEventListener("click", () => openCaliLinkSheet("overview"));
@@ -1882,6 +1923,140 @@
     draw();
   }
 
+  let _fsMapCtrl = null;
+  function closeFullScreenMap() {
+    const ov = $("overlay-livemap");
+    if (ov) ov.classList.add("hidden");
+    if (_fsMapCtrl) { try { _fsMapCtrl.destroy(); } catch {} _fsMapCtrl = null; }
+  }
+
+  function openFullScreenMap() {
+    const b = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    if (!b || !window.CaliLiveMap) return toast("Map unavailable");
+    const ov = $("overlay-livemap");
+    const cvs = $("fs-map-canvas");
+    if (!ov || !cvs) return;
+    ov.classList.remove("hidden");
+    if (_fsMapCtrl) { try { _fsMapCtrl.destroy(); } catch {} _fsMapCtrl = null; }
+
+    const getMapData = () => {
+      const lc = (b.workspace && b.workspace.cali_link) || {};
+      const curL = b.profile && b.profile.location;
+      const curS = window.CaliLink && window.CaliLink.isPaired() ? window.CaliLink.getPartnerStatusSummary() : null;
+      const curP = getPalette();
+      return {
+        isLight: Boolean(curP.light),
+        pri: curP.pri,
+        myPos: (curL && Number.isFinite(Number(curL.lat))) ? { lat: Number(curL.lat), lon: Number(curL.lon), label: "Me" } : null,
+        partnerPos: (curS && Number.isFinite(curS.lat)) ? { lat: curS.lat, lon: curS.lon, label: curS.partnerName } : null,
+        partnerSos: Boolean(curS && curS.state === "sos"),
+        myTrip: lc.activeTrip || null,
+        partnerTrip: curS && curS.trip,
+        homeGeofence: lc.homeGeofence || "",
+        workGeofence: lc.workGeofence || ""
+      };
+    };
+
+    const drawBottom = () => {
+      const lc = (b.workspace && b.workspace.cali_link) || {};
+      const curL = b.profile && b.profile.location;
+      const curS = window.CaliLink && window.CaliLink.isPaired() ? window.CaliLink.getPartnerStatusSummary() : null;
+      const homeZ = window.CaliLiveMap.parseGeofence(lc.homeGeofence);
+      const workZ = window.CaliLiveMap.parseGeofence(lc.workGeofence);
+      const pill = $("fsmap-status-pill");
+      if (pill) {
+        pill.textContent = curS && curS.paired
+          ? (curS.partnerName + ": " + curS.label + (curS.battery_pct !== null ? (" • " + curS.battery_pct + "%") : ""))
+          : ((curL && (curL.full_address || curL.exact_address || curL.label)) || "Live Encrypted Map");
+      }
+      if ($("fsmap-pt")) $("fsmap-pt").textContent = (curS && curS.partnerName) ? curS.partnerName : "Partner";
+
+      const myT = lc.activeTrip;
+      const bot = $("fs-map-bottom");
+      if (!bot) return;
+      bot.innerHTML = [
+        '<div class="flex gap-15">',
+        '  <button id="fsm-home-chip" type="button" class="btn btn-sm flex-1 ' + (homeZ ? 'btn-soft' : '') + '">' + (homeZ ? 'Home' : 'Set Home Here') + '</button>',
+        '  <button id="fsm-work-chip" type="button" class="btn btn-sm flex-1 ' + (workZ ? 'btn-soft' : '') + '">' + (workZ ? 'Work' : 'Set Work Here') + '</button>',
+        (homeZ && !myT ? '  <button id="fsm-nav-home" type="button" class="btn btn-sm btn-primary shrink-0">Go Home</button>' : ''),
+        (workZ && !myT ? '  <button id="fsm-nav-work" type="button" class="btn btn-sm btn-primary shrink-0">Go Work</button>' : ''),
+        '</div>',
+        myT
+          ? '<div class="stack" style="gap:6px;"><div class="text-acc" style="font-size:0.74rem;font-weight:600;">Active Trip -> ' + esc(myT.destination) + (myT.etaMin ? (' • ' + myT.etaMin + ' min') : '') + '</div><div class="grid-2"><button id="fsm-ext-nav" type="button" class="btn btn-sm btn-soft">Open in Maps</button><button id="fsm-end-trip" type="button" class="btn btn-sm btn-danger">End Trip</button></div></div>'
+          : '<div class="stack" style="gap:6px;"><input id="fsm-dest" class="inp inp-sm" placeholder="Navigate &amp; share destination..." /><div class="grid-2"><button id="fsm-drive" type="button" class="btn btn-sm btn-primary">Drive &amp; Share</button><button id="fsm-commute" type="button" class="btn btn-sm btn-soft">Commute &amp; Share</button></div></div>'
+      ].join("");
+
+      if ($("fsm-home-chip")) $("fsm-home-chip").onclick = async () => {
+        if (homeZ) { if (_fsMapCtrl) _fsMapCtrl.focus(homeZ.lat, homeZ.lon, 16.5); return; }
+        const r = await window.CaliBrain.getNativeLocation(b, true);
+        if (r && r.ok && r.location) {
+          b.workspace.cali_link.homeGeofence = r.location.lat + "," + r.location.lon + ",220";
+          await window.CaliVault.seal();
+          if (window.CaliLink && window.CaliLink.syncNativeBackgroundWorker) window.CaliLink.syncNativeBackgroundWorker().catch(() => {});
+          toast("Home location saved on map");
+          if (_fsMapCtrl) _fsMapCtrl.redraw();
+          drawBottom();
+        } else toast("Enable GPS to save Home");
+      };
+      if ($("fsm-work-chip")) $("fsm-work-chip").onclick = async () => {
+        if (workZ) { if (_fsMapCtrl) _fsMapCtrl.focus(workZ.lat, workZ.lon, 16.5); return; }
+        const r = await window.CaliBrain.getNativeLocation(b, true);
+        if (r && r.ok && r.location) {
+          b.workspace.cali_link.workGeofence = r.location.lat + "," + r.location.lon + ",220";
+          await window.CaliVault.seal();
+          if (window.CaliLink && window.CaliLink.syncNativeBackgroundWorker) window.CaliLink.syncNativeBackgroundWorker().catch(() => {});
+          toast("Work location saved on map");
+          if (_fsMapCtrl) _fsMapCtrl.redraw();
+          drawBottom();
+        } else toast("Enable GPS to save Work");
+      };
+      const startCoordsTrip = async (label, zone) => {
+        if (!zone) return;
+        toast("Routing to " + label + "...");
+        try {
+          const curLoc = b.profile && b.profile.location;
+          let rt = { ok: false, distanceKm: null, etaMin: null, coords: [] };
+          if (curLoc && Number.isFinite(Number(curLoc.lat))) {
+            rt = await window.CaliBrain.computeRouteOsrm(Number(curLoc.lat), Number(curLoc.lon), zone.lat, zone.lon, "drive");
+          }
+          await window.CaliLink.startSharedTrip({ destination: label, destLat: zone.lat, destLon: zone.lon, mode: "drive", distanceKm: rt.distanceKm, etaMin: rt.etaMin, routeCoords: rt.coords });
+          toast("Shared trip to " + label);
+          if (_fsMapCtrl) { _fsMapCtrl.redraw(); _fsMapCtrl.fitAll(); }
+          drawBottom();
+        } catch (err) { toast(err.message); }
+      };
+      if ($("fsm-nav-home")) $("fsm-nav-home").onclick = () => startCoordsTrip("Home", homeZ);
+      if ($("fsm-nav-work")) $("fsm-nav-work").onclick = () => startCoordsTrip("Work", workZ);
+      const startDest = async (mode) => {
+        const d = ($("fsm-dest") && $("fsm-dest").value || "").trim();
+        if (!d) return toast("Enter a destination");
+        toast("Plotting route & sharing...");
+        try {
+          await window.CaliBrain.planAndShareTrip({ destination: d, mode });
+          toast("Trip shared!");
+          if (_fsMapCtrl) { _fsMapCtrl.redraw(); _fsMapCtrl.fitAll(); }
+          drawBottom();
+        } catch (err) { toast(err.message); }
+      };
+      if ($("fsm-drive")) $("fsm-drive").onclick = () => startDest("drive");
+      if ($("fsm-commute")) $("fsm-commute").onclick = () => startDest("commute");
+      if ($("fsm-end-trip")) $("fsm-end-trip").onclick = async () => { await window.CaliLink.endSharedTrip(true); toast("Trip ended"); if (_fsMapCtrl) _fsMapCtrl.redraw(); drawBottom(); };
+      if ($("fsm-ext-nav")) $("fsm-ext-nav").onclick = () => { if (myT && Number.isFinite(myT.destLat)) window.CaliBrain.openUrlNative("https://www.google.com/maps/dir/?api=1&destination=" + myT.destLat + "," + myT.destLon + "&travelmode=" + (myT.mode === "commute" ? "transit" : "driving")); };
+    };
+
+    _fsMapCtrl = window.CaliLiveMap.mountInteractive(cvs, getMapData);
+    setTimeout(() => { if (_fsMapCtrl && _fsMapCtrl.resize) _fsMapCtrl.resize(); }, 80);
+    drawBottom();
+
+    if ($("btn-fsmap-close")) $("btn-fsmap-close").onclick = closeFullScreenMap;
+    if ($("fsmap-zi")) $("fsmap-zi").onclick = () => _fsMapCtrl && _fsMapCtrl.zoomIn();
+    if ($("fsmap-zo")) $("fsmap-zo").onclick = () => _fsMapCtrl && _fsMapCtrl.zoomOut();
+    if ($("fsmap-both")) $("fsmap-both").onclick = () => _fsMapCtrl && _fsMapCtrl.fitAll();
+    if ($("fsmap-me")) $("fsmap-me").onclick = () => { const l = b.profile && b.profile.location; if (l && _fsMapCtrl) _fsMapCtrl.focus(Number(l.lat), Number(l.lon), 16.5); };
+    if ($("fsmap-pt")) $("fsmap-pt").onclick = () => { const s = window.CaliLink && window.CaliLink.isPaired() ? window.CaliLink.getPartnerStatusSummary() : null; if (s && Number.isFinite(s.lat) && _fsMapCtrl) _fsMapCtrl.focus(s.lat, s.lon, 16.5); };
+    if ($("fsmap-3d")) $("fsmap-3d").onclick = () => { const on = _fsMapCtrl && _fsMapCtrl.toggle3D && _fsMapCtrl.toggle3D(); $("fsmap-3d").classList.toggle("btn-primary", Boolean(on)); };
+  }
+
   function openCaliLinkSheet(initialTab) {
     const b = window.CaliVault.getBrain(); if (!b || !window.CaliLink) return;
     let activeTab = initialTab || "overview";
@@ -1924,7 +2099,7 @@
           const _pT = stInfo && stInfo.trip;
           contentHtml = tabsBar + [
             '<div class="card stack" style="gap:8px;">',
-            '  <div class="flex items-center justify-between gap-2"><div class="s-title">Live Encrypted Map</div><div class="flex gap-1"><button id="cl-map-me" type="button" class="btn btn-sm" style="min-height:26px;padding:0 8px;">Me</button><button id="cl-map-pt" type="button" class="btn btn-sm" style="min-height:26px;padding:0 8px;">' + esc(stInfo.partnerName) + '</button><button id="cl-map-fit" type="button" class="btn btn-sm btn-soft" style="min-height:26px;padding:0 8px;">Both</button><button id="cl-map-3d" type="button" class="btn btn-sm" style="min-height:26px;padding:0 8px;">3D</button></div></div>',
+            '  <div class="flex items-center justify-between gap-2"><div class="s-title">Live Encrypted Map</div><div class="flex gap-1"><button id="cl-map-me" type="button" class="btn btn-sm" style="min-height:26px;padding:0 8px;">Me</button><button id="cl-map-pt" type="button" class="btn btn-sm" style="min-height:26px;padding:0 8px;">' + esc(stInfo.partnerName) + '</button><button id="cl-map-fit" type="button" class="btn btn-sm btn-soft" style="min-height:26px;padding:0 8px;">Both</button><button id="cl-map-3d" type="button" class="btn btn-sm" style="min-height:26px;padding:0 8px;">3D</button><button id="cl-map-fs" type="button" class="btn btn-sm btn-primary" style="min-height:26px;padding:0 8px;">Full</button></div></div>',
             '  <div class="full-map-box"><canvas id="cl-full-map" style="width:100%;height:100%;display:block;"></canvas><div style="position:absolute;bottom:8px;right:8px;display:flex;flex-direction:column;gap:4px;"><button id="cl-map-zi" type="button" class="btn btn-sm" style="min-height:30px;width:30px;padding:0;">+</button><button id="cl-map-zo" type="button" class="btn btn-sm" style="min-height:30px;width:30px;padding:0;">&minus;</button></div></div>',
             '  <div class="sub-txt" style="font-size:0.72rem;"><strong>You:</strong> ' + esc((_loc && (_loc.full_address || _loc.exact_address || _loc.label)) || "Locating...") + '</div>',
             '  <div class="sub-txt" style="font-size:0.72rem;"><strong>' + esc(stInfo.partnerName) + ':</strong> ' + esc(stInfo.exact_address || stInfo.place || stInfo.label) + (stInfo.battery_pct !== null ? (" • " + stInfo.battery_pct + "%") : "") + '</div>',
@@ -2012,12 +2187,15 @@
             partnerPos: (curS && Number.isFinite(curS.lat)) ? { lat: curS.lat, lon: curS.lon, label: curS.partnerName } : null,
             partnerSos: Boolean(curS && curS.state === "sos"),
             myTrip: b.workspace.cali_link && b.workspace.cali_link.activeTrip,
-            partnerTrip: curS && curS.trip
+            partnerTrip: curS && curS.trip,
+            homeGeofence: b.workspace.cali_link && b.workspace.cali_link.homeGeofence,
+            workGeofence: b.workspace.cali_link && b.workspace.cali_link.workGeofence
           };
         });
         if ($("cl-map-zi")) $("cl-map-zi").onclick = () => window.__caliMapCtrl.zoomIn();
         if ($("cl-map-zo")) $("cl-map-zo").onclick = () => window.__caliMapCtrl.zoomOut();
         if ($("cl-map-fit")) $("cl-map-fit").onclick = () => window.__caliMapCtrl.fitAll();
+        if ($("cl-map-fs")) $("cl-map-fs").onclick = () => { closeDetail(); openFullScreenMap(); };
         if ($("cl-map-3d")) $("cl-map-3d").onclick = () => { const on = window.__caliMapCtrl.toggle3D && window.__caliMapCtrl.toggle3D(); $("cl-map-3d").classList.toggle("btn-primary", Boolean(on)); };
         if ($("cl-map-me")) $("cl-map-me").onclick = () => { const l = b.profile && b.profile.location; if (l) window.__caliMapCtrl.focus(Number(l.lat), Number(l.lon), 16); };
         if ($("cl-map-pt")) $("cl-map-pt").onclick = () => { const s = window.CaliLink.getPartnerStatusSummary(); if (s && Number.isFinite(s.lat)) window.__caliMapCtrl.focus(s.lat, s.lon, 16); };

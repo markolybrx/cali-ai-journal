@@ -17,6 +17,24 @@
 </head>
 <body>
   <div id="pwa-dim-veil" aria-hidden="true"></div>
+  <div id="overlay-livemap" class="overlay hidden" style="z-index:68;padding:0;overflow:hidden;">
+      <canvas id="fs-map-canvas" style="position:absolute;inset:0;width:100%;height:100%;display:block;"></canvas>
+      <div class="fs-map-top">
+        <button id="btn-fsmap-close" type="button" class="btn btn-icon fs-glass-btn" aria-label="Close Full Map"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <div id="fsmap-status-pill" class="fs-glass-pill truncate flex-1">Live Encrypted Map</div>
+        <div class="flex gap-1 shrink-0">
+          <button id="fsmap-me" type="button" class="btn btn-sm fs-glass-btn">Me</button>
+          <button id="fsmap-pt" type="button" class="btn btn-sm fs-glass-btn">Partner</button>
+          <button id="fsmap-both" type="button" class="btn btn-sm fs-glass-btn">Both</button>
+          <button id="fsmap-3d" type="button" class="btn btn-sm fs-glass-btn">3D</button>
+        </div>
+      </div>
+      <div class="fs-map-zoom">
+        <button id="fsmap-zi" type="button" class="btn btn-icon fs-glass-btn" aria-label="Zoom In">+</button>
+        <button id="fsmap-zo" type="button" class="btn btn-icon fs-glass-btn" aria-label="Zoom Out">&minus;</button>
+      </div>
+      <div id="fs-map-bottom" class="fs-map-bottom"></div>
+    </div>
   <div id="toast-root" role="status" aria-live="polite" aria-atomic="false"></div>
   <div id="app-shell">
 

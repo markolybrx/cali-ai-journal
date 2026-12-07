@@ -1327,3 +1327,81 @@ body[data-light-theme="true"] .core-cat-chip:not(.active) {
   color: #3F3F46;
 }
 .maplibregl-ctrl-attrib, .maplibregl-ctrl-logo { display: none !important; }
+.core-cat-bar {
+  position: absolute !important;
+  top: 52px !important;
+  left: 10px !important;
+  right: 10px !important;
+  z-index: 35 !important;
+  pointer-events: auto !important;
+  touch-action: pan-x !important;
+}
+.core-cat-chip {
+  pointer-events: auto !important;
+  position: relative;
+  z-index: 36;
+}
+.fs-map-top {
+  position: absolute;
+  top: calc(var(--safe-top, env(safe-area-inset-top, 0px)) + 10px);
+  left: 12px;
+  right: 12px;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fs-glass-btn {
+  background: rgba(12, 12, 20, 0.84) !important;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  color: #FFFFFF !important;
+}
+.fs-glass-pill {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  background: rgba(12, 12, 20, 0.84);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+.fs-map-zoom {
+  position: absolute;
+  right: 12px;
+  bottom: 224px;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.fs-map-bottom {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--safe-bot, env(safe-area-inset-bottom, 0px)) + 12px);
+  z-index: 12;
+  border-radius: 22px;
+  padding: 12px;
+  background: rgba(12, 12, 20, 0.90);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #FFFFFF;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+body[data-light-theme="true"] .fs-glass-btn,
+body[data-light-theme="true"] .fs-glass-pill,
+body[data-light-theme="true"] .fs-map-bottom {
+  background: rgba(255, 255, 255, 0.92) !important;
+  border-color: rgba(20, 20, 30, 0.14) !important;
+  color: #14131C !important;
+}

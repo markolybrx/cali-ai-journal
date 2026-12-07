@@ -535,8 +535,8 @@ test('v1.7.5 Audit Wave 1 Guardrails: MapLibre Vector Map, Graphify 6-Sector Cor
   assert.equal(ota.files.some((f) => f.path === 'vendor/maplibre-gl-csp.js'), true, 'ota-manifest must include MapLibre CSP bundle');
 
   // 2. Graphify Spatial Clustering, Category Pills, Anti-Hairball Top-5 Cap & Home Quick Message
-  assert.equal(coreGl.includes('GRAPHIFY_SECTORS'), true, 'Core must partition nodes into Graphify semantic sectors');
-  assert.equal(coreGl.includes('scored.slice(0, 5)'), true, 'Core focus links must be capped to Top 5 to prevent hairballs');
+  assert.equal(coreGl.includes('ORTHO_POLES'), true, 'Core must partition nodes into 6 orthogonal Graphify poles');
+  assert.equal(coreGl.includes('sameOnly.slice(0, 4)'), true, 'Core focus links must cap intra-cluster + cross-cluster edges');
   assert.equal(appJs.includes('class="core-cat-bar"'), true, 'Core category filter strip must be rendered');
   assert.equal(appJs.includes('id="home-link-msg-form"'), true, 'Home Cali Link card must expose inline quick message bar');
   assert.equal(appJs.includes('id="cl-map-3d"'), true, 'Full map must include 3D buildings toggle');
@@ -599,4 +599,31 @@ test('v1.7.5 Audit Wave 1 Guardrails: MapLibre Vector Map, Graphify 6-Sector Cor
   assert.equal(mockBrain.memory_core.nodes.find((n) => n.id === 'n3').category, 'rules');
   assert.equal(mockBrain.memory_core.nodes.find((n) => n.id === 'n4').category, 'goals');
   assert.equal(mockBrain.memory_core.nodes.find((n) => n.id === 'n5').category, 'shared');
+});
+
+test('v1.7.6 Guardrails: Full-Screen Map + Home/Work Recognition, Clickable Core Pills, 6-Pole Clusters & All Lower Home Modules Rendered', () => {
+  const html = fs.readFileSync(path.join(root, 'www', 'index.html'), 'utf8');
+  const mapJs = fs.readFileSync(path.join(root, 'www', 'livemap.js'), 'utf8');
+  const coreGl = fs.readFileSync(path.join(root, 'www', 'core-gl.js'), 'utf8');
+  const appJs = fs.readFileSync(path.join(root, 'www', 'app.js'), 'utf8');
+
+  // 1. Full-Screen Map + Home/Work Geofence Recognition
+  assert.equal(html.includes('id="overlay-livemap"'), true, 'Full-Screen Live Map overlay must exist');
+  assert.equal(mapJs.includes('makePlaceMarkerEl'), true, 'Map must render Home & Work monochrome place markers');
+  assert.equal(mapJs.includes('cali-zones-fill'), true, 'Map must render Home & Work geofence rings');
+  assert.equal(appJs.includes('function openFullScreenMap'), true, 'Full-Screen Map controller must be wired');
+
+  // 2. Clickable Core Category Pills + 6 Orthogonal Non-Overlapping Poles
+  assert.equal(appJs.includes('bindCoreCategoryChips'), true, 'Core category pills must bind with stopPropagation inside startCoreCanvas');
+  assert.equal(coreGl.includes('ORTHO_POLES'), true, 'Core clusters must use 6 orthogonal 3D poles');
+  assert.equal(coreGl.includes('targetRotY'), true, 'Category pill tap must smoothly rotate 3D sphere to cluster pole');
+
+  // 3. Verify renderHome(b) ACTUALLY renders Media Strip, Opt-In Live Pulse 2x2 Bento & Quick Launch Dock!
+  const s = appJs.indexOf('function renderHome(b)');
+  const e = appJs.indexOf('function renderMemory(b)', s);
+  const rh = appJs.slice(s, e);
+  assert.equal(rh.includes('id="btn-hm-play"'), true, 'renderHome must render Media Player Strip when enabled');
+  assert.equal(rh.includes('id="btn-bento-vitals"'), true, 'renderHome must render Opt-In Live Pulse 2x2 Bento when enabled');
+  assert.equal(rh.includes('id="btn-qd-cam"'), true, 'renderHome must render Quick Launch Dock when enabled');
+  assert.equal(rh.includes('id="btn-home-map-fs"'), true, 'Home Mini-Map must include Full-Screen expand button');
 });

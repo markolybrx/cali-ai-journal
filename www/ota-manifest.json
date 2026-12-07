@@ -1,17 +1,17 @@
 {
-  "version": "1.7.5",
+  "version": "1.7.6",
   "nativeVersion": "1.7.2",
-  "updatedAt": "2026-12-07T04:29:27.378Z",
+  "updatedAt": "2026-12-07T04:50:17.725Z",
   "files": [
     {
       "path": "index.html",
-      "sha256": "61f9414a8212d0207a55870619fff22e798dcaf563262fc21698b79dc9e7e20e",
-      "size": 18159
+      "sha256": "1850ae11269b4a1e03db70a45415d42e0a51ca717e4ca51eb6da38ac06783339",
+      "size": 19481
     },
     {
       "path": "cali.css",
-      "sha256": "dc24c69007f4888267f6a15c512a5aceb937b632adde4008b6064059f91602be",
-      "size": 41170
+      "sha256": "e83d978d7fa1d2995be678dca412c964821f295872f4d307882a8fe1a07b8e55",
+      "size": 43081
     },
     {
       "path": "voiceprint.js",
@@ -30,13 +30,13 @@
     },
     {
       "path": "brain.js",
-      "sha256": "aa42657d4af52758a38336d8b7abd8deb590592c24429555d5893fa17b48f213",
-      "size": 330563
+      "sha256": "bf0c9c8034a3d4dd6a6f0a2c1cd2877086123a10e3dde62616bba6ed1f8f231f",
+      "size": 330595
     },
     {
       "path": "core-gl.js",
-      "sha256": "0b7b70ab121c85db8706a295743629d3dd10621062ae4a5e25c409ad5802beb6",
-      "size": 39122
+      "sha256": "df16b56d28ab482acd052d05bc2e7010485c113e86ee0f6d4006a5e50ec1bed0",
+      "size": 41142
     },
     {
       "path": "ppg.js",
@@ -45,13 +45,13 @@
     },
     {
       "path": "livemap.js",
-      "sha256": "f65b3e35cd3bc7204f365a6b84c90ca57a30073a5c09c1606218c35301b98161",
-      "size": 16939
+      "sha256": "429f00b3252d980a153bd76421ddabd9e9940a0c8742f2e9d960ff3897eed452",
+      "size": 20597
     },
     {
       "path": "app.js",
-      "sha256": "aea9c9e3fa10a128557a91ae80c788fb4ebf474c9c5355603321847e219cb711",
-      "size": 292481
+      "sha256": "743b930cf6813474a954ca668665912fd6ab9a9fe729421f75b60f1d9b758838",
+      "size": 308314
     },
     {
       "path": "pcm-worklet.js",
@@ -65,7 +65,7 @@
     },
     {
       "path": "version.json",
-      "sha256": "779b3c2c70509c35011ab12e9a063a0947ca8ed937339d9698d964e3cabaff62",
+      "sha256": "f5d12ed238a3efdf82aa4bb54395370f96244975f4a2db95ed208dadf9674247",
       "size": 104
     },
     {

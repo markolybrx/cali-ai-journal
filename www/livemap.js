@@ -20,6 +20,37 @@
     return (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
   }
 
+  function parseGeofence(str) {
+    if (!str) return null;
+    const parts = String(str).split(",").map((x) => parseFloat(x.trim()));
+    if (parts.length < 2 || !Number.isFinite(parts[0]) || !Number.isFinite(parts[1])) return null;
+    return { lat: parts[0], lon: parts[1], radius: Number.isFinite(parts[2]) ? Math.max(80, parts[2]) : 220 };
+  }
+  function buildZoneCircleGeoJson(zones) {
+    const features = [];
+    (zones || []).forEach((z) => {
+      if (!z || !Number.isFinite(z.lat) || !Number.isFinite(z.lon)) return;
+      const rMeters = z.radius || 220;
+      const latDeg = rMeters / 111320;
+      const lonDeg = rMeters / (111320 * Math.max(0.2, Math.cos(z.lat * Math.PI / 180)));
+      const ring = [];
+      for (let i = 0; i <= 32; i++) {
+        const a = (i / 32) * Math.PI * 2;
+        ring.push([z.lon + Math.cos(a) * lonDeg, z.lat + Math.sin(a) * latDeg]);
+      }
+      features.push({ type: "Feature", geometry: { type: "Polygon", coordinates: [ring] }, properties: { kind: z.kind || "place" } });
+    });
+    return { type: "FeatureCollection", features };
+  }
+  function makePlaceMarkerEl(kind, label, isLight, pri) {
+    const wrap = document.createElement("div");
+    wrap.style.cssText = "display:flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;pointer-events:none;font-family:Poppins,system-ui,sans-serif;font-size:9.5px;font-weight:600;box-shadow:0 3px 10px rgba(0,0,0,0.32);border:1px solid " + (isLight ? "rgba(20,20,30,0.18)" : "rgba(255,255,255,0.22)") + ";background:" + (isLight ? "rgba(255,255,255,0.94)" : "rgba(14,15,24,0.92)") + ";color:" + (isLight ? "#14131C" : "#FFFFFF") + ";";
+    const svg = kind === "home"
+      ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="' + pri + '" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>'
+      : '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="' + pri + '" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>';
+    wrap.innerHTML = svg + "<span>" + label + "</span>";
+    return wrap;
+  }
   function computeFitView(points) {
     const valid = (points || []).filter((p) => p && Number.isFinite(p.lat) && Number.isFinite(p.lon));
     if (!valid.length) return { lat: 14.676, lon: 121.0437, zoom: 14 };
@@ -150,6 +181,16 @@
       const ptP = d.partnerPos && Number.isFinite(d.partnerPos.lat) && Number.isFinite(d.partnerPos.lon) ? d.partnerPos : null;
       const sameSpot = Boolean(myP && ptP && Math.hypot(myP.lat - ptP.lat, myP.lon - ptP.lon) < 0.00035);
 
+      const homeZ = d.homePos || parseGeofence(d.homeGeofence);
+      const workZ = d.workPos || parseGeofence(d.workGeofence);
+      if (homeZ) {
+        const hel = makePlaceMarkerEl("home", "Home", isLight, pri);
+        markers.push(new window.maplibregl.Marker({ element: hel, anchor: "center" }).setLngLat([homeZ.lon, homeZ.lat]).addTo(map));
+      }
+      if (workZ) {
+        const wel = makePlaceMarkerEl("work", "Work", isLight, pri);
+        markers.push(new window.maplibregl.Marker({ element: wel, anchor: "center" }).setLngLat([workZ.lon, workZ.lat]).addTo(map));
+      }
       if (d.myTrip && Number.isFinite(d.myTrip.destLat) && Number.isFinite(d.myTrip.destLon)) {
         const el = makePinElement("Dest", pri, isLight, false, 0, false);
         markers.push(new window.maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([d.myTrip.destLon, d.myTrip.destLat]).addTo(map));
@@ -168,6 +209,17 @@
       }
 
       if (map.isStyleLoaded()) {
+        const zList = [];
+        if (homeZ) zList.push(Object.assign({ kind: "home" }, homeZ));
+        if (workZ) zList.push(Object.assign({ kind: "work" }, workZ));
+        const zoneData = buildZoneCircleGeoJson(zList);
+        if (map.getSource("cali-zones")) {
+          map.getSource("cali-zones").setData(zoneData);
+        } else {
+          map.addSource("cali-zones", { type: "geojson", data: zoneData });
+          map.addLayer({ id: "cali-zones-fill", type: "fill", source: "cali-zones", paint: { "fill-color": pri, "fill-opacity": isLight ? 0.12 : 0.14 } });
+          map.addLayer({ id: "cali-zones-line", type: "line", source: "cali-zones", paint: { "line-color": pri, "line-width": 1.4, "line-opacity": 0.55 } });
+        }
         const myData = buildGeoJsonRoute(d.myTrip && d.myTrip.routeCoords);
         const ptData = buildGeoJsonRoute(d.partnerTrip && d.partnerTrip.routeCoords);
         if (map.getSource("cali-my-route")) {
@@ -223,6 +275,7 @@
         map.easeTo({ pitch: is3d ? 50 : 0, duration: 420 });
         return is3d;
       },
+      resize() { if (!destroyed) { try { map.resize(); } catch {} } },
       zoomIn() { if (!destroyed) map.zoomIn({ duration: 240 }); },
       zoomOut() { if (!destroyed) map.zoomOut({ duration: 240 }); },
       focus(lat, lon, z) {
@@ -329,6 +382,7 @@
   }
 
   window.CaliLiveMap = {
+    parseGeofence,
     destroyMiniMap() {
       if (activeMiniInst) {
         try { activeMiniInst.destroy(); } catch {}

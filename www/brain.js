@@ -5493,8 +5493,8 @@
         let shared = 0;
         ta.forEach((w) => { if (tc.has(w)) shared++; });
         const sameCat = a.category === c.category;
-        const score = (sameCat ? 1.4 : 0) + shared * 1.15;
-        if (score >= 1.4) {
+        const score = sameCat ? (2.0 + shared * 1.1) : (shared >= 3 ? (shared * 0.9) : 0);
+        if (score >= 2.0) {
           candidates.push({ source_id: a.id, target_id: c.id, weight: Number(score.toFixed(2)), relation: sameCat ? a.category : "semantic" });
         }
       }
@@ -5503,7 +5503,7 @@
     candidates.sort((x, y) => y.weight - x.weight);
     const sparseEdges = [];
     for (const e of candidates) {
-      if ((deg.get(e.source_id) || 0) >= 4 || (deg.get(e.target_id) || 0) >= 4) continue;
+      if ((deg.get(e.source_id) || 0) >= 3 || (deg.get(e.target_id) || 0) >= 3) continue;
       sparseEdges.push(e);
       deg.set(e.source_id, (deg.get(e.source_id) || 0) + 1);
       deg.set(e.target_id, (deg.get(e.target_id) || 0) + 1);
