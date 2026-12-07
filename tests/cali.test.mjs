@@ -496,3 +496,16 @@ test('v1.7.2 Guardrails: Zero-Flicker Link, Light/Dark Core Balance, Always-Conn
   assert.equal(patchIos.includes('<string>location</string>'), true, 'iOS Info.plist must enable ESign-safe UIBackgroundModes location');
   assert.equal(patchIos.includes('postEncryptedIosPresence'), true, 'iOS Swift background CLLocationManager + CryptoKit uploader must be present');
 });
+
+test('v1.7.3 Home Render Guardrails: renderHome defines _hm, linkHomeHtml & healthAlertHtml cleanly with Guest Mode intact', () => {
+  const app = fs.readFileSync(path.join(root, 'www', 'app.js'), 'utf8');
+  const s = app.indexOf('function renderHome(b)');
+  const e = app.indexOf('function renderMemory(b)', s);
+  assert.ok(s > -1 && e > s, 'renderHome(b) must exist');
+  const body = app.slice(s, e);
+  assert.equal(body.includes('const _hm ='), true, 'renderHome must define _hm');
+  assert.equal(body.includes('const linkHomeHtml ='), true, 'renderHome must define linkHomeHtml');
+  assert.equal(body.includes('const healthAlertHtml ='), true, 'renderHome must define healthAlertHtml');
+  assert.equal(body.includes('if (st.guestMode)'), true, 'renderHome must preserve Guest Mode');
+  assert.equal(app.includes('function bindHomeLinkHeroOnly'), true, 'Partial link refresh must isolate hero bindings');
+});

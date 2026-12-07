@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cali-pwa-v1.7.2';
+const CACHE_NAME = 'cali-pwa-v1.7.3';
 const CORE_ASSETS = ['./', './index.html', './cali.css', './voiceprint.js', './vault.js', './link.js', './brain.js', './core-gl.js', './ppg.js', './livemap.js', './app.js', './pcm-worklet.js', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {

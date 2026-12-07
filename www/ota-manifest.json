@@ -1,7 +1,7 @@
 {
-  "version": "1.7.2",
+  "version": "1.7.3",
   "nativeVersion": "1.7.2",
-  "updatedAt": "2026-12-07T03:06:50.559Z",
+  "updatedAt": "2026-12-07T03:55:17.064Z",
   "files": [
     {
       "path": "index.html",
@@ -50,8 +50,8 @@
     },
     {
       "path": "app.js",
-      "sha256": "42efbf3f0c6d779b01ffcde42727156b44f664fa16606cb66d958c5871a65918",
-      "size": 283767
+      "sha256": "c0762ec4d7b1edf134f7df14b8e01fc462df1e0fc17fc452a20756b0f591b0e4",
+      "size": 290502
     },
     {
       "path": "pcm-worklet.js",
@@ -65,7 +65,7 @@
     },
     {
       "path": "version.json",
-      "sha256": "56fb48dbacdc7492a7bc1aa30e4f79a5e38a7128da6dea2de91d90d41cdc7a0a",
+      "sha256": "5b41d73709c055bf6599be56a37132e59a685ccfe72d13e6ed1efada223f2b87",
       "size": 104
     },
     {
