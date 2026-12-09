@@ -663,3 +663,15 @@ test('v1.7.7 Guardrails: Aligned Home .page-pad Hierarchy, Turn-by-Turn Navigati
   assert.equal(brainJs.includes('check_home_camera'), true, 'check_home_camera AI Vision tool must be registered');
   assert.equal(appJs.includes('function openCameraViewerSheet'), true, 'In-app Tapo C200 Live Viewer & PTZ UI must be present');
 });
+
+test('v1.7.8 Android Tapo RTSP Guardrails: Pure RTSP-over-TCP + Hardware MediaCodec decoder & WS-Security ONVIF PTZ', () => {
+  const patchAndroid = fs.readFileSync(path.join(root, 'scripts', 'patch-android.mjs'), 'utf8');
+  const vAnd = JSON.parse(fs.readFileSync(path.join(root, 'versions', 'android.json'), 'utf8'));
+  assert.match(vAnd.version, /^\d+\.\d+\.\d+$/);
+  assert.equal(patchAndroid.includes('CaliRtspGrabber.java'), true, 'Native CaliRtspGrabber must be generated');
+  assert.equal(patchAndroid.includes('RTP/AVP/TCP;unicast;interleaved=0-1'), true, 'RTSP client must use interleaved TCP transport');
+  assert.equal(patchAndroid.includes('MediaCodec.createDecoderByType'), true, 'RTSP frame decoder must use hardware MediaCodec H.264');
+  assert.equal(patchAndroid.includes('MediaMetadataRetriever'), false, 'Must not use MediaMetadataRetriever on rtsp:// URLs');
+  assert.equal(patchAndroid.includes('PasswordDigest'), true, 'Tapo ONVIF PTZ must include WS-Security UsernameToken PasswordDigest');
+  assert.equal(patchAndroid.includes('/onvif/service'), true, 'Tapo ONVIF PTZ must target /onvif/service');
+});
