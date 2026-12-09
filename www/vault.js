@@ -393,6 +393,7 @@
         scheduled_tasks: Array.isArray(ws.scheduled_tasks) ? ws.scheduled_tasks : [],
         proactive_card: ws.proactive_card || null,
         automations: Array.isArray(ws.automations) ? ws.automations : [],
+        cameras: Array.isArray(ws.cameras) ? ws.cameras : [],
         health_telemetry: (ws.health_telemetry && typeof ws.health_telemetry === "object") ? ws.health_telemetry : null
       },
       extended_brains: {

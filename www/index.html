@@ -29,7 +29,13 @@
           <button id="fsmap-3d" type="button" class="btn btn-sm fs-glass-btn">3D</button>
         </div>
       </div>
-      <div class="fs-map-zoom">
+      <div id="fsmap-nav-banner" class="fs-nav-banner hidden">
+          <div id="fsmap-turn-icon" class="fs-turn-ic"><svg class="ic" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></div>
+          <div class="flex-1" style="min-width:0;"><div id="fsmap-turn-dist" style="font-size:0.86rem;font-weight:700;">--</div><div id="fsmap-turn-road" class="truncate" style="font-size:0.74rem;opacity:0.85;">Follow route</div></div>
+          <button id="fsmap-recenter" type="button" class="btn btn-sm btn-primary shrink-0">Follow</button>
+          <button id="fsmap-voice-nav" type="button" class="btn btn-sm fs-glass-btn shrink-0">Voice</button>
+        </div>
+        <div class="fs-map-zoom">
         <button id="fsmap-zi" type="button" class="btn btn-icon fs-glass-btn" aria-label="Zoom In">+</button>
         <button id="fsmap-zo" type="button" class="btn btn-icon fs-glass-btn" aria-label="Zoom Out">&minus;</button>
       </div>

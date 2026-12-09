@@ -627,3 +627,39 @@ test('v1.7.6 Guardrails: Full-Screen Map + Home/Work Recognition, Clickable Core
   assert.equal(rh.includes('id="btn-qd-cam"'), true, 'renderHome must render Quick Launch Dock when enabled');
   assert.equal(rh.includes('id="btn-home-map-fs"'), true, 'Home Mini-Map must include Full-Screen expand button');
 });
+
+test('v1.7.7 Guardrails: Aligned Home .page-pad Hierarchy, Turn-by-Turn Navigation, iOS Background Fix & Direct Tapo C200 ONVIF/RTSP Access', () => {
+  const appJs = fs.readFileSync(path.join(root, 'www', 'app.js'), 'utf8');
+  const mapJs = fs.readFileSync(path.join(root, 'www', 'livemap.js'), 'utf8');
+  const brainJs = fs.readFileSync(path.join(root, 'www', 'brain.js'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'www', 'index.html'), 'utf8');
+  const patchIos = fs.readFileSync(path.join(root, 'scripts', 'patch-ios.mjs'), 'utf8');
+  const patchAndroid = fs.readFileSync(path.join(root, 'scripts', 'patch-android.mjs'), 'utf8');
+
+  // 1. Verify Media Strip, Live Pulse Bento & Quick Dock sit INSIDE .page-pad in renderHome(b)
+  const s = appJs.indexOf('function renderHome(b)');
+  const e = appJs.indexOf('function renderMemory(b)', s);
+  const rh = appJs.slice(s, e);
+  const orgIdx = rh.indexOf('id="home-organizer-card"');
+  const qdIdx = rh.indexOf('id="btn-qd-cam"');
+  const closeIdx = rh.lastIndexOf('</div>');
+  assert.ok(orgIdx > -1 && qdIdx > orgIdx && qdIdx < closeIdx, 'Lower Home modules must sit inside .page-pad after organizer card');
+
+  // 2. Real-Time Turn-by-Turn Navigation
+  assert.equal(html.includes('id="fsmap-nav-banner"'), true, 'Full-Screen Map must render Turn-by-Turn Maneuver Banner');
+  assert.equal(mapJs.includes('setFollow'), true, 'Map controller must support auto-follow camera lock');
+  assert.equal(brainJs.includes('overview=full&steps=true'), true, 'OSRM router must fetch turn-by-turn street maneuvers');
+  assert.equal(appJs.includes('startLiveNavigationWatch'), true, 'Live GPS navigation watch & reroute must be wired');
+
+  // 3. iOS Background Connection Fix
+  assert.equal(patchIos.includes('locationManagerDidChangeAuthorization'), true, 'iOS must start background location on authorization change');
+  assert.equal(patchIos.includes('BGTaskSchedulerPermittedIdentifiers'), true, 'iOS Info.plist must permit BGAppRefreshTask');
+  assert.equal(patchIos.includes('syncIosGeofences'), true, 'iOS must monitor Home & Work CLCircularRegion geofences');
+  assert.equal(patchIos.includes('getIosLocationStatus'), true, 'iOS Location diagnostic bridge must exist');
+
+  // 4. Direct Tapo C200 ONVIF/RTSP Viewer & PTZ (No Home PC Required)
+  assert.equal(patchAndroid.includes('grabCameraSnapshot'), true, 'Android LAN plugin must grab Tapo C200 ONVIF/RTSP snapshots');
+  assert.equal(patchAndroid.includes('ptzCameraMove'), true, 'Android LAN plugin must support Tapo C200 Pan/Tilt PTZ');
+  assert.equal(brainJs.includes('check_home_camera'), true, 'check_home_camera AI Vision tool must be registered');
+  assert.equal(appJs.includes('function openCameraViewerSheet'), true, 'In-app Tapo C200 Live Viewer & PTZ UI must be present');
+});

@@ -542,7 +542,9 @@
         return { paired: true, partnerName: name, status: "waiting", label: "Waiting for check-in", disconnected: false, unreadCount: (cfg.messages || []).filter((m) => !m.read && m.fromId !== cfg.myId).length };
       }
       const minsAgo = Math.max(0, Math.round((Date.now() - p.ts) / 60000));
-      const disconnected = minsAgo >= threshMin;
+      const isMoving = p.motion === "driving" || p.state === "on_the_road" || Boolean(p.trip || cfg.partnerTrip);
+      const effectiveThresh = isMoving ? threshMin : Math.max(threshMin, 150);
+      const disconnected = minsAgo >= effectiveThresh;
       const stateLabels = {
         home: "At Home",
         work: "At Work",
@@ -556,7 +558,7 @@
         paired: true,
         partnerName: name,
         state: disconnected && p.state !== "sos" ? "disconnected" : p.state,
-        label: disconnected && p.state !== "sos" ? ("Disconnected (" + minsAgo + "m)") : baseLbl,
+        label: disconnected && p.state !== "sos" ? ("Offline (" + (minsAgo >= 60 ? (Math.round(minsAgo / 60) + "h") : (minsAgo + "m")) + ")") : baseLbl,
         place: p.place || baseLbl,
         motion: p.motion || "stationary",
         speed_kmh: p.speed_kmh ?? 0,

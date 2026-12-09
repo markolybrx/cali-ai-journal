@@ -102,7 +102,7 @@
     } catch {}
   }
 
-  function makePinElement(label, color, isLight, urgent, shiftPx, below) {
+  function makePinElement(label, color, isLight, urgent, shiftPx, below, headingDeg) {
     const wrap = document.createElement("div");
     wrap.style.cssText = "position:relative;display:flex;flex-direction:column;align-items:center;pointer-events:none;transform:translateX(" + (shiftPx || 0) + "px);";
     const pill = document.createElement("div");
@@ -113,13 +113,17 @@
       ";color:" + (isLight ? "#14131C" : "#FFFFFF") + ";" +
       (below ? "order:2;margin-top:4px;" : "order:0;margin-bottom:4px;");
     const dotWrap = document.createElement("div");
-    dotWrap.style.cssText = "order:1;position:relative;width:16px;height:16px;display:flex;align-items:center;justify-content:center;";
-    const halo = document.createElement("span");
-    halo.style.cssText = "position:absolute;inset:-6px;border-radius:50%;background:" + (urgent ? "rgba(244,63,94,0.38)" : (isLight ? "rgba(24,24,27,0.18)" : "rgba(255,255,255,0.22)")) + ";";
-    const dot = document.createElement("span");
-    dot.style.cssText = "position:relative;width:13px;height:13px;border-radius:50%;background:" + (urgent ? "#E11D48" : color) + ";border:2.4px solid " + (isLight ? "#FFFFFF" : "#090B10") + ";box-shadow:0 2px 8px rgba(0,0,0,0.45);";
-    dotWrap.appendChild(halo);
-    dotWrap.appendChild(dot);
+    dotWrap.style.cssText = "order:1;position:relative;width:22px;height:22px;display:flex;align-items:center;justify-content:center;";
+    if (Number.isFinite(headingDeg)) {
+      dotWrap.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" style="transform:rotate(' + Math.round(headingDeg) + 'deg);filter:drop-shadow(0 2px 6px rgba(0,0,0,0.5));"><polygon points="12,2 21,21 12,16.5 3,21" fill="' + color + '" stroke="' + (isLight ? '#FFFFFF' : '#090B10') + '" stroke-width="2" stroke-linejoin="round"/></svg>';
+    } else {
+      const halo = document.createElement("span");
+      halo.style.cssText = "position:absolute;inset:-4px;border-radius:50%;background:" + (urgent ? "rgba(244,63,94,0.38)" : (isLight ? "rgba(24,24,27,0.18)" : "rgba(255,255,255,0.22)")) + ";";
+      const dot = document.createElement("span");
+      dot.style.cssText = "position:relative;width:13px;height:13px;border-radius:50%;background:" + (urgent ? "#E11D48" : color) + ";border:2.4px solid " + (isLight ? "#FFFFFF" : "#090B10") + ";box-shadow:0 2px 8px rgba(0,0,0,0.45);";
+      dotWrap.appendChild(halo);
+      dotWrap.appendChild(dot);
+    }
     if (label) wrap.appendChild(pill);
     wrap.appendChild(dotWrap);
     return wrap;
@@ -155,6 +159,7 @@
     const fit = computeFitView(pts);
 
     let is3d = false;
+    let followMode = Boolean(interactive && d0.myTrip);
     let curStyleUrl = getOpenFreeMapStyle(Boolean(d0.isLight), false);
     const map = new window.maplibregl.Map({
       container: host,
@@ -204,8 +209,11 @@
         markers.push(new window.maplibregl.Marker({ element: el, anchor: sameSpot ? "top" : "bottom" }).setLngLat([ptP.lon, ptP.lat]).addTo(map));
       }
       if (myP) {
-        const el = makePinElement(myP.label || "Me", pri, isLight, false, sameSpot ? -18 : 0, false);
-        markers.push(new window.maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([myP.lon, myP.lat]).addTo(map));
+        const el = makePinElement(myP.label || "Me", pri, isLight, false, sameSpot ? -18 : 0, false, myP.heading);
+        markers.push(new window.maplibregl.Marker({ element: el, anchor: Number.isFinite(myP.heading) ? "center" : "bottom" }).setLngLat([myP.lon, myP.lat]).addTo(map));
+        if (followMode && interactive) {
+          map.easeTo({ center: [myP.lon, myP.lat], zoom: Math.max(15.8, map.getZoom()), pitch: 46, bearing: Number.isFinite(myP.heading) ? myP.heading : map.getBearing(), duration: 550 });
+        }
       }
 
       if (map.isStyleLoaded()) {
@@ -249,6 +257,7 @@
       }
     }
 
+    map.on("dragstart", () => { if (followMode) { followMode = false; if (typeof d0.onFollowChange === "function") d0.onFollowChange(false); } });
     map.on("load", syncOverlays);
     map.on("style.load", syncOverlays);
     map.on("error", () => {});
@@ -276,6 +285,8 @@
         return is3d;
       },
       resize() { if (!destroyed) { try { map.resize(); } catch {} } },
+      setFollow(on) { followMode = Boolean(on); if (followMode) this.redraw(); return followMode; },
+      isFollowing() { return followMode; },
       zoomIn() { if (!destroyed) map.zoomIn({ duration: 240 }); },
       zoomOut() { if (!destroyed) map.zoomOut({ duration: 240 }); },
       focus(lat, lon, z) {

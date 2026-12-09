@@ -5251,9 +5251,9 @@
 
   B.computeRouteOsrm = async function (fromLat, fromLon, toLat, toLon, mode) {
     const prof = String(mode || "drive").toLowerCase() === "walk" ? "foot" : "driving";
-    const url = "https://router.project-osrm.org/route/v1/" + prof + "/" + fromLon + "," + fromLat + ";" + toLon + "," + toLat + "?overview=simplified&geometries=geojson";
+    const url = "https://router.project-osrm.org/route/v1/" + prof + "/" + fromLon + "," + fromLat + ";" + toLon + "," + toLat + "?overview=full&steps=true&geometries=geojson";
     try {
-      const ctrl = new AbortController(), tm = setTimeout(() => ctrl.abort(), 7500);
+      const ctrl = new AbortController(), tm = setTimeout(() => ctrl.abort(), 8000);
       const r = await fetch(url, { signal: ctrl.signal });
       clearTimeout(tm);
       if (!r.ok) return { ok: false };
@@ -5261,7 +5261,7 @@
       const rt = d && Array.isArray(d.routes) ? d.routes[0] : null;
       if (!rt) return { ok: false };
       const rawCoords = (rt.geometry && Array.isArray(rt.geometry.coordinates)) ? rt.geometry.coordinates : [];
-      const step = Math.max(1, Math.ceil(rawCoords.length / 38));
+      const step = Math.max(1, Math.ceil(rawCoords.length / 80));
       const coords = [];
       for (let i = 0; i < rawCoords.length; i += step) {
         coords.push([Number(rawCoords[i][1].toFixed(5)), Number(rawCoords[i][0].toFixed(5))]);
@@ -5270,10 +5270,38 @@
         const last = rawCoords[rawCoords.length - 1];
         coords.push([Number(last[1].toFixed(5)), Number(last[0].toFixed(5))]);
       }
+      const stepsOut = [];
+      const legs = Array.isArray(rt.legs) ? rt.legs : [];
+      for (const leg of legs) {
+        for (const stp of (Array.isArray(leg.steps) ? leg.steps : [])) {
+          const m = stp.maneuver || {};
+          const loc = Array.isArray(m.location) ? m.location : null;
+          if (!loc) continue;
+          const mType = String(m.type || "continue");
+          const mod = String(m.modifier || "").replace(/_/g, " ");
+          const road = String(stp.name || "").trim();
+          let instruction = "Continue";
+          if (mType === "depart") instruction = road ? ("Head onto " + road) : "Start route";
+          else if (mType === "arrive") instruction = "Arrive at destination";
+          else if (mType === "turn") instruction = ("Turn " + mod + (road ? (" onto " + road) : "")).trim();
+          else if (mType === "roundabout" || mType === "rotary") instruction = "Enter roundabout" + (road ? (" toward " + road) : "");
+          else if (mType === "merge" || mType === "fork" || mType === "on ramp" || mType === "off ramp") instruction = (mod ? ("Keep " + mod) : "Merge") + (road ? (" onto " + road) : "");
+          else if (road) instruction = "Continue on " + road;
+          stepsOut.push({
+            type: mType,
+            modifier: mod,
+            road,
+            instruction,
+            distanceM: Math.round(Number(stp.distance) || 0),
+            lat: Number(loc[1].toFixed(5)),
+            lon: Number(loc[0].toFixed(5))
+          });
+        }
+      }
       const distKm = Number((rt.distance / 1000).toFixed(1));
       const baseMin = Math.max(2, Math.round(rt.duration / 60));
       const etaMin = String(mode || "").toLowerCase() === "commute" ? Math.round(baseMin * 1.45) : baseMin;
-      return { ok: true, distanceKm: distKm, etaMin, coords };
+      return { ok: true, distanceKm: distKm, etaMin, coords, steps: stepsOut.slice(0, 40) };
     } catch {
       return { ok: false };
     }
@@ -5303,6 +5331,7 @@
         distanceKm: route.distanceKm,
         etaMin: route.etaMin,
         routeCoords: route.coords,
+        steps: route.steps || [],
         commuteAdvice,
         note: o.note || ""
       });
@@ -5513,5 +5542,123 @@
     b.memory_core.edges = sparseEdges;
     await window.CaliVault.seal();
     return { ok: true, totalNodes: kept.length, removedNoise, categorized, edgesCount: sparseEdges.length };
+  };
+})();
+
+(function () {
+  "use strict";
+  const B = window.CaliBrain;
+  if (!B) return;
+
+  function getPlugins() {
+    return (window.Capacitor && window.Capacitor.Plugins) ? window.Capacitor.Plugins : {};
+  }
+
+  B.saveHomeCamera = async function (input) {
+    const b = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    if (!b) throw new Error("Unlock Cali first.");
+    const c = input || {};
+    const ip = String(c.ip || "").trim();
+    if (!ip) throw new Error("Enter camera IP address.");
+    b.workspace.cameras = Array.isArray(b.workspace.cameras) ? b.workspace.cameras : [];
+    const existing = b.workspace.cameras.find((x) => x && x.ip === ip);
+    const item = {
+      id: (existing && existing.id) || ("cam_" + Math.random().toString(36).slice(2, 10)),
+      name: String(c.name || "Tapo C200").trim().slice(0, 48),
+      ip,
+      onvifPort: parseInt(c.onvifPort, 10) || 2020,
+      rtspPort: parseInt(c.rtspPort, 10) || 554,
+      user: String(c.user || "").trim(),
+      pass: String(c.pass || "").trim(),
+      updatedAt: new Date().toISOString()
+    };
+    if (existing) Object.assign(existing, item);
+    else b.workspace.cameras.unshift(item);
+    await window.CaliVault.seal();
+    return item;
+  };
+
+  B.captureHomeCameraFrame = async function (camIdOrName) {
+    const b = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    const cams = (b && b.workspace && Array.isArray(b.workspace.cameras)) ? b.workspace.cameras : [];
+    if (!cams.length) return { ok: false, error: "No home camera configured yet. Add your Tapo C200 in Settings -> Devices." };
+    const q = String(camIdOrName || "").toLowerCase();
+    const cam = cams.find((c) => c.id === camIdOrName || c.name.toLowerCase().includes(q)) || cams[0];
+    const { CaliLan } = getPlugins();
+    if (CaliLan && CaliLan.grabCameraSnapshot) {
+      const r = await CaliLan.grabCameraSnapshot({ ip: cam.ip, onvifPort: cam.onvifPort || 2020, rtspPort: cam.rtspPort || 554, user: cam.user || "", pass: cam.pass || "" });
+      return Object.assign({ camera: cam.name, ip: cam.ip }, r || { ok: false, error: "No response from camera" });
+    }
+    return { ok: false, error: "Direct Tapo ONVIF/RTSP capture requires the installed Android app on home Wi-Fi." };
+  };
+
+  B.moveHomeCameraPtz = async function (direction, camIdOrName) {
+    const b = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    const cams = (b && b.workspace && Array.isArray(b.workspace.cameras)) ? b.workspace.cameras : [];
+    if (!cams.length) return { ok: false, error: "No home camera configured." };
+    const q = String(camIdOrName || "").toLowerCase();
+    const cam = cams.find((c) => c.id === camIdOrName || c.name.toLowerCase().includes(q)) || cams[0];
+    const dir = String(direction || "").toLowerCase();
+    const dx = dir.includes("left") ? -0.6 : (dir.includes("right") ? 0.6 : 0);
+    const dy = dir.includes("up") ? 0.6 : (dir.includes("down") ? -0.6 : 0);
+    const { CaliLan } = getPlugins();
+    if (CaliLan && CaliLan.ptzCameraMove) {
+      return await CaliLan.ptzCameraMove({ ip: cam.ip, onvifPort: cam.onvifPort || 2020, user: cam.user || "", pass: cam.pass || "", dx, dy });
+    }
+    return { ok: false, error: "Pan/Tilt requires the installed Android app on home Wi-Fi." };
+  };
+
+  B.analyzeHomeCameraWithVision = async function (question, camIdOrName) {
+    const b = window.CaliVault && window.CaliVault.getBrain ? window.CaliVault.getBrain() : null;
+    const snap = await B.captureHomeCameraFrame(camIdOrName);
+    if (!snap || !snap.ok || !snap.dataUrl) return { ok: false, error: (snap && snap.error) || "Could not grab camera frame." };
+    const key = String((b && b.keys && b.keys.K0) || "").trim();
+    if (!key) return { ok: true, camera: snap.camera, dataUrl: snap.dataUrl, description: "Captured live frame from " + snap.camera + "." };
+    const b64 = String(snap.dataUrl).replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, "");
+    const mod = (b && b.profile && b.profile.models && (b.profile.models.chatPrimary || b.profile.models.chatSecondary)) || "gemini-2.5-flash";
+    try {
+      const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(mod) + ":generateContent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [
+            { text: "You are Cali checking the user's home security camera (" + snap.camera + "). Describe concisely and factually what you see in 2-3 sentences with zero emojis. Question: " + String(question || "What is happening in view?") },
+            { inlineData: { mimeType: "image/jpeg", data: b64 } }
+          ] }],
+          generationConfig: { temperature: 0.25, maxOutputTokens: 240 }
+        })
+      });
+      if (!res.ok) return { ok: true, camera: snap.camera, dataUrl: snap.dataUrl, description: "Captured frame from " + snap.camera + "." };
+      const d = await res.json();
+      const txt = String(d?.candidates?.[0]?.content?.parts?.[0]?.text || "").replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, "").trim();
+      return { ok: true, camera: snap.camera, dataUrl: snap.dataUrl, description: txt || ("Captured frame from " + snap.camera + ".") };
+    } catch {
+      return { ok: true, camera: snap.camera, dataUrl: snap.dataUrl, description: "Captured frame from " + snap.camera + "." };
+    }
+  };
+
+  if (Array.isArray(B.LIVE_VOICE_TOOLS) && B.LIVE_VOICE_TOOLS[0] && Array.isArray(B.LIVE_VOICE_TOOLS[0].functionDeclarations)) {
+    const decls = B.LIVE_VOICE_TOOLS[0].functionDeclarations;
+    const camDecls = [
+      { name: "check_home_camera", description: "Capture a live snapshot from the connected home camera (Tapo C200) over Wi-Fi and describe what is visible.", parameters: { type: "OBJECT", properties: { question: { type: "STRING" }, camera_name: { type: "STRING" } } } },
+      { name: "move_home_camera", description: "Pan or tilt the connected Tapo C200 camera (left, right, up, down).", parameters: { type: "OBJECT", properties: { direction: { type: "STRING" }, camera_name: { type: "STRING" } }, required: ["direction"] } }
+    ];
+    for (const d of camDecls) {
+      if (!decls.some((x) => x.name === d.name)) decls.push(d);
+    }
+  }
+
+  const prevExecV177 = B.executeVoiceTool.bind(B);
+  B.executeVoiceTool = async function (name, args) {
+    const a = args || {};
+    if (name === "check_home_camera") {
+      const r = await B.analyzeHomeCameraWithVision(a.question || "", a.camera_name || "");
+      return { result: r, mutated: false, label: "Checked Home Camera" };
+    }
+    if (name === "move_home_camera") {
+      const r = await B.moveHomeCameraPtz(a.direction || "", a.camera_name || "");
+      return { result: r, mutated: false, label: "Moved Camera " + (a.direction || "") };
+    }
+    return await prevExecV177(name, a);
   };
 })();

@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   try { ["cali_cached_calendar", "cali_last_greeting", "cali_last_weather", "cali_link_notified_ids"].forEach((k) => localStorage.removeItem(k)); } catch {}
-  const APP_VERSION = "1.7.6";
+  const APP_VERSION = "1.7.7";
   window.CALI_APP_VERSION = APP_VERSION;
   window.CALI_NATIVE_VERSION = "";
   const $ = (id) => document.getElementById(id);
@@ -723,8 +723,6 @@
       '      <div class="seg-bar ' + (isPwa ? "grid-3" : "grid-4") + '">' + (isPwa ? [["tasks", "Tasks"], ["notes", "Notes"], ["journal", "Journal"]] : [["tasks", "Tasks"], ["notes", "Notes"], ["calendar", "Calendar"], ["journal", "Journal"]]).map(([k, lbl]) => '<button type="button" class="seg-btn ' + (st.homeTab === k ? "active" : "") + '" data-htab="' + k + '">' + lbl + '</button>').join("") + '</div>',
       '      <div class="stack" style="gap:8px;">' + wsHtml + '</div>',
       '    </section>',
-      resHtml,
-      '  </div>',
             (_hm.showMediaStrip !== false ? '<section class="home-recess flex items-center justify-between gap-2"><div class="flex items-center gap-2 flex-1" style="min-width:0;"><svg class="ic ic-xs shrink-0" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><div class="flex-1 truncate" style="font-size:0.78rem;font-weight:500;">' + esc((st.telemetry && st.telemetry.mediaTitle) || "Media Controller") + '</div></div><div class="flex gap-1 shrink-0"><button id="btn-hm-prev" type="button" class="btn btn-sm" style="min-height:28px;padding:0 8px;">Prev</button><button id="btn-hm-play" type="button" class="btn btn-sm btn-primary" style="min-height:28px;padding:0 10px;">Play/Pause</button><button id="btn-hm-next" type="button" class="btn btn-sm" style="min-height:28px;padding:0 8px;">Next</button></div></section>' : ''),
       (_hm.showLivePulse === true ? (() => {
         const _hs = window.CaliBrain && window.CaliBrain.getHealthSummary ? window.CaliBrain.getHealthSummary() : { hasData: false, latest: null };
@@ -739,7 +737,9 @@
           '<button id="btn-bento-resume" type="button" class="bento-tile"><div class="flex justify-between items-center"><span class="sub-txt" style="font-size:0.68rem;">Jump Back In</span><svg class="ic ic-xs text-acc" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H8l-4 3V6a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z"/></svg></div><div class="truncate" style="font-size:0.82rem;font-weight:600;">' + esc(_th0 ? _th0.title : 'Start Chat') + '</div><div class="sub-txt truncate" style="font-size:0.68rem;">Resume conversation</div></button>' +
           '</section>';
       })() : ''),
-      (_hm.showQuickDock !== false ? '<section class="quick-dock-4"><button id="btn-qd-cam" type="button" class="quick-dock-btn"><svg class="ic ic-xs" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg><span>Camera</span></button><button id="btn-qd-ppg" type="button" class="quick-dock-btn"><svg class="ic ic-xs" viewBox="0 0 24 24"><path d="M20.4 4.6a5.5 5.5 0 0 0-7.8 0L12 5.2l-.6-.6a5.5 5.5 0 0 0-7.8 7.8l.6.6L12 20.8l7.8-7.8.6-.6a5.5 5.5 0 0 0 0-7.8z"/></svg><span>Pulse</span></button><button id="btn-qd-map" type="button" class="quick-dock-btn"><svg class="ic ic-xs" viewBox="0 0 24 24"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/></svg><span>Live Map</span></button><button id="btn-qd-lan" type="button" class="quick-dock-btn"><svg class="ic ic-xs" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>Devices</span></button></section>' : ''),
+      (_hm.showQuickDock !== false ? '<section class="quick-dock-4"><button id="btn-qd-cam" type="button" class="quick-dock-btn"><svg class="ic ic-xs" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg><span>Camera</span></button><button id="btn-qd-ppg" type="button" class="quick-dock-btn"><svg class="ic ic-xs" viewBox="0 0 24 24"><path d="M20.4 4.6a5.5 5.5 0 0 0-7.8 0L12 5.2l-.6-.6a5.5 5.5 0 0 0-7.8 7.8l.6.6L12 20.8l7.8-7.8.6-.6a5.5 5.5 0 0 0 0-7.8z"/></svg><span>Pulse</span></button><button id="btn-qd-map" type="button" class="quick-dock-btn"><svg class="ic ic-xs" viewBox="0 0 24 24"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/></svg><span>Live Map</span></button><button id="btn-qd-lan" type="button" class="quick-dock-btn"><svg class="ic ic-xs" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>Cameras</span></button></section>' : ''),
+      resHtml,
+      '  </div>',
       '</div>'
     ].join("");
   }
@@ -894,6 +894,7 @@
         '</div>'
       ].join("");
     } else if (st.setTab === "devices") {
+      const _camCardHtml = '<div class="card stack"><div class="flex justify-between items-center gap-2"><div><div class="s-title">Home Cameras (Tapo / ONVIF)</div><div class="sub-txt">' + (((b.workspace && b.workspace.cameras) || []).length ? (((b.workspace.cameras || []).length) + " camera(s) paired locally on Wi-Fi") : "Connect TP-Link Tapo C200 directly (zero PC required)") + '</div></div><button id="btn-open-tapo" type="button" class="btn btn-sm btn-primary shrink-0">' + (((b.workspace && b.workspace.cameras) || []).length ? "View" : "Add") + '</button></div></div>';
       const saved = b.workspace.lanDevices || [], live = st.lanDevices || [], merged = [...saved];
       live.forEach((d) => { if (!merged.some((x) => x.ip === d.ip)) merged.push(d); });
       const flows = b.workspace.flows || [], watchers = b.workspace.watchers || [];
@@ -919,7 +920,7 @@
         '<div class="card stack"><div class="s-title">Voice &amp; Privacy Shields</div><div class="flex justify-between items-center"><div><div style="font-size:0.82rem;font-weight:500;">Ambient Whisper Mode</div><div class="sub-txt">Lowers playback volume when you whisper</div></div><button id="btn-tog-whisper" type="button" class="btn btn-sm ' + (p.whisperMode !== false ? "btn-primary" : "") + '">' + (p.whisperMode !== false ? "On" : "Off") + '</button></div><div class="flex justify-between items-center"><div><div style="font-size:0.82rem;font-weight:500;">In-App &quot;Hey Cali&quot; Wake</div><div class="sub-txt">Hands-free voice trigger while Cali is open</div></div><button id="btn-tog-wake" type="button" class="btn btn-sm ' + (p.wakeWordEnabled ? "btn-primary" : "") + '">' + (p.wakeWordEnabled ? "On" : "Off") + '</button></div><div class="flex justify-between items-center"><div><div style="font-size:0.82rem;font-weight:500;">Outbound Secret Shield</div><div class="sub-txt">Masks API keys, OTPs &amp; cards before cloud AI</div></div><button id="btn-tog-redact" type="button" class="btn btn-sm ' + (p.redactionShield !== false ? "btn-primary" : "") + '">' + (p.redactionShield !== false ? "On" : "Off") + '</button></div><button id="btn-enter-guest" type="button" class="btn btn-sm btn-soft w-full">Enter 1-Tap Guest Mode</button></div>',
         '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Cloud Sync (Android &harr; iPhone)</div><div class="sub-txt">Syncs your encrypted backup across devices</div></div></div><input id="gs-tok" type="text" autocomplete="off" data-1p-ignore="true" class="inp inp-sm secret-masked" value="' + esc((b.keys.gistSync && b.keys.gistSync.token) || "") + '" placeholder="Cloud Sync Token" /><input id="gs-id" class="inp inp-sm" value="' + esc((b.keys.gistSync && b.keys.gistSync.gistId) || "") + '" placeholder="Sync Slot ID (auto-filled after first upload)" /><div class="grid-2"><button id="btn-gist-push" type="button" class="btn btn-sm btn-primary">Upload Sync</button><button id="btn-gist-pull" type="button" class="btn btn-sm btn-soft">Pull Sync</button></div></div>',
         '<div class="card stack"><div class="flex justify-between items-center"><div><div class="s-title">Private Backup</div><div class="sub-txt">Encrypted locally on your device</div></div><span class="pill pill-ok">Protected</span></div><div class="grid-2"><label class="btn btn-primary">Restore Backup<input id="inp-v-import" type="file" accept=".json" class="hidden" /></label><button id="btn-v-export" type="button" class="btn">Save Backup</button></div><div class="grid-2"><label class="btn btn-sm">Compare Backup<input id="inp-v-diff" type="file" accept=".json" class="hidden" /></label><button id="btn-v-rot" type="button" class="btn btn-sm">Change Passcode</button></div></div>',
-        '<div class="card stack">' + (!isPwa ? '<div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '<div class="sub-txt">Tip: Save your passcode in Passwords for 1-tap Face ID unlock.</div>') + (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:0.75rem;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : '') + '<div class="grid-2" style="padding-top:6px;"><button id="btn-hb-now" type="button" class="btn btn-sm btn-soft">Run Heartbeat Check</button><button id="btn-diag-copy" type="button" class="btn btn-sm">Copy Diagnostics</button></div><div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div>' + (!isPwa ? '<div class="stack" style="gap:4px;padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">In-App Update Server URL</span><div class="flex gap-15"><input id="inp-ota-url" class="inp inp-sm flex-1" value="' + esc((p.otaBaseUrl) || "") + '" placeholder="https://update-server" /><button id="btn-save-ota-url" type="button" class="btn btn-sm shrink-0">Save</button></div><span class="sub-txt" style="margin-top:6px;">Release Source (owner/repo)</span><div class="flex gap-15"><input id="inp-rel-repo" class="inp inp-sm flex-1" value="' + esc((p.releaseRepo) || "") + '" placeholder="owner/repo (auto-detected)" /><button id="btn-save-rel-repo" type="button" class="btn btn-sm shrink-0">Save</button></div></div>' : '') + '<div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.7.6 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div></div>'
+        '<div class="card stack">' + (!isPwa ? '<div class="flex justify-between items-center"><div><div class="s-title">Fingerprint / Face ID</div><div class="sub-txt">Unlock Cali instantly</div></div><button id="btn-v-bio" type="button" class="btn btn-sm ' + (p.biometricEnabled ? "btn-primary" : "") + '">' + (p.biometricEnabled ? "On" : "Turn On") + '</button></div>' : '<div class="sub-txt">Tip: Save your passcode in Passwords for 1-tap Face ID unlock.</div>') + (!isIos && !isPwa ? '<div class="stack" style="padding-top:8px;border-top:1px solid var(--border-sub);gap:6px;"><div class="flex justify-between items-center"><span class="s-title">Block Screenshots</span><span class="text-acc" style="font-size:0.75rem;text-transform:capitalize;">' + esc(shield) + '</span></div><div class="seg-bar grid-3">' + [["off", "Allow"], ["sensitive", "Journal Only"], ["always", "Always"]].map(([m, l]) => '<button type="button" class="seg-btn ' + (shield === m ? "active" : "") + '" data-sh="' + m + '">' + l + '</button>').join("") + '</div></div>' : '') + '<div class="grid-2" style="padding-top:6px;"><button id="btn-hb-now" type="button" class="btn btn-sm btn-soft">Run Heartbeat Check</button><button id="btn-diag-copy" type="button" class="btn btn-sm">Copy Diagnostics</button></div><div class="grid-2" style="padding-top:6px;"><button id="btn-v-lock" type="button" class="btn btn-sm btn-danger">Lock Cali</button><button id="btn-v-onboard" type="button" class="btn btn-sm btn-soft">Replay Intro</button></div>' + (!isPwa ? '<div class="stack" style="gap:4px;padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">In-App Update Server URL</span><div class="flex gap-15"><input id="inp-ota-url" class="inp inp-sm flex-1" value="' + esc((p.otaBaseUrl) || "") + '" placeholder="https://update-server" /><button id="btn-save-ota-url" type="button" class="btn btn-sm shrink-0">Save</button></div><span class="sub-txt" style="margin-top:6px;">Release Source (owner/repo)</span><div class="flex gap-15"><input id="inp-rel-repo" class="inp inp-sm flex-1" value="' + esc((p.releaseRepo) || "") + '" placeholder="owner/repo (auto-detected)" /><button id="btn-save-rel-repo" type="button" class="btn btn-sm shrink-0">Save</button></div></div>' : '') + '<div class="flex justify-between items-center" style="padding-top:8px;border-top:1px solid var(--border-sub);"><span class="sub-txt">Cali v1.7.7 • ' + (isPwa ? "Web App" : (isIos ? "iOS App" : "Android App")) + '</span>' + (!isPwa ? '<button id="btn-upd-chk" type="button" class="btn btn-sm btn-soft">Check Updates</button>' : '') + '</div></div>'
       ].join("");
     }
     const setTabs = isPwa ? [["look", "Look"], ["ai", "AI"], ["privacy", "Privacy"]] : [["look", "Look"], ["ai", "AI"], ["devices", "Devices"], ["privacy", "Privacy"]];
@@ -1377,7 +1378,7 @@
     if ($("btn-qd-cam")) $("btn-qd-cam").addEventListener("click", () => openSightHud("guide"));
     if ($("btn-qd-ppg")) $("btn-qd-ppg").addEventListener("click", openPulseScannerSheet);
     if ($("btn-qd-map")) $("btn-qd-map").addEventListener("click", openFullScreenMap);
-    if ($("btn-qd-lan")) $("btn-qd-lan").addEventListener("click", () => { st.pillar = "settings"; st.setTab = "devices"; render(); });
+    if ($("btn-qd-lan")) $("btn-qd-lan").addEventListener("click", () => { const cams = (b.workspace && b.workspace.cameras) || []; if (cams.length) openCameraViewerSheet(cams[0].id); else openTapoSetupSheet(); });
     if ($("home-link-msg-form")) $("home-link-msg-form").addEventListener("submit", async (e) => { e.preventDefault(); const inp = $("home-link-msg-inp"); const v = (inp && inp.value || "").trim(); if (!v) return; inp.value = ""; try { await window.CaliLink.sendMessage(v); toast("Encrypted note sent"); } catch (err) { toast(err.message); } });
     if ($("btn-link-open")) $("btn-link-open").addEventListener("click", () => openCaliLinkSheet("overview"));
     if ($("btn-link-ping")) $("btn-link-ping").addEventListener("click", async () => { toast("Syncing Cali Link..."); await window.CaliLink.publishPresence().catch(() => {}); await window.CaliLink.pullUpdates().catch(() => {}); render(); });
@@ -1504,6 +1505,7 @@
     if ($("btn-tog-wake")) $("btn-tog-wake").addEventListener("click", async () => { b.profile.prefs.wakeWordEnabled = !b.profile.prefs.wakeWordEnabled; await window.CaliVault.seal({ skipDiskSync: true }); syncWakeWordListener(b); render(); toast(b.profile.prefs.wakeWordEnabled ? "In-app Hey Cali enabled" : "In-app Hey Cali off"); });
     if ($("btn-tog-redact")) $("btn-tog-redact").addEventListener("click", async () => { b.profile.prefs.redactionShield = b.profile.prefs.redactionShield === false; await window.CaliVault.seal({ skipDiskSync: true }); render(); toast(b.profile.prefs.redactionShield ? "Secret Redaction Shield on" : "Secret Redaction Shield off"); });
     if ($("btn-enter-guest")) $("btn-enter-guest").addEventListener("click", toggleGuestMode);
+    if ($("btn-open-tapo")) $("btn-open-tapo").addEventListener("click", () => { const cams = (b.workspace && b.workspace.cameras) || []; if (cams.length) openCameraViewerSheet(cams[0].id); else openTapoSetupSheet(); });
     if ($("btn-open-automations")) $("btn-open-automations").addEventListener("click", openAutomationsSheet);
     if ($("btn-open-health")) $("btn-open-health").addEventListener("click", openHealthSheet);
     if ($("btn-open-cali-link")) $("btn-open-cali-link").addEventListener("click", () => openCaliLinkSheet("overview"));
@@ -1923,8 +1925,140 @@
     draw();
   }
 
+  let _navWatchId = null;
+  let _navVoiceEnabled = false;
+  let _lastSpokenStep = -1;
+  let _lastRerouteTs = 0;
+  let _liveHeadingDeg = null;
+  let _liveSpeedKmh = 0;
+
+  function haversineMNav(lat1, lon1, lat2, lon2) {
+    const R = 6371000, rad = Math.PI / 180;
+    const dLat = (lat2 - lat1) * rad, dLon = (lon2 - lon1) * rad;
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function bearingDeg(lat1, lon1, lat2, lon2) {
+    const rad = Math.PI / 180;
+    const y = Math.sin((lon2 - lon1) * rad) * Math.cos(lat2 * rad);
+    const x = Math.cos(lat1 * rad) * Math.sin(lat2 * rad) - Math.sin(lat1 * rad) * Math.cos(lat2 * rad) * Math.cos((lon2 - lon1) * rad);
+    return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+  }
+
+  function stopLiveNavigationWatch() {
+    if (_navWatchId !== null && navigator.geolocation) {
+      try { navigator.geolocation.clearWatch(_navWatchId); } catch {}
+    }
+    _navWatchId = null;
+    _lastSpokenStep = -1;
+  }
+
+  function getTurnArrowSvg(mod) {
+    const m = String(mod || "").toLowerCase();
+    if (m.includes("left")) return '<svg class="ic" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>';
+    if (m.includes("right")) return '<svg class="ic" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>';
+    return '<svg class="ic" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+  }
+
+  function updateNavBannerUi(b) {
+    const banner = $("fsmap-nav-banner");
+    if (!banner) return;
+    const lc = (b && b.workspace && b.workspace.cali_link) || {};
+    const trip = lc.activeTrip;
+    if (!trip) {
+      banner.classList.add("hidden");
+      return;
+    }
+    banner.classList.remove("hidden");
+    const loc = (b.profile && b.profile.location) || {};
+    const lat = Number(loc.lat), lon = Number(loc.lon);
+    const steps = Array.isArray(trip.steps) ? trip.steps : [];
+    let nextStep = steps[0] || null;
+    let stepIdx = 0;
+    if (Number.isFinite(lat) && Number.isFinite(lon) && steps.length) {
+      let bestD = Infinity, bestI = 0;
+      for (let i = 0; i < steps.length; i++) {
+        const d = haversineMNav(lat, lon, steps[i].lat, steps[i].lon);
+        if (d < bestD) { bestD = d; bestI = i; }
+      }
+      stepIdx = bestD < 45 && bestI + 1 < steps.length ? (bestI + 1) : bestI;
+      nextStep = steps[stepIdx];
+    }
+    const distToTurn = (nextStep && Number.isFinite(lat)) ? Math.round(haversineMNav(lat, lon, nextStep.lat, nextStep.lon)) : (nextStep ? nextStep.distanceM : 0);
+    const distLbl = distToTurn >= 1000 ? ((distToTurn / 1000).toFixed(1) + " km") : (Math.max(10, distToTurn) + " m");
+    const remKm = (Number.isFinite(lat) && Number.isFinite(trip.destLat)) ? (haversineMNav(lat, lon, trip.destLat, trip.destLon) / 1000).toFixed(1) : (trip.distanceKm || "?");
+    if ($("fsmap-turn-icon")) $("fsmap-turn-icon").innerHTML = getTurnArrowSvg(nextStep && nextStep.modifier);
+    if ($("fsmap-turn-dist")) $("fsmap-turn-dist").textContent = distLbl + (nextStep ? (" • " + nextStep.instruction) : (" • To " + trip.destination));
+    if ($("fsmap-turn-road")) $("fsmap-turn-road").textContent = remKm + " km left" + (trip.etaMin ? (" • ~" + trip.etaMin + " min") : "") + (_liveSpeedKmh > 2 ? (" • " + Math.round(_liveSpeedKmh) + " km/h") : "");
+
+    if (_navVoiceEnabled && nextStep && stepIdx !== _lastSpokenStep && distToTurn <= 350) {
+      _lastSpokenStep = stepIdx;
+      try {
+        if (window.speechSynthesis) {
+          const u = new SpeechSynthesisUtterance("In " + distLbl + ", " + nextStep.instruction);
+          window.speechSynthesis.speak(u);
+        }
+      } catch {}
+    }
+  }
+
+  function startLiveNavigationWatch(b, onTick) {
+    stopLiveNavigationWatch();
+    if (!navigator.geolocation) return;
+    _navWatchId = navigator.geolocation.watchPosition(async (pos) => {
+      const coords = pos && pos.coords;
+      if (!coords || !b || !b.profile) return;
+      const prevLat = Number(b.profile.location && b.profile.location.lat);
+      const prevLon = Number(b.profile.location && b.profile.location.lon);
+      b.profile.location = Object.assign({}, b.profile.location || {}, {
+        lat: Number(coords.latitude.toFixed(6)),
+        lon: Number(coords.longitude.toFixed(6)),
+        updatedAt: new Date().toISOString()
+      });
+      if (Number.isFinite(coords.heading) && coords.heading >= 0) {
+        _liveHeadingDeg = coords.heading;
+      } else if (Number.isFinite(prevLat) && Number.isFinite(prevLon) && haversineMNav(prevLat, prevLon, coords.latitude, coords.longitude) > 5) {
+        _liveHeadingDeg = bearingDeg(prevLat, prevLon, coords.latitude, coords.longitude);
+      }
+      _liveSpeedKmh = Number.isFinite(coords.speed) && coords.speed > 0 ? (coords.speed * 3.6) : 0;
+
+      const trip = b.workspace && b.workspace.cali_link && b.workspace.cali_link.activeTrip;
+      if (trip && Number.isFinite(trip.destLat) && Number.isFinite(trip.destLon)) {
+        const remM = haversineMNav(coords.latitude, coords.longitude, trip.destLat, trip.destLon);
+        trip.distanceKm = Number((remM / 1000).toFixed(1));
+        const spd = Math.max(18, _liveSpeedKmh || 28);
+        trip.etaMin = Math.max(1, Math.round((remM / 1000 / spd) * 60));
+
+        if (Array.isArray(trip.routeCoords) && trip.routeCoords.length >= 2 && (Date.now() - _lastRerouteTs > 25000)) {
+          let minRouteD = Infinity;
+          for (const rc of trip.routeCoords) {
+            const d = haversineMNav(coords.latitude, coords.longitude, Number(rc[0]), Number(rc[1]));
+            if (d < minRouteD) minRouteD = d;
+          }
+          if (minRouteD > 140 && window.CaliBrain && window.CaliBrain.computeRouteOsrm) {
+            _lastRerouteTs = Date.now();
+            const rt = await window.CaliBrain.computeRouteOsrm(coords.latitude, coords.longitude, trip.destLat, trip.destLon, trip.mode).catch(() => null);
+            if (rt && rt.ok) {
+              trip.routeCoords = rt.coords;
+              trip.steps = rt.steps || [];
+              trip.distanceKm = rt.distanceKm;
+              trip.etaMin = rt.etaMin;
+            }
+          }
+        }
+        if (window.CaliLink && window.CaliLink.publishPresence) {
+          window.CaliLink.publishPresence().catch(() => {});
+        }
+      }
+      updateNavBannerUi(b);
+      if (typeof onTick === "function") onTick();
+    }, () => {}, { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 });
+  }
+
   let _fsMapCtrl = null;
   function closeFullScreenMap() {
+    stopLiveNavigationWatch();
     const ov = $("overlay-livemap");
     if (ov) ov.classList.add("hidden");
     if (_fsMapCtrl) { try { _fsMapCtrl.destroy(); } catch {} _fsMapCtrl = null; }
@@ -1947,7 +2081,7 @@
       return {
         isLight: Boolean(curP.light),
         pri: curP.pri,
-        myPos: (curL && Number.isFinite(Number(curL.lat))) ? { lat: Number(curL.lat), lon: Number(curL.lon), label: "Me" } : null,
+        myPos: (curL && Number.isFinite(Number(curL.lat))) ? { lat: Number(curL.lat), lon: Number(curL.lon), label: "Me", heading: _liveHeadingDeg } : null,
         partnerPos: (curS && Number.isFinite(curS.lat)) ? { lat: curS.lat, lon: curS.lon, label: curS.partnerName } : null,
         partnerSos: Boolean(curS && curS.state === "sos"),
         myTrip: lc.activeTrip || null,
@@ -2021,8 +2155,10 @@
           }
           await window.CaliLink.startSharedTrip({ destination: label, destLat: zone.lat, destLon: zone.lon, mode: "drive", distanceKm: rt.distanceKm, etaMin: rt.etaMin, routeCoords: rt.coords });
           toast("Shared trip to " + label);
-          if (_fsMapCtrl) { _fsMapCtrl.redraw(); _fsMapCtrl.fitAll(); }
+          if (_fsMapCtrl) { if (_fsMapCtrl.setFollow) _fsMapCtrl.setFollow(true); _fsMapCtrl.redraw(); }
           drawBottom();
+          updateNavBannerUi(b);
+          startLiveNavigationWatch(b, () => { if (_fsMapCtrl) _fsMapCtrl.redraw(); drawBottom(); });
         } catch (err) { toast(err.message); }
       };
       if ($("fsm-nav-home")) $("fsm-nav-home").onclick = () => startCoordsTrip("Home", homeZ);
@@ -2044,9 +2180,13 @@
       if ($("fsm-ext-nav")) $("fsm-ext-nav").onclick = () => { if (myT && Number.isFinite(myT.destLat)) window.CaliBrain.openUrlNative("https://www.google.com/maps/dir/?api=1&destination=" + myT.destLat + "," + myT.destLon + "&travelmode=" + (myT.mode === "commute" ? "transit" : "driving")); };
     };
 
-    _fsMapCtrl = window.CaliLiveMap.mountInteractive(cvs, getMapData);
+    _fsMapCtrl = window.CaliLiveMap.mountInteractive(cvs, () => Object.assign(getMapData(), { onFollowChange(on) { if ($("fsmap-recenter")) $("fsmap-recenter").textContent = on ? "Following" : "Re-Center"; } }));
     setTimeout(() => { if (_fsMapCtrl && _fsMapCtrl.resize) _fsMapCtrl.resize(); }, 80);
     drawBottom();
+    updateNavBannerUi(b);
+    if (b.workspace && b.workspace.cali_link && b.workspace.cali_link.activeTrip) {
+      startLiveNavigationWatch(b, () => { if (_fsMapCtrl) _fsMapCtrl.redraw(); drawBottom(); });
+    }
 
     if ($("btn-fsmap-close")) $("btn-fsmap-close").onclick = closeFullScreenMap;
     if ($("fsmap-zi")) $("fsmap-zi").onclick = () => _fsMapCtrl && _fsMapCtrl.zoomIn();
@@ -2054,6 +2194,8 @@
     if ($("fsmap-both")) $("fsmap-both").onclick = () => _fsMapCtrl && _fsMapCtrl.fitAll();
     if ($("fsmap-me")) $("fsmap-me").onclick = () => { const l = b.profile && b.profile.location; if (l && _fsMapCtrl) _fsMapCtrl.focus(Number(l.lat), Number(l.lon), 16.5); };
     if ($("fsmap-pt")) $("fsmap-pt").onclick = () => { const s = window.CaliLink && window.CaliLink.isPaired() ? window.CaliLink.getPartnerStatusSummary() : null; if (s && Number.isFinite(s.lat) && _fsMapCtrl) _fsMapCtrl.focus(s.lat, s.lon, 16.5); };
+    if ($("fsmap-recenter")) $("fsmap-recenter").onclick = () => { if (_fsMapCtrl && _fsMapCtrl.setFollow) { _fsMapCtrl.setFollow(true); $("fsmap-recenter").textContent = "Following"; } };
+    if ($("fsmap-voice-nav")) $("fsmap-voice-nav").onclick = () => { _navVoiceEnabled = !_navVoiceEnabled; $("fsmap-voice-nav").classList.toggle("btn-primary", _navVoiceEnabled); toast(_navVoiceEnabled ? "Voice turn guidance on" : "Voice turn guidance off"); };
     if ($("fsmap-3d")) $("fsmap-3d").onclick = () => { const on = _fsMapCtrl && _fsMapCtrl.toggle3D && _fsMapCtrl.toggle3D(); $("fsmap-3d").classList.toggle("btn-primary", Boolean(on)); };
   }
 
@@ -2125,6 +2267,7 @@
             '  <div class="sub-txt">Home: ' + (cfg.homeGeofence ? "Saved" : "Not set") + ' &bull; Work: ' + (cfg.workGeofence ? "Saved" : "Not set") + ' &bull; Offline alert: ' + (cfg.disconnectThresholdMin || 30) + 'm</div>',
             '  <label class="flex items-center gap-15 sub-txt"><input id="cl-exact-addr" type="checkbox" ' + (cfg.shareExactAddress ? "checked" : "") + ' /><span>Always share complete street address</span></label>',
             '  <label class="flex items-center gap-15 sub-txt"><input id="cl-keep-alive" type="checkbox" ' + (cfg.keepAliveEnabled !== false ? "checked" : "") + ' /><span>Keep Cali Link connected in background (2-gear battery mode)</span></label>',
+            (isIos && !isPwa ? '<div class="card-sm stack" style="gap:6px;"><div class="flex items-center justify-between gap-2"><span style="font-size:0.78rem;font-weight:600;">iPhone Background Status</span><span id="cl-ios-bg-stat" class="pill">Checking...</span></div><div class="sub-txt" style="font-size:0.7rem;">Set iPhone Settings -> Cali -> Location to Always for continuous background updates.</div><button id="cl-ios-open-set" type="button" class="btn btn-sm btn-soft w-full">Open iPhone Location Settings</button></div>' : ''),
             '  <button id="cl-safe-clear" type="button" class="btn btn-sm btn-soft w-full">End Active SOS / Send "I\'m Safe"</button>',
             '  <div class="grid-2"><button id="cl-copy-code" type="button" class="btn btn-sm btn-soft">Copy Pair Code</button><button id="cl-revoke" type="button" class="btn btn-sm btn-danger">Revoke Link</button></div>',
             '</div>'
@@ -2214,6 +2357,13 @@
       if ($("cl-exact-addr")) $("cl-exact-addr").onchange = async () => { cfg.shareExactAddress = $("cl-exact-addr").checked; await window.CaliVault.seal(); toast("Updated"); };
       if ($("cl-end-sos-top")) $("cl-end-sos-top").onclick = async () => { await window.CaliLink.stopEmergencySos(); toast("Emergency SOS ended — partner notified"); draw(); render(); };
       if ($("cl-clr-partner-sos")) $("cl-clr-partner-sos").onclick = async () => { await window.CaliLink.clearPartnerSosBanner(); toast("Partner SOS alert cleared"); draw(); render(); };
+      if (isIos && !isPwa && capPlugins.CaliNative && capPlugins.CaliNative.getIosLocationStatus) {
+        capPlugins.CaliNative.getIosLocationStatus().then((ls) => {
+          const el = $("cl-ios-bg-stat");
+          if (el && ls) { el.textContent = ls.auth || "Unknown"; el.className = "pill " + (ls.isAlways ? "pill-ok" : "pill-warn"); }
+        }).catch(() => {});
+      }
+      if ($("cl-ios-open-set")) $("cl-ios-open-set").onclick = () => { if (capPlugins.CaliNative && capPlugins.CaliNative.openIosAppSettings) capPlugins.CaliNative.openIosAppSettings(); };
       if ($("cl-safe-clear")) $("cl-safe-clear").onclick = async () => { await window.CaliLink.stopEmergencySos(); toast("Sent I'm Safe — Emergency SOS ended"); draw(); render(); };
       if ($("cl-copy-code")) $("cl-copy-code").onclick = async () => { const bundle = { v: 1, u: cfg.supabaseUrl, k: cfg.supabaseKey, s: cfg.linkSecretB64, n: cfg.myName || "Me" }; const code = "CALILINK1:" + btoa(unescape(encodeURIComponent(JSON.stringify(bundle)))); await window.CaliBrain.copyToClipboardNative(code); toast("Pair Code copied!"); };
       if ($("cl-revoke")) $("cl-revoke").onclick = () => openConfirmSheet("Revoke Cali Link?", "Disconnect and wipe the shared Link Key on this phone?", "Revoke", async () => { await window.CaliLink.revokeLink(); toast("Cali Link revoked"); draw(); });
@@ -2506,6 +2656,112 @@
       };
     };
     draw();
+  }
+
+  function openTapoSetupSheet() {
+    const b = window.CaliVault.getBrain(); if (!b) return;
+    const lanCams = (st.lanDevices || []).filter((d) => d && (d.deviceType === "camera" || (d.openPorts || []).includes(2020) || (d.openPorts || []).includes(554)));
+    const firstIp = lanCams[0] ? lanCams[0].ip : "";
+    const html = [
+      '<div class="card stack">',
+      '  <div><div class="s-title">Connect TP-Link Tapo C200</div><div class="sub-txt">1. In Tapo app -> Camera Settings -> Advanced -> Camera Account, create a local username &amp; password. 2. Enter IP &amp; credentials below (sealed in your encrypted vault).</div></div>',
+      (lanCams.length ? '<div class="sub-txt">Detected camera on Wi-Fi: <strong>' + esc(firstIp) + '</strong></div>' : '<button id="tp-scan-lan" type="button" class="btn btn-sm btn-soft w-full">Scan Wi-Fi for Camera IP</button>'),
+      '  <input id="tp-name" class="inp inp-sm" value="Tapo C200" placeholder="Camera name (e.g. Living Room)" />',
+      '  <input id="tp-ip" class="inp inp-sm" value="' + esc(firstIp) + '" placeholder="Camera IP (e.g. 192.168.1.50)" />',
+      '  <input id="tp-user" class="inp inp-sm" placeholder="Tapo Camera Account Username" />',
+      '  <input id="tp-pass" type="password" class="inp inp-sm" placeholder="Tapo Camera Account Password" />',
+      '  <button id="tp-save" type="button" class="btn btn-primary w-full">Save &amp; Open Live View</button>',
+      '</div>'
+    ].join("");
+    openDetail("Add Home Camera", "Direct Local Wi-Fi (Zero PC Required)", html);
+
+    if ($("tp-scan-lan")) $("tp-scan-lan").onclick = async () => {
+      toast("Scanning Wi-Fi for Tapo camera...");
+      const r = await window.CaliBrain.getWifiAndLanInfo(true).catch(() => null);
+      if (r && Array.isArray(r.devices)) {
+        st.lanDevices = r.devices;
+        const found = r.devices.find((d) => d.deviceType === "camera" || (d.openPorts || []).includes(2020) || (d.openPorts || []).includes(554));
+        if (found && $("tp-ip")) { $("tp-ip").value = found.ip; toast("Found camera at " + found.ip); }
+        else toast("Scan complete — enter IP from Tapo Device Info if needed");
+      }
+    };
+    if ($("tp-save")) $("tp-save").onclick = async () => {
+      try {
+        const cam = await window.CaliBrain.saveHomeCamera({
+          name: $("tp-name").value,
+          ip: $("tp-ip").value,
+          user: $("tp-user").value,
+          pass: $("tp-pass").value
+        });
+        toast("Camera saved");
+        openCameraViewerSheet(cam.id);
+      } catch (err) { toast(err.message); }
+    };
+  }
+
+  function openCameraViewerSheet(camId) {
+    const b = window.CaliVault.getBrain(); if (!b) return;
+    const cams = (b.workspace && b.workspace.cameras) || [];
+    if (!cams.length) return openTapoSetupSheet();
+    const cam = cams.find((c) => c.id === camId) || cams[0];
+    let liveTimer = null;
+    let closed = false;
+
+    const html = [
+      '<div class="card stack">',
+      '  <div class="flex items-center justify-between gap-2"><div class="s-title">' + esc(cam.name) + ' <span class="sub-txt">(' + esc(cam.ip) + ')</span></div><button id="cv-add-cam" type="button" class="btn btn-sm">+ Add</button></div>',
+      '  <div class="cam-preview-box"><img id="cv-cam-img" alt="Camera feed" style="width:100%;height:100%;object-fit:cover;display:none;" /><span id="cv-cam-stat" class="sub-txt">Connecting to camera...</span></div>',
+      '  <div class="grid-3"><button id="cv-snap-now" type="button" class="btn btn-sm btn-soft">Refresh</button><button id="cv-vision-ask" type="button" class="btn btn-sm btn-primary">Ask Cali Vision</button><button id="cv-del-cam" type="button" class="btn btn-sm btn-danger">Remove</button></div>',
+      '  <div id="cv-vision-out" class="sub-txt" style="font-size:0.78rem;"></div>',
+      '</div>',
+      '<div class="card stack">',
+      '  <div class="s-title">Pan &amp; Tilt Control</div>',
+      '  <div class="grid-3"><span></span><button type="button" data-ptz="up" class="btn btn-sm">Tilt Up</button><span></span><button type="button" data-ptz="left" class="btn btn-sm">Pan Left</button><button type="button" data-ptz="center" class="btn btn-sm btn-soft">Snap</button><button type="button" data-ptz="right" class="btn btn-sm">Pan Right</button><span></span><button type="button" data-ptz="down" class="btn btn-sm">Tilt Down</button><span></span></div>',
+      '</div>'
+    ].join("");
+    openDetail("Home Camera", "Direct Local ONVIF / RTSP", html);
+
+    const grabFrame = async () => {
+      if (closed || !st.detailOpen) { clearInterval(liveTimer); return; }
+      const r = await window.CaliBrain.captureHomeCameraFrame(cam.id).catch(() => null);
+      if (closed || !st.detailOpen) return;
+      if (r && r.ok && r.dataUrl) {
+        const img = $("cv-cam-img");
+        const stEl = $("cv-cam-stat");
+        if (img) { img.src = r.dataUrl; img.style.display = "block"; }
+        if (stEl) stEl.style.display = "none";
+      } else {
+        const stEl = $("cv-cam-stat");
+        if (stEl) stEl.textContent = (r && r.error) || "Waiting for camera on Wi-Fi...";
+      }
+    };
+
+    grabFrame();
+    liveTimer = setInterval(grabFrame, 2800);
+
+    if ($("cv-add-cam")) $("cv-add-cam").onclick = () => { closed = true; clearInterval(liveTimer); openTapoSetupSheet(); };
+    if ($("cv-snap-now")) $("cv-snap-now").onclick = grabFrame;
+    if ($("cv-vision-ask")) $("cv-vision-ask").onclick = async () => {
+      if ($("cv-vision-out")) $("cv-vision-out").textContent = "Analyzing camera view...";
+      const v = await window.CaliBrain.analyzeHomeCameraWithVision("Describe what is visible in the room right now.", cam.id);
+      if ($("cv-vision-out")) $("cv-vision-out").textContent = v && v.ok ? v.description : ((v && v.error) || "Analysis failed");
+    };
+    $("detail-body").querySelectorAll("[data-ptz]").forEach((btn) => {
+      btn.onclick = async () => {
+        const d = btn.getAttribute("data-ptz");
+        if (d === "center") return grabFrame();
+        await window.CaliBrain.moveHomeCameraPtz(d, cam.id);
+        setTimeout(grabFrame, 450);
+      };
+    });
+    if ($("cv-del-cam")) $("cv-del-cam").onclick = () => {
+      openConfirmSheet("Remove camera?", "Remove " + cam.name + " from saved cameras?", "Remove", async () => {
+        closed = true; clearInterval(liveTimer);
+        b.workspace.cameras = (b.workspace.cameras || []).filter((x) => x.id !== cam.id);
+        await window.CaliVault.seal();
+        closeDetail(); render(); toast("Camera removed");
+      });
+    };
   }
 
   function openLanDetail(ip) {

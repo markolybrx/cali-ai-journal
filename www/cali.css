@@ -1405,3 +1405,114 @@ body[data-light-theme="true"] .fs-map-bottom {
   border-color: rgba(20, 20, 30, 0.14) !important;
   color: #14131C !important;
 }
+.home-wrap .page-pad {
+  padding: 10px 14px 28px !important;
+  gap: 12px !important;
+}
+.home-hero-card,
+.home-wrap .card {
+  border-radius: 20px !important;
+  padding: 14px !important;
+  gap: 10px !important;
+  margin: 0 !important;
+  width: 100% !important;
+}
+.home-recess {
+  background: var(--bg-card);
+  border: 1px solid var(--border-sub);
+  border-radius: 16px;
+  padding: 11px 14px;
+  width: 100%;
+}
+.home-sec-kicker {
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-mut);
+  padding: 2px 2px 0;
+  margin-bottom: -4px;
+}
+.bento-2x2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+.bento-tile {
+  background: var(--bg-card);
+  border: 1px solid var(--border-sub);
+  border-radius: 16px;
+  padding: 12px 13px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--text-main);
+  cursor: pointer;
+}
+.quick-dock-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+.quick-dock-btn {
+  background: var(--bg-card);
+  border: 1px solid var(--border-sub);
+  border-radius: 16px;
+  padding: 12px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: var(--text-main);
+  cursor: pointer;
+}
+.fs-nav-banner {
+  position: absolute;
+  top: calc(var(--safe-top, env(safe-area-inset-top, 0px)) + 54px);
+  left: 12px;
+  right: 12px;
+  z-index: 13;
+  border-radius: 18px;
+  padding: 10px 12px;
+  background: rgba(12, 12, 20, 0.92);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.fs-turn-ic {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--pri);
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+body[data-light-theme="true"] .fs-nav-banner {
+  background: rgba(255, 255, 255, 0.95);
+  border-color: rgba(20, 20, 30, 0.16);
+  color: #14131C;
+}
+.cam-preview-box {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 16px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-sub);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
